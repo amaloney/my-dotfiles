@@ -1,0 +1,60 @@
+# borgmatic 2.x — whole-machine backup to the Synology share mounted at @BACKUP_MOUNT@.
+# Template: `sudo bash install.sh --system` fills in the @…@ placeholders (BACKUP_MOUNT from
+# /etc/nas-mounts.conf, and the hostname) and installs the result to /etc/borgmatic/config.yaml (root, 600).
+# The passphrase lives only in /etc/borgmatic/passphrase — never in this repo (see etc/README.md).
+# Validate after edits: sudo borgmatic config validate
+
+source_directories:
+  - /
+  - /efi
+
+# Skips other filesystems under / (/proc, /sys, /dev, /run, tmpfs /tmp, NFS /mnt/*); /efi is listed explicitly
+one_file_system: true
+
+repositories:
+  - path: @BACKUP_MOUNT@/borg/@HOSTNAME@
+    label: nas
+
+exclude_patterns:
+  - /var/cache
+  - /var/tmp
+  - /var/lib/systemd/coredump
+  - /swapfile
+  - /home/*/.cache
+  - /home/*/.local/share/Trash
+  - "**/.pixi"
+  - "**/target"
+  - "**/node_modules"
+  - "**/.harness"
+
+# Honor CACHEDIR.TAG files (cargo, pip, etc. drop these in their caches)
+exclude_caches: true
+
+encryption_passcommand: cat /etc/borgmatic/passphrase
+
+compression: zstd,6
+
+keep_daily: 7
+keep_weekly: 4
+keep_monthly: 6
+
+checks:
+  - name: repository
+    frequency: 1 month
+  - name: archives
+    frequency: 1 month
+
+commands:
+  - before: repository
+    run:
+      - /usr/local/lib/borgmatic-nas/notify.sh start
+  - after: repository
+    states:
+      - finish
+    run:
+      - /usr/local/lib/borgmatic-nas/notify.sh finish
+  - after: repository
+    states:
+      - fail
+    run:
+      - /usr/local/lib/borgmatic-nas/notify.sh fail

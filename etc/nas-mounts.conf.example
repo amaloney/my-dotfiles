@@ -1,0 +1,29 @@
+# NAS mounts: every site-specific value lives here, nowhere else.
+# Copy to etc/nas-mounts.conf (git-ignored), fill in, then: sudo bash install.sh --system --skip-tools
+# Installed to /etc/nas-mounts.conf (root:root 644). Read by:
+#   /etc/NetworkManager/dispatcher.d/50-nas-mounts  (and nas-mounts-watch.service)
+#   /usr/local/bin/nas-mount
+# Bash syntax: the scripts source this file, and only if it is owned by root and writable by nobody else.
+
+# NAS name or IP address. A .local name needs mDNS on every machine (avahi + nss-mdns).
+NAS_HOST="nas.local"
+
+# NetworkManager connection names that mean "home": shares mount only on these.
+# List them with: nmcli --fields NAME,TYPE connection show
+HOME_CONNECTIONS=("My Home Wi-Fi" "Wired connection 1")
+
+# One share per line: "<export on the NAS>  <mount point>  <mount options>"
+# A share whose data must never be half-written (e.g. the backup target) should be `hard`; the rest `soft`
+# so a NAS that goes away gives an error instead of hanging programs.
+SHARES=(
+    "/volume1/backup  /mnt/backup  rw,hard"
+    "/volume1/media   /mnt/media   rw,soft,timeo=50,retrans=2"
+)
+
+# Laptop backups only (borgmatic-nas.service): the mount point above that holds the borg repository.
+# Leave empty on machines that only mount shares.
+BACKUP_MOUNT="/mnt/backup"
+
+# Strings the pre-commit hook refuses to commit, in addition to NAS_HOST, HOME_CONNECTIONS and this
+# machine's hostname: e.g. the NAS's and laptops' IP addresses, a domain name, your name.
+PRIVATE_STRINGS=("192.168.1.10")

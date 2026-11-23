@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Refuse commits that would publish private site values or private files.
+# Values blocked (case-insensitive, anywhere in an added line):
+#   - NAS_HOST, HOME_CONNECTIONS and PRIVATE_STRINGS from etc/nas-mounts.conf (git-ignored)
+#   - this machine's hostname
+#   - one string per line in .git/info/private-strings (optional; never pushed)
+# Enabled by install.sh (git config core.hooksPath .githooks). Bypass at your own risk: git commit --no-verify
+set -o errexit -o nounset -o pipefail
+
+root="$(git rev-parse --show-toplevel)"
+conf="$root/etc/nas-mounts.conf"
+extra="$(git rev-parse --git-path info/private-strings)"
+private_files=(etc/nas-mounts.conf etc/fstab etc/borgmatic/passphrase)
+
+red=$'\e[31m' reset=$'\e[0m'
+[[ -t 2 ]] || red='' reset=''
+blocked=false
+block() {
+    printf '%sblocked:%s %s\n' "$red" "$reset" "$*" >&2
+    blocked=true
+}
+
+# 1. Private files must never be staged (git add --force gets past .gitignore)
+for file in "${private_files[@]}"; do
+    if git diff --cached --name-only --diff-filter=ACMR -- "$file" | grep --quiet .; then
+        block "$file is private (it has a tracked .example instead). Unstage: git restore --staged $file"
+    fi
+done
+
+# 2. Private values must not appear in any added line
+strings=("$(uname -n)")
+if [[ -f "$conf" ]]; then
+    # Subshell: the config only sets variables; nothing leaks into this script
+    mapfile -t -O 1 strings < <(
+        NAS_HOST="" HOME_CONNECTIONS=() PRIVATE_STRINGS=()
+        # shellcheck source=/dev/null
+        source "$conf"
+        printf '%s\n' "$NAS_HOST" "${HOME_CONNECTIONS[@]}" "${PRIVATE_STRINGS[@]}"
+    )
+fi
+[[ -f "$extra" ]] && mapfile -t -O "${#strings[@]}" strings < <(grep -v -e '^[[:space:]]*$' -e '^#' "$extra")
+
+patterns=()
+for value in "${strings[@]}"; do
+    # Skip blanks, very short strings, and NetworkManager's generic default names
+    [[ ${#value} -ge 4 && ! "$value" =~ ^(Wired|Wi-Fi|Ethernet)\ connection\ [0-9]+$ ]] && patterns+=("$value")
+done
+
+if ((${#patterns[@]})); then
+    while IFS= read -r -d '' file; do
+        added="$(git diff --cached --no-color --unified=0 -- "$file" | grep '^+' | grep -v '^+++' || true)"
+        [[ -n "$added" ]] || continue
+        for value in "${patterns[@]}"; do
+            if grep --quiet --ignore-case --fixed-strings -- "$value" <<<"$added"; then
+                # Say which value without echoing the whole line
+                block "$file adds a private value (${value:0:3}…, from etc/nas-mounts.conf, hostname or $extra)"
+                break
+            fi
+        done
+    done < <(git diff --cached --name-only --diff-filter=ACMR -z)
+fi
+
+if $blocked; then
+    echo "Move the value into etc/nas-mounts.conf (or another git-ignored file) and use a placeholder." >&2
+    exit 1
+fi

@@ -376,6 +376,19 @@ install_harness_configs() {
     prune_stale_links "$HOME/.claude" "$HOME/.config/kilo" "$HOME/.config/kilo/skills"
 }
 
+# Pre-commit hook that blocks private site values (etc/nas-mounts.conf, hostname) from being committed
+install_git_hooks() {
+    status "Git hooks"
+    if [[ "$(git -C "$DOTFILES" config core.hooksPath 2>/dev/null || true)" == ".githooks" ]]; then
+        skip "core.hooksPath already .githooks"
+    elif $DRY_RUN; then
+        would "run: git -C $DOTFILES config core.hooksPath .githooks"
+    else
+        git -C "$DOTFILES" config core.hooksPath .githooks
+        done_msg "core.hooksPath = .githooks"
+    fi
+}
+
 # ---------- tools ----------
 
 install_tool() {
@@ -538,20 +551,53 @@ install_tools() {
 
 # ---------- NAS backups (Linux, --system) ----------
 
+# Copy of a template with @BACKUP_MOUNT@, @BACKUP_MOUNT_UNIT@ and @HOSTNAME@ filled in; prints its path
+render_template() {
+    local source="$1" backup_mount="$2" rendered
+    rendered="$(mktemp)"
+    sed -e "s|@BACKUP_MOUNT_UNIT@|$(systemd-escape --path --suffix=mount "$backup_mount")|g" \
+        -e "s|@BACKUP_MOUNT@|$backup_mount|g" \
+        -e "s|@HOSTNAME@|$(uname -n)|g" "$source" >"$rendered"
+    printf '%s\n' "$rendered"
+}
+
 # NAS mounts + borgmatic backups. Packages and one-time steps: etc/README.md
+# Site values come from etc/nas-mounts.conf (git-ignored; template etc/nas-mounts.conf.example)
 install_nas_backup() {
     status "NAS mounts + backups (borgmatic)"
+    local conf="$DOTFILES/etc/nas-mounts.conf"
+    if [[ ! -f "$conf" ]]; then
+        manual_msg "create $conf from etc/nas-mounts.conf.example, then run this again (etc/README.md)"
+        return 0
+    fi
+    install_root_file "$conf" /etc/nas-mounts.conf 644
     install_root_file "$DOTFILES/etc/NetworkManager/dispatcher.d/50-nas-mounts" \
         /etc/NetworkManager/dispatcher.d/50-nas-mounts 755
-    install_root_file "$DOTFILES/etc/borgmatic/config.yaml" /etc/borgmatic/config.yaml 600
-    install_root_file "$DOTFILES/etc/systemd/system/borgmatic-nas.service" \
-        /etc/systemd/system/borgmatic-nas.service 644
-    install_root_file "$DOTFILES/etc/systemd/system/borgmatic-nas.timer" \
-        /etc/systemd/system/borgmatic-nas.timer 644
-    local helper
-    for helper in due.sh run.sh notify.sh; do
-        install_root_file "$DOTFILES/usr/local/lib/borgmatic-nas/$helper" "/usr/local/lib/borgmatic-nas/$helper" 755
-    done
+    install_root_file "$DOTFILES/etc/systemd/system/nas-mounts-watch.service" \
+        /etc/systemd/system/nas-mounts-watch.service 644
+    install_root_file "$DOTFILES/usr/local/bin/nas-mount" /usr/local/bin/nas-mount 755
+
+    # Subshell: the config only sets variables
+    local backup_mount
+    # shellcheck source=/dev/null
+    backup_mount="$(BACKUP_MOUNT="" && source "$conf" && printf '%s' "$BACKUP_MOUNT")"
+    if [[ -n "$backup_mount" ]]; then
+        local rendered_config rendered_service
+        rendered_config="$(render_template "$DOTFILES/etc/borgmatic/config.yaml" "$backup_mount")"
+        rendered_service="$(render_template "$DOTFILES/etc/systemd/system/borgmatic-nas.service" "$backup_mount")"
+        install_root_file "$rendered_config" /etc/borgmatic/config.yaml 600
+        install_root_file "$rendered_service" /etc/systemd/system/borgmatic-nas.service 644
+        rm --force "$rendered_config" "$rendered_service"
+        install_root_file "$DOTFILES/etc/systemd/system/borgmatic-nas.timer" \
+            /etc/systemd/system/borgmatic-nas.timer 644
+        local helper
+        for helper in due.sh run.sh notify.sh; do
+            install_root_file "$DOTFILES/usr/local/lib/borgmatic-nas/$helper" \
+                "/usr/local/lib/borgmatic-nas/$helper" 755
+        done
+    else
+        skip "backups: BACKUP_MOUNT is empty in $conf"
+    fi
 
     # pre-down.d entries run before the link drops; relative target stays valid if /etc is moved/mounted
     local pre_down_link=/etc/NetworkManager/dispatcher.d/pre-down.d/50-nas-mounts
@@ -568,15 +614,21 @@ install_nas_backup() {
     if $DRY_RUN; then
         would "run: systemctl daemon-reload"
         would "run: systemctl enable NetworkManager-dispatcher.service borgmatic-nas.service borgmatic-nas.timer"
+        would "run: systemctl enable nas-mounts-watch.service && systemctl restart nas-mounts-watch.service"
     else
         systemctl daemon-reload
         systemctl enable --now NetworkManager-dispatcher.service
-        systemctl enable borgmatic-nas.service borgmatic-nas.timer
+        [[ -n "$backup_mount" ]] && systemctl enable borgmatic-nas.service borgmatic-nas.timer
+        # restart, not --now: a running watcher keeps the old script until it restarts
+        systemctl enable nas-mounts-watch.service
+        systemctl restart nas-mounts-watch.service
         done_msg "units enabled"
     fi
 
     # The timer starts only once setup is finished, so it never runs against a missing passphrase
-    if [[ ! -f /etc/borgmatic/passphrase ]]; then
+    if [[ -z "$backup_mount" ]]; then
+        return 0
+    elif [[ ! -f /etc/borgmatic/passphrase ]]; then
         manual_msg "finish the one-time setup in etc/README.md (NAS squash, passphrase, repository)"
     elif $DRY_RUN; then
         would "run: systemctl start borgmatic-nas.timer"
@@ -625,6 +677,7 @@ main() {
     if ! $SYSTEM; then
         install_user_configs
         install_harness_configs
+        install_git_hooks
     fi
     if ! $SKIP_TOOLS && ! $UPDATE; then
         install_tools

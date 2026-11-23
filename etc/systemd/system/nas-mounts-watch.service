@@ -1,0 +1,13 @@
+[Unit]
+Description=Keep NAS shares mounted on the home network; unmount when the NAS or network goes away
+Documentation=file:///etc/NetworkManager/dispatcher.d/50-nas-mounts
+After=NetworkManager.service
+
+[Service]
+Type=simple
+ExecStart=/etc/NetworkManager/dispatcher.d/50-nas-mounts --watch
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

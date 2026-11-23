@@ -1,0 +1,191 @@
+#!/usr/bin/env bash
+# Keep the NAS shares mounted on the home network, and never leave a dead mount behind.
+# Mounts go through systemd (not plain `mount`) so units WantedBy= a share's .mount unit — e.g.
+# borgmatic-nas.service on the backup share — are started with it. Each share needs an /etc/fstab line
+# (print them with: nas-mount --fstab).
+#
+# Site values (NAS host, home connections, shares) come from /etc/nas-mounts.conf; see
+# etc/nas-mounts.conf.example. Without that file this script does nothing.
+#
+# Two entry points:
+#   <interface> <action>  NetworkManager connection events: fast path on joining/leaving the home network.
+#   --watch               nas-mounts-watch.service: every WATCH_INTERVAL s, repair whatever the events missed:
+#     - not on the home network, shares still mounted  -> unmount
+#     - NAS offline (WATCH_MISSES probes in a row)     -> stop backup, unmount
+#     - NAS reachable, a share missing                 -> mount it
+#     - NAS reachable at a new IP (router reboot, DHCP) -> remount shares still bound to the old IP
+# Losing the internet changes nothing here: the NAS name resolves over mDNS on the LAN.
+# No errexit: one share failing must not stop the others.
+set -o nounset -o pipefail
+
+NAS_CONF="${NAS_CONF:-/etc/nas-mounts.conf}"
+BACKUP_SERVICE="borgmatic-nas.service"
+WATCH_INTERVAL=20 # seconds between probes
+WATCH_MISSES=3    # failed probes in a row before unmounting (about a minute)
+
+# Set by load_conf
+NAS_HOST="" HOME_CONNECTIONS=() SHARES=() MOUNTPOINTS=()
+
+log() {
+    logger --tag nas-mounts "$*"
+}
+
+# Root sources this file, so only root may be able to change it
+load_conf() {
+    local owner mode share mountpoint
+    if [[ ! -f "$NAS_CONF" ]]; then
+        log "no $NAS_CONF: nothing to do (template: etc/nas-mounts.conf.example)"
+        return 1
+    fi
+    read -r owner mode < <(stat --format='%u %a' "$NAS_CONF")
+    if [[ "$owner" != 0 ]] || ((8#$mode & 8#022)); then
+        log "refusing $NAS_CONF: must be owned by root and writable by nobody else"
+        return 1
+    fi
+    # shellcheck source=/dev/null
+    source "$NAS_CONF"
+    if [[ -z "$NAS_HOST" ]] || ((${#HOME_CONNECTIONS[@]} == 0 || ${#SHARES[@]} == 0)); then
+        log "$NAS_CONF: NAS_HOST, HOME_CONNECTIONS and SHARES must all be set"
+        return 1
+    fi
+    for share in "${SHARES[@]}"; do
+        read -r _ mountpoint _ <<<"$share"
+        MOUNTPOINTS+=("$mountpoint")
+    done
+}
+
+# Mount options of an NFS share, from the kernel mount table; empty if not mounted.
+# Never stats the share: stat on a dead hard mount hangs the caller
+share_options() {
+    # Lists the whole table and filters: --mountpoint would resolve the path, i.e. stat it
+    findmnt --kernel --noheadings --raw --output TARGET,OPTIONS --types nfs,nfs4 \
+        | awk -v target="$1" '$1 == target { print $2 }'
+}
+
+is_mounted() {
+    [[ -n "$(share_options "$1")" ]]
+}
+
+any_mounted() {
+    local share
+    for share in "${MOUNTPOINTS[@]}"; do
+        is_mounted "$share" && return 0
+    done
+    return 1
+}
+
+mount_shares() {
+    local share
+    for share in "${MOUNTPOINTS[@]}"; do
+        if ! is_mounted "$share"; then
+            systemctl start --no-block "$(systemd-escape --path --suffix=mount "$share")" \
+                || log "mount failed: $share"
+        fi
+    done
+}
+
+# --force aborts NFS calls in flight; --no-canonicalize skips resolving (stat'ing) the path
+force_unmount() {
+    umount --force --lazy --no-canonicalize "$1" || log "unmount failed: $1"
+}
+
+force_unmount_shares() {
+    local share
+    for share in "${MOUNTPOINTS[@]}"; do
+        is_mounted "$share" && force_unmount "$share"
+    done
+}
+
+# For when the NAS can't be reached: borg cannot write a checkpoint anyway, so don't wait for it.
+# Unmounting fails its stuck NFS calls, so the backup exits instead of hanging until systemd kills it
+drop_shares() {
+    log "$1: stopping backup, unmounting shares"
+    systemctl stop --no-block "$BACKUP_SERVICE" 2>/dev/null
+    force_unmount_shares
+}
+
+on_home_network() {
+    local active home
+    active="$(nmcli --terse --fields NAME connection show --active 2>/dev/null)" || return 1
+    for home in "${HOME_CONNECTIONS[@]}"; do
+        grep --quiet --line-regexp --fixed-strings -- "$home" <<<"$active" && return 0
+    done
+    return 1
+}
+
+# Prints the NAS's IPv4 address if its NFS port accepts a connection. Probes NFS rather than
+# pinging: the NAS can answer ping while NFS is down. timeout caps the mDNS lookup and the connect
+nas_address() {
+    local address
+    address="$(timeout 5 getent ahostsv4 "$NAS_HOST" | awk 'NR == 1 { print $1 }')"
+    [[ -n "$address" ]] || return 1
+    # shellcheck disable=SC2016  # $1 expands in the inner shell
+    timeout 5 bash -c 'exec 3<>"/dev/tcp/$1/2049"' _ "$address" 2>/dev/null || return 1
+    printf '%s\n' "$address"
+}
+
+# A mount bound to an IP the NAS no longer has is dead even though the NAS is reachable
+remount_moved_shares() {
+    local address="$1" share options
+    for share in "${MOUNTPOINTS[@]}"; do
+        options="$(share_options "$share")"
+        [[ -n "$options" ]] || continue
+        if [[ ",$options," != *",addr=$address,"* ]]; then
+            log "NAS moved to $address: remounting $share"
+            # The old address is dead, so a backup on this share is stuck anyway
+            systemctl stop --no-block "$BACKUP_SERVICE" 2>/dev/null
+            force_unmount "$share"
+        fi
+    done
+}
+
+watch_nas() {
+    local misses=0 address
+    log "watching $NAS_HOST every ${WATCH_INTERVAL}s"
+    while true; do
+        if ! on_home_network; then
+            misses=0
+            any_mounted && drop_shares "left the home network"
+        elif address="$(nas_address)"; then
+            ((misses >= WATCH_MISSES)) && log "NAS reachable again at $address"
+            misses=0
+            remount_moved_shares "$address"
+            mount_shares
+        else
+            misses=$((misses + 1))
+            ((misses == WATCH_MISSES)) && any_mounted && drop_shares "NAS unreachable for $misses probes"
+        fi
+        sleep "$WATCH_INTERVAL"
+    done
+}
+
+main() {
+    load_conf || return 0
+    if [[ "${1:-}" == "--watch" ]]; then
+        watch_nas
+        return
+    fi
+
+    local action="${2:-}" connection="${CONNECTION_ID:-}" is_home=false home
+    for home in "${HOME_CONNECTIONS[@]}"; do
+        [[ "$connection" == "$home" ]] && is_home=true
+    done
+    $is_home || return 0
+
+    case "$action" in
+        up)
+            mount_shares
+            ;;
+        pre-down | down)
+            # NAS still reachable: stop first so borg writes a checkpoint before the shares go
+            systemctl stop "$BACKUP_SERVICE" 2>/dev/null
+            force_unmount_shares
+            ;;
+    esac
+}
+
+# Sourcing (for tests) loads the functions without running anything
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+    main "$@"
+    exit 0
+fi

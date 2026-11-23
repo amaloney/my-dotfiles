@@ -1,0 +1,28 @@
+# Template: install.sh fills in the @…@ placeholders from BACKUP_MOUNT in /etc/nas-mounts.conf
+[Unit]
+Description=borgmatic backup to the NAS (@BACKUP_MOUNT@)
+Documentation=https://torsion.org/borgmatic/
+PartOf=@BACKUP_MOUNT_UNIT@
+After=@BACKUP_MOUNT_UNIT@ network-online.target
+ConditionPathIsMountPoint=@BACKUP_MOUNT@
+ConditionPathExists=/etc/borgmatic/passphrase
+
+[Service]
+Type=oneshot
+# Exit 1 = not due yet: unit is skipped, not failed
+ExecCondition=/usr/local/lib/borgmatic-nas/due.sh 20h
+ExecStart=/usr/local/lib/borgmatic-nas/run.sh
+# Borg's default host id comes from a MAC address, which changes with the active interface. A lock left by a
+# killed run then looks like another host's, and borg won't auto-clear it (LockTimeout, exit 73). %H = hostname
+Environment=BORG_HOST_ID=%H
+RuntimeDirectory=borgmatic-nas
+RuntimeDirectoryPreserve=yes
+StateDirectory=borgmatic-nas
+Nice=19
+IOSchedulingClass=idle
+CPUSchedulingPolicy=batch
+KillSignal=SIGTERM
+TimeoutStopSec=2min
+
+[Install]
+WantedBy=@BACKUP_MOUNT_UNIT@

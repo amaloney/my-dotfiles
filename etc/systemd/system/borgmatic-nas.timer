@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily borgmatic NAS backup attempt (covers days connected without a reconnect)
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=15min
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,7 @@
+# Private: site- and machine-specific values. Each has a tracked *.example next to it.
+# The pre-commit hook (.githooks/pre-commit) also blocks their values from being committed anywhere else.
+nas-mounts.conf
+fstab
+# Never in the repo at all: the borg passphrase lives only in /etc/borgmatic/passphrase
+borgmatic/passphrase
+borgmatic/*.key
