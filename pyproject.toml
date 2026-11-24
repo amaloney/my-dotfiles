@@ -1,13 +1,14 @@
 [project]
 name = "my-dotfiles"
-version = "2026.10.07"
+version = "2026.11.24"
 description = "Personal dotfiles and configurations"
 readme = "README.md"
 requires-python = ">=3.11,<3.15"
-# license = {}
+license = "MIT"
 authors = [{ name = "Andy Maloney", email = "amaloney@mailbox.org" }]
+keywords = []
 classifiers = []
-maintainers = []
+maintainers = [{ name = "Andy Maloney", email = "amaloney@mailbox.org" }]
 dependencies = ["chromadb", "conda", "jupyterlab", "pyrefly", "pytest", "ruff", "sentence-transformers"]
 
 [tool.ruff]

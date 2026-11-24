@@ -1,0 +1,47 @@
+{% set pyproject = load_file_data("../pyproject.toml", from_recipe_dir=True) %}
+{% set project = pyproject["project"] %}
+{% set name = project["name"] %}
+{% set version = project["version"] %}
+
+package:
+  name: {{ name }}
+  version: {{ version }}
+
+source:
+  path: ..
+
+build:
+  script:
+    - SETUPTOOLS_SCM_PRETEND_VERSION={{ version }} {{ PYTHON }} -m pip install . -vv --no-deps --no-build-isolation
+  noarch: python
+
+requirements:
+  host:
+    - python {{ project["requires-python"] }}
+    - pip
+    {% for dependency in pyproject["build-system"]["requires"] -%}
+    - {{ dependency.lower() }}
+    {% endfor %}
+  run:
+    - python {{ project["requires-python"] }}
+    {% for dependency in project["dependencies"] %}
+    - {{ dependency.lower() }}
+    {%- endfor %}
+
+test:
+  imports:
+    - anaconda_search_sort
+
+about:
+  home: {{ project["urls"]["Homepage"] }}
+  license: {{ project["license"] }}
+  license_family:
+  license_file: {{ project["license-files"][0] }}
+  summary: {{ project["description"] }}
+  description: {{ project["description"] }}
+  dev_url: {{ project["urls"]["Repository"] }}
+  doc_url: {{ project["urls"]["Documentation"] }}
+
+extra:
+  recipe-maintainers:
+    - {{ project["maintainers"][0]["name"] }}
