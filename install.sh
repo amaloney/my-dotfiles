@@ -39,36 +39,22 @@ Usage: $(basename "$0") [options]
 EOF
 }
 
-# ---------- output ----------
-
-status() { echo "${CYAN}:: $1${NORMAL}"; }
-skip() { echo "   ${YELLOW}SKIP: $1${NORMAL}"; }
-done_msg() { echo "   ${GREEN}OK: $1${NORMAL}"; }
-error_msg() { echo "   ${RED}ERROR: $1${NORMAL}" >&2; }
-manual_msg() { echo "   ${YELLOW}MANUAL: $1${NORMAL}"; }
-would() { echo "   Would $1"; }
-heading() {
-    echo ""
-    echo "${MAGENTA}$1${NORMAL}"
-    echo "${MAGENTA}${1//?/=}${NORMAL}"
+command_exists() {
+    command -v "$1" &>/dev/null;
 }
-
-# ---------- checks ----------
-
-command_exists() { command -v "$1" &>/dev/null; }
-is_macos() { [[ "$(uname)" == "Darwin" ]]; }
-
-# ---------- file helpers ----------
+is_macos() {
+    [[ "$(uname)" == "Darwin" ]];
+}
 
 # Remove an existing path before replacing it. Returns 1 (caller skips) unless --force or the prompt allowed it.
 clear_existing() {
     local path="$1"
     if ! $FORCE; then
-        skip "$path exists (use -f to overwrite)"
+        echo "   ${YELLOW}SKIP: $path exists (use -f to overwrite)${NORMAL}";
         return 1
     fi
     if $DRY_RUN; then
-        would "remove: $path"
+        echo "   Would remove: $path";
     else
         rm -rf "$path"
     fi
@@ -79,7 +65,7 @@ symlink() {
     local link="$2"
 
     if [[ -L "$link" && "$(readlink "$link")" == "$target" ]]; then
-        skip "$link already linked correctly"
+        echo "   ${YELLOW}SKIP: $link already linked correctly${NORMAL}";
         return 0
     fi
     if [[ -L "$link" || -e "$link" ]]; then
@@ -87,11 +73,11 @@ symlink() {
     fi
 
     if $DRY_RUN; then
-        would "link: $link -> $target"
+        echo "   Would link: $link -> $target";
     else
         mkdir -p "$(dirname "$link")"
         ln -s "$target" "$link"
-        done_msg "$link -> $target"
+        echo "   ${GREEN}OK: $link -> $target${NORMAL}";
     fi
 }
 
@@ -104,7 +90,7 @@ copy_file() {
     # An old symlink from before this file was copied: always replace it
     if [[ -L "$dest" ]]; then
         if $DRY_RUN; then
-            would "remove old link: $dest"
+            echo "   Would remove old link: $dest";
         else
             rm -f "$dest"
         fi
@@ -112,21 +98,21 @@ copy_file() {
 
     if [[ -f "$dest" && ! -L "$dest" ]]; then
         if diff -q "$source" "$dest" &>/dev/null; then
-            skip "$dest up to date"
+            echo "   ${YELLOW}SKIP: $dest up to date${NORMAL}";
             return 0
         fi
         if ! $FORCE; then
-            skip "$dest differs from the repo copy (use -f to overwrite; reconcile manually)"
+            echo "   ${YELLOW}SKIP: $dest differs from the repo copy (use -f to overwrite; reconcile manually)${NORMAL}";
             return 0
         fi
     fi
 
     if $DRY_RUN; then
-        would "copy: $source -> $dest"
+        echo "   Would copy: $source -> $dest";
     else
         mkdir -p "$(dirname "$dest")"
         cp "$source" "$dest"
-        done_msg "$dest (copied)"
+        echo "   ${GREEN}OK: $dest (copied)${NORMAL}";
     fi
 }
 
@@ -139,12 +125,12 @@ install_root_file() {
 
     if [[ -f "$dest" ]] && diff --brief "$source" "$dest" &>/dev/null \
         && [[ "$(stat --format=%a "$dest")" == "$mode" ]]; then
-        skip "$dest up to date"
+        echo "   ${YELLOW}SKIP: $dest up to date${NORMAL}";
     elif $DRY_RUN; then
-        would "install: $source -> $dest (root:root $mode)"
+        echo "   Would install: $source -> $dest (root:root $mode)";
     else
         install -D --owner=root --group=root --mode="$mode" "$source" "$dest"
-        done_msg "$dest (root:root $mode)"
+        echo "   ${GREEN}OK: $dest (root:root $mode)${NORMAL}";
     fi
 }
 
@@ -159,10 +145,10 @@ prune_stale_links() {
             target="$(readlink "$entry")"
             [[ "$target" == "$DOTFILES/"* && ! -e "$target" ]] || continue
             if $DRY_RUN; then
-                would "prune: $entry -> $target (source deleted)"
+                echo "   Would prune: $entry -> $target (source deleted)";
             else
                 rm -f "$entry"
-                done_msg "pruned $entry (source deleted)"
+                echo "   ${GREEN}OK: pruned $entry (source deleted)${NORMAL}";
             fi
         done
     done
@@ -175,7 +161,7 @@ sync_kilo_agents() {
     local source_file name
 
     if $DRY_RUN; then
-        would "regenerate: $KILO_AGENTS from $HARNESSES/agents"
+        echo "   Would regenerate: $KILO_AGENTS from $HARNESSES/agents";
         return 0
     fi
 
@@ -199,10 +185,8 @@ sync_kilo_agents() {
             { print }
         ' "$source_file" > "$KILO_AGENTS/$name"
     done
-    done_msg "$KILO_AGENTS (generated)"
+    echo "   ${GREEN}OK: pruned $KILO_AGENTS (generated)${NORMAL}";
 }
-
-# ---------- setup ----------
 
 parse_args() {
     while (( $# > 0 )); do
@@ -213,13 +197,13 @@ parse_args() {
             --skip-tools) SKIP_TOOLS=true ;;
             -u|--update) UPDATE=true ;;
             -h|--help) usage; exit 0 ;;
-            *) error_msg "unknown option: $1"; usage >&2; exit 1 ;;
+            *) echo "   ${RED}ERROR: unknown option: $1${NORMAL}" >&2; usage >&2; exit 1 ;;
         esac
         shift
     done
 
     if $SYSTEM && (( EUID != 0 )); then
-        error_msg "--system requires root privileges. Run with sudo."
+        echo "   ${RED}ERROR: --system requires root privileges. Run with sudo.${NORMAL}" >&2;
         exit 1
     fi
     if $SYSTEM; then
@@ -228,13 +212,22 @@ parse_args() {
 }
 
 print_banner() {
-    heading "Dotfiles Installer for macOS/Linux"
+    heading="Dotfiles Installer for macOS/Linux"
+    echo ""
+    echo "${MAGENTA}$heading${NORMAL}"
+    echo "${MAGENTA}${heading//?/=}${NORMAL}"
     echo "Source: $DOTFILES"
     echo "Config: $DOTFILES/.config"
     echo "Method: Symlinks"
-    if $DRY_RUN; then echo "${YELLOW}(DRY RUN - no changes will be made)${NORMAL}"; fi
-    if $UPDATE; then echo "${YELLOW}(UPDATE MODE - settings only, no tool installation)${NORMAL}"; fi
-    if $SYSTEM; then echo "${YELLOW}(SYSTEM-WIDE - installing to /etc/xdg for all users)${NORMAL}"; fi
+    if $DRY_RUN; then
+        echo "${YELLOW}(DRY RUN - no changes will be made)${NORMAL}";
+    fi
+    if $UPDATE; then
+        echo "${YELLOW}(UPDATE MODE - settings only, no tool installation)${NORMAL}";
+    fi
+    if $SYSTEM; then
+        echo "${YELLOW}(SYSTEM-WIDE - installing to /etc/xdg for all users)${NORMAL}";
+    fi
     echo ""
 }
 
@@ -256,47 +249,47 @@ prompt_overwrite() {
 # ---------- configs ----------
 
 install_app_configs() {
-    status "Neovim"
+    echo "${CYAN}:: Neovim${NORMAL}";
     symlink "$DOTFILES/.config/nvim" "$CONFIG_BASE/nvim"
 
-    status "Yazi"
+    echo "${CYAN}:: yazi${NORMAL}";
     symlink "$DOTFILES/.config/yazi" "$CONFIG_BASE/yazi"
 
-    status "Eza"
+    echo "${CYAN}:: Eza${NORMAL}";
     symlink "$DOTFILES/.config/eza" "$CONFIG_BASE/eza"
 
-    status "Starship Config"
+    echo "${CYAN}:: Starship Config${NORMAL}";
     symlink "$DOTFILES/.config/starship/starship.toml" "$CONFIG_BASE/starship.toml"
 
-    status "Pixi Config"
+    echo "${CYAN}:: Pixi Config${NORMAL}";
     symlink "$DOTFILES/.config/pixi" "$CONFIG_BASE/pixi"
 
-    status "Ruff Config"
+    echo "${CYAN}:: Ruff Config${NORMAL}";
     symlink "$DOTFILES/.config/ruff" "$CONFIG_BASE/ruff"
 }
 
 # User only, not system-wide
 install_user_configs() {
-    status "Condarc"
+    echo "${CYAN}:: ~/.condarc${NORMAL}";
     symlink "$DOTFILES/.config/conda/.condarc" "$HOME/.condarc"
 
     # Keeps every repo's .harness/ out of git status
-    status "Git global ignore"
+    echo "${CYAN}:: ~/.gitignore${NORMAL}";
     symlink "$DOTFILES/.config/git/ignore" "$HOME/.config/git/ignore"
 
-    status "Bash Profile"
+    echo "${CYAN}:: ~/.bash_profile${NORMAL}";
     symlink "$DOTFILES/.config/bash/.bash_profile" "$HOME/.bash_profile"
 
-    status "Bashrc"
+    echo "${CYAN}:: ~/.bashrc${NORMAL}";
     symlink "$DOTFILES/.config/bash/.bashrc" "$HOME/.bashrc"
 
-    status "Bash Aliases"
+    echo "${CYAN}:: ~/.bash-aliases${NORMAL}";
     symlink "$DOTFILES/.config/bash/.bash-aliases" "$HOME/.bash-aliases"
 
-    status "Bash Functions"
+    echo "${CYAN}:: ~/.bashrc-functions${NORMAL}";
     symlink "$DOTFILES/.config/bash/.bashrc-functions" "$HOME/.bashrc-functions"
 
-    status "Inputrc"
+    echo "${CYAN}:: ~/.inputrc${NORMAL}";
     symlink "$DOTFILES/.config/input/.inputrc" "$HOME/.inputrc"
 }
 
@@ -305,65 +298,65 @@ remove_legacy_opencode_link() {
     local link="$HOME/.config/opencode/AGENTS.md"
     [[ -L "$link" && "$(readlink "$link")" == "$DOTFILES/"* ]] || return 0
     if $DRY_RUN; then
-        would "remove: legacy ~/.config/opencode/AGENTS.md link"
+        echo "   Would remove: legacy ~/.config/opencode/AGENTS.md link";
     else
         rm -f "$link"
         rmdir "$HOME/.config/opencode" 2>/dev/null || true
-        done_msg "removed legacy opencode config link"
+        echo "   ${GREEN}OK: removed legacy opencode config link${NORMAL}";
     fi
 }
 
 # Claude Code + Kilo harness config (user only). OpenCode prefs live in harnesses/opencode/ but are intentionally
 # NOT linked to ~/.config/opencode: Kilo warns on that dir.
 install_harness_configs() {
-    status "Harnesses - canonical shared dir"
+    echo "${CYAN}:: Harnesses - canonical shared directory${NORMAL}";
     symlink "$HARNESSES" "$HOME/.config/harnesses"
 
-    status "Harness AGENTS.md - Claude Code"
+    echo "${CYAN}:: Harness AGENTS.md - Claude Code${NORMAL}";
     symlink "$HARNESSES/AGENTS.md" "$HOME/.claude/CLAUDE.md"
 
-    status "Harness AGENTS.md - Kilo"
+    echo "${CYAN}:: Harness AGENTS.md - Kilo${NORMAL}";
     symlink "$HARNESSES/AGENTS.md" "$HOME/.config/kilo/AGENTS.md"
 
     remove_legacy_opencode_link
 
-    status "Claude Code - README.md"
+    echo "${CYAN}:: Claude Code - README.md${NORMAL}";
     symlink "$HARNESSES/claude/README.md" "$HOME/.claude/README.md"
 
-    status "Claude Code - keybindings.json"
+    echo "${CYAN}:: Claude Code - keybindings.json${NORMAL}";
     symlink "$HARNESSES/claude/keybindings.json" "$HOME/.claude/keybindings.json"
 
     # Copied, not linked: local divergences (model, provider) live in the installed copy
-    status "Claude Code - settings.json"
+    echo "${CYAN}:: Claude Code - settings.json${NORMAL}";
     copy_file "$HARNESSES/claude/settings.json" "$HOME/.claude/settings.json"
 
-    status "Kilo - kilo.jsonc"
+    echo "${CYAN}:: Kilo - kilo.jsonc${NORMAL}";
     copy_file "$HARNESSES/kilo/kilo.jsonc" "$HOME/.config/kilo/kilo.jsonc"
 
-    status "Kilo - tui.json"
+    echo "${CYAN}:: Kilo - kilo.jsonc${NORMAL}";
     copy_file "$HARNESSES/kilo/tui.json" "$HOME/.config/kilo/tui.json"
 
-    status "Claude Code - skills (shared)"
+    echo "${CYAN}:: Claude Code - skills (shared)${NORMAL}";
     symlink "$HARNESSES/skills" "$HOME/.claude/skills"
 
-    status "Claude Code - scripts (shared)"
+    echo "${CYAN}:: Claude Code - scripts (shared)${NORMAL}";
     symlink "$HARNESSES/scripts" "$HOME/.claude/scripts"
 
-    status "Agents (shared) - Kilo"
+    echo "${CYAN}:: Agents (shared) - Kilo${NORMAL}";
     sync_kilo_agents
     symlink "$KILO_AGENTS" "$HOME/.config/kilo/agents"
 
-    status "Agents (shared) - Claude Code"
+    echo "${CYAN}:: Agents (shared) - Claude Code${NORMAL}";
     symlink "$HARNESSES/agents" "$HOME/.claude/agents"
 
-    status "Kilo - plugins (shared)"
+    echo "${CYAN}:: Kilo - plugins (shared)${NORMAL}";
     symlink "$HARNESSES/plugins" "$HOME/.config/kilo/plugins"
 
-    status "Git pre-commit hook (skill graph gate)"
+    echo "${CYAN}:: Git pre-commit hook (skill graph gate)${NORMAL}";
     symlink "$HARNESSES/scripts/pre-commit" "$DOTFILES/.git/hooks/pre-commit"
 
     # Kilo loads skills from ~/.config/kilo/skills/: link each shared skill in
-    status "Kilo - skills (shared)"
+    echo "${CYAN}:: Kilo - skills (shared)${NORMAL}";
     local skill_dir name
     for skill_dir in "$HARNESSES/skills"/*/; do
         name="$(basename "$skill_dir")"
@@ -372,24 +365,22 @@ install_harness_configs() {
         symlink "${skill_dir%/}" "$HOME/.config/kilo/skills/$name"
     done
 
-    status "Pruning stale links"
+    echo "${CYAN}:: Pruning stale links${NORMAL}";
     prune_stale_links "$HOME/.claude" "$HOME/.config/kilo" "$HOME/.config/kilo/skills"
 }
 
 # Pre-commit hook that blocks private site values (etc/nas-mounts.conf, hostname) from being committed
 install_git_hooks() {
-    status "Git hooks"
+    echo "${CYAN}:: Git hooks${NORMAL}";
     if [[ "$(git -C "$DOTFILES" config core.hooksPath 2>/dev/null || true)" == ".githooks" ]]; then
-        skip "core.hooksPath already .githooks"
+        echo "   ${YELLOW}SKIP: core.hooksPath already .githooks${NORMAL}";
     elif $DRY_RUN; then
-        would "run: git -C $DOTFILES config core.hooksPath .githooks"
+        echo "   Would run: git -C $DOTFILES config core.hooksPath .githooks";
     else
         git -C "$DOTFILES" config core.hooksPath .githooks
-        done_msg "core.hooksPath = .githooks"
+        echo "   ${GREEN}OK: core.hooksPath = .githooks${NORMAL}";
     fi
 }
-
-# ---------- tools ----------
 
 install_tool() {
     local name="$1"
@@ -397,50 +388,71 @@ install_tool() {
     local brew_pkg="$3"
     local apt_pkg="$4"
 
-    status "$name"
+    echo "${CYAN}:: '$name'${NORMAL}";
     if command_exists "$command"; then
-        skip "$name already installed"
+        echo "   ${YELLOW}SKIP: $name already installed${NORMAL}";
         return 0
     fi
 
     if is_macos; then
-        if $DRY_RUN; then would "install: brew install $brew_pkg"; return 0; fi
-        if ! command_exists brew; then manual_msg "Homebrew not found. Install from https://brew.sh"; return 0; fi
+        if $DRY_RUN; then
+            echo "   Would install: brew install $brew_pkg";
+            return 0;
+        fi
+        if ! command_exists brew; then
+            echo "   ${YELLOW}MANUAL: Homebrew not found. Install from https://brew.sh${NORMAL}";
+            return 0;
+        fi
         echo "   Installing $name..."
         brew install "$brew_pkg"
     else
-        if $DRY_RUN; then would "install: sudo apt install $apt_pkg"; return 0; fi
-        if ! command_exists apt; then manual_msg "apt not found. Install $name with your package manager"; return 0; fi
+        if $DRY_RUN; then
+            echo "   Would install: sudo apt install $apt_pkg";
+            return 0;
+        fi
+        if ! command_exists apt; then
+            echo "   ${YELLOW}MANUAL: apt not found. Install $name with your package manager${NORMAL}";
+            return 0;
+        fi
         echo "   Installing $name..."
         sudo apt install -y "$apt_pkg"
     fi
-    done_msg "$name installed"
+    echo "   ${GREEN}OK: core.hooksPath = .githooks${NORMAL}";
 }
 
 install_yazi() {
     local brew_pkgs=(yazi ffmpeg sevenzip jq poppler fd ripgrep fzf zoxide imagemagick)
 
-    status "Yazi"
+    echo "${CYAN}:: yazi${NORMAL}";
     if command_exists yazi; then
-        skip "Yazi already installed"
+        echo "   ${YELLOW}SKIP: yazi already installed${NORMAL}";
         return 0
     fi
 
     if is_macos; then
-        if $DRY_RUN; then would "install: brew install ${brew_pkgs[*]}"; return 0; fi
-        if ! command_exists brew; then manual_msg "Homebrew not found. Install from https://brew.sh"; return 0; fi
-        echo "   Installing Yazi..."
+        if $DRY_RUN; then
+            echo "   Would install: brew install ${brew_pkgs[*]}";
+            return 0;
+        fi
+        if ! command_exists brew; then
+            echo "   ${YELLOW}MANUAL: Homebrew not found. Install from https://brew.sh${NORMAL}";
+            return 0;
+        fi
+        echo "   Installing yazi..."
         brew install "${brew_pkgs[@]}"
     else
-        if $DRY_RUN; then would "install: cargo install --locked yazi-fm yazi-cli"; return 0; fi
+        if $DRY_RUN; then
+            echo "   Would install: cargo install --locked yazi-fm yazi-cli";
+            return 0;
+        fi
         if ! command_exists cargo; then
-            manual_msg "Cargo not found. See https://yazi-rs.github.io/docs/installation"
+            echo "   ${YELLOW}MANUAL: Cargo not found. See https://yazi-rs.github.io/docs/installation${NORMAL}";
             return 0
         fi
-        echo "   Installing Yazi..."
+        echo "   Installing yazi..."
         cargo install --locked yazi-fm yazi-cli
     fi
-    done_msg "Yazi installed"
+    echo "   ${GREEN}OK: yazi installed${NORMAL}";
 }
 
 # Download to a temp file first, so a failed download never leaves a partial zip in the cache
@@ -455,7 +467,7 @@ download() {
     elif command_exists wget; then
         wget --quiet "$url" --output-document="$partial" || { rm -f "$partial"; return 1; }
     else
-        error_msg "Neither curl nor wget found"
+        echo "   ${RED}ERROR: Neither curl nor wget found${NORMAL}" >&2;
         return 1
     fi
     mv "$partial" "$dest"
@@ -469,13 +481,13 @@ install_nerd_font() {
         font_dir="$HOME/Library/Fonts"
     fi
 
-    status "Nerd Font (SauceCodePro)"
+    echo "${CYAN}:: Nerd Font (SauceCodePro)${NORMAL}";
     if compgen -G "$font_dir/SauceCodePro*.ttf" >/dev/null; then
-        skip "SauceCodePro Nerd Font already installed"
+        echo "   ${YELLOW}SKIP: SauceCodePro Nerd Font already installed${NORMAL}";
         return 0
     fi
     if $DRY_RUN; then
-        would "download and install SauceCodePro Nerd Font"
+        echo "   Would download and install SauceCodePro Nerd Font";
         return 0
     fi
 
@@ -485,7 +497,7 @@ install_nerd_font() {
         echo "   Downloading SauceCodePro Nerd Font..."
         mkdir -p "$(dirname "$font_zip")"
         if ! download "$font_url" "$font_zip"; then
-            manual_msg "Download from https://www.nerdfonts.com/font-downloads"
+            echo "   ${YELLOW}MANUAL: Download from https://www.nerdfonts.com/font-downloads${NORMAL}";
             return 0
         fi
     fi
@@ -512,32 +524,35 @@ install_nerd_font() {
     fi
 
     if (( installed > 0 )); then
-        done_msg "Installed $installed font files"
+        echo "   ${GREEN}OK: Installed $installed font files${NORMAL}";
     else
-        done_msg "Font files already in place"
+        echo "   ${GREEN}OK: Font files already in place${NORMAL}";
     fi
 }
 
 install_debugpy() {
-    status "debugpy"
+    echo "${CYAN}:: debugpy${NORMAL}";
     if ! command_exists conda; then
-        skip "conda not found (install conda first, then re-run)"
+        echo "   ${YELLOW}SKIP: conda not found (install conda first, then re-run)${NORMAL}";
         return 0
     fi
 
     if conda list debugpy 2>/dev/null | grep -q debugpy; then
-        skip "debugpy already installed"
+        echo "   ${YELLOW}SKIP: debugpy already installed${NORMAL}";
     elif $DRY_RUN; then
-        would "install: conda pypi install debugpy"
+        echo "   Would install: conda pypi install debugpy";
     else
         echo "   Installing debugpy..."
         conda pypi install debugpy
-        done_msg "debugpy installed"
+        echo "   ${GREEN}OK: debugpy installed${NORMAL}";
     fi
 }
 
 install_tools() {
-    heading "Installing Tools"
+    heading="Installing Tools"
+    echo ""
+    echo "${MAGENTA}$heading${NORMAL}"
+    echo "${MAGENTA}${heading//?/=}${NORMAL}"
     echo ""
     install_tool "Neovim" "nvim" "neovim" "neovim"
     install_tool "Git" "git" "git" "git"
@@ -564,10 +579,10 @@ render_template() {
 # NAS mounts + borgmatic backups. Packages and one-time steps: etc/README.md
 # Site values come from etc/nas-mounts.conf (git-ignored; template etc/nas-mounts.conf.example)
 install_nas_backup() {
-    status "NAS mounts + backups (borgmatic)"
+    echo "${CYAN}:: NAS mounts + backups (borgmatic)${NORMAL}";
     local conf="$DOTFILES/etc/nas-mounts.conf"
     if [[ ! -f "$conf" ]]; then
-        manual_msg "create $conf from etc/nas-mounts.conf.example, then run this again (etc/README.md)"
+        echo "   ${YELLOW}MANUAL: create $conf from etc/nas-mounts.conf.example, then run this again (etc/README.md)${NORMAL}";
         return 0
     fi
     install_root_file "$conf" /etc/nas-mounts.conf 644
@@ -596,25 +611,25 @@ install_nas_backup() {
                 "/usr/local/lib/borgmatic-nas/$helper" 755
         done
     else
-        skip "backups: BACKUP_MOUNT is empty in $conf"
+        echo "   ${YELLOW}SKIP: backups: BACKUP_MOUNT is empty in $conf${NORMAL}";
     fi
 
     # pre-down.d entries run before the link drops; relative target stays valid if /etc is moved/mounted
     local pre_down_link=/etc/NetworkManager/dispatcher.d/pre-down.d/50-nas-mounts
     if [[ "$(readlink "$pre_down_link" 2>/dev/null || true)" == "../50-nas-mounts" ]]; then
-        skip "$pre_down_link already linked"
+        echo "   ${YELLOW}SKIP: $pre_down_link already linked${NORMAL}";
     elif $DRY_RUN; then
-        would "link: $pre_down_link -> ../50-nas-mounts"
+        echo "   Would link: $pre_down_link -> ../50-nas-mounts";
     else
         mkdir --parents "$(dirname "$pre_down_link")"
         ln --symbolic --force --no-dereference ../50-nas-mounts "$pre_down_link"
-        done_msg "$pre_down_link -> ../50-nas-mounts"
+        echo "   ${GREEN}OK: $pre_down_link -> ../50-nas-mounts${NORMAL}";
     fi
 
     if $DRY_RUN; then
-        would "run: systemctl daemon-reload"
-        would "run: systemctl enable NetworkManager-dispatcher.service borgmatic-nas.service borgmatic-nas.timer"
-        would "run: systemctl enable nas-mounts-watch.service && systemctl restart nas-mounts-watch.service"
+        echo "   Would run: systemctl daemon-reload";
+        echo "   Would run: systemctl enable NetworkManager-dispatcher.service borgmatic-nas.service borgmatic-nas.timer";
+        echo "   Would run: systemctl enable nas-mounts-watch.service && systemctl restart nas-mounts-watch.service";
     else
         systemctl daemon-reload
         systemctl enable --now NetworkManager-dispatcher.service
@@ -622,33 +637,29 @@ install_nas_backup() {
         # restart, not --now: a running watcher keeps the old script until it restarts
         systemctl enable nas-mounts-watch.service
         systemctl restart nas-mounts-watch.service
-        done_msg "units enabled"
+        echo "   ${GREEN}OK: units enabled${NORMAL}";
     fi
 
     # The timer starts only once setup is finished, so it never runs against a missing passphrase
     if [[ -z "$backup_mount" ]]; then
         return 0
     elif [[ ! -f /etc/borgmatic/passphrase ]]; then
-        manual_msg "finish the one-time setup in etc/README.md (NAS squash, passphrase, repository)"
+        echo "   ${YELLOW}MANUAL: finish the one-time setup in etc/README.md (NAS squash, passphrase, repository)${NORMAL}";
     elif $DRY_RUN; then
-        would "run: systemctl start borgmatic-nas.timer"
+        echo "   Would run: systemctl start borgmatic-nas.timer";
     else
         systemctl start borgmatic-nas.timer
     fi
 }
 
-# ---------- KVM lid switch (Linux, --system) ----------
-
 # HDMI/USB KVM: switching away drops the monitor, so the closed lid would suspend. Stay awake on AC; etc/README.md
 install_kvm_lid() {
-    status "KVM lid switch (logind)"
+    echo "${CYAN}:: KVM lid switch (logind)${NORMAL}";
     install_root_file "$DOTFILES/etc/systemd/logind.conf.d/50-kvm-lid.conf" \
         /etc/systemd/logind.conf.d/50-kvm-lid.conf 644
     # Restarting logind would end the session; HUP reloads its config in place
-    manual_msg "apply now with: sudo systemctl kill -s HUP systemd-logind (or reboot)"
+    echo "   ${YELLOW}MANUAL: apply now with: sudo systemctl kill -s HUP systemd-logind (or reboot)${NORMAL}";
 }
-
-# ---------- summary ----------
 
 print_summary() {
     echo ""

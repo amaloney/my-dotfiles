@@ -1,0 +1,3660 @@
+version: 1
+metadata:
+  content_hash: {}
+  channels:
+    - url: defaults
+      used_env_vars: []
+    - url: https://repo.anaconda.cloud/repo/main-x
+      used_env_vars: []
+  platforms:
+    - osx-arm64
+  sources:
+    - ''
+  time_metadata:
+    created_at: '2026-11-24T16:24:59Z'
+  custom_metadata:
+    created_by: conda-lockfiles 0.2.2
+package:
+  - name: ca-certificates
+    version: 2026.11.5
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __unix: ''
+    url: 
+      https://repo.anaconda.cloud/repo/main/noarch/ca-certificates-2026.11.5-h59cdc77_0.conda
+    hash:
+      md5: 96a88c504da0ec1460d1a162e2476d91
+      sha256: 9ef98b182fb749f7f7682758c0f361a35a3e733a559006b0ddb7dafb82a0e233
+    category: main
+    optional: false
+  - name: certifi
+    version: 2026.10.23
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.10'
+    url: 
+      https://repo.anaconda.cloud/repo/main/noarch/certifi-2026.10.23-pyhd3eb1b0_1.conda
+    hash:
+      md5: 3c8646edc9b52cd87b0dabe4813267f3
+      sha256: c2249e4073f0d072c4b81377fa04a09ac5ff9a0a00e9b479be0aa928a0a7b1a4
+    category: main
+    optional: false
+  - name: conda-libmamba-solver
+    version: 26.10.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      boltons: '>=23.0.0'
+      conda: '>=26.7.1'
+      libmambapy: '>=2.3.2,!=2.6.2'
+      python: '>=3.10'
+    url: 
+      https://repo.anaconda.cloud/repo/main/noarch/conda-libmamba-solver-26.10.1-pyh3785b3c_0.conda
+    hash:
+      md5: 6b0d2075fc467665030d8cfa477dd950
+      sha256: e5b0c48eaf02c443c65acba18854b252e55acc4966eafd0e8f7f24d3beca3555
+    category: main
+    optional: false
+  - name: conda-pycosat-solver
+    version: 26.10.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      frozendict: '>=2.4.2'
+      packaging: '>=26.3'
+      pycosat: '>=0.6.3'
+      python: '>=3.11'
+      tqdm: '>=4'
+    url: 
+      https://repo.anaconda.cloud/repo/main/noarch/conda-pycosat-solver-26.10.0-pyhd3eb1b0_0.conda
+    hash:
+      md5: f0f9bb579e7a1de7bf611a129a322703
+      sha256: 18b2bb22c4cdf50fce071d5cc56e21853a68b6f317d889bc05e67dbf8546ea65
+    category: main
+    optional: false
+  - name: defusedxml
+    version: 0.7.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: ''
+    url: 
+      https://repo.anaconda.cloud/repo/main/noarch/defusedxml-0.7.1-pyhd3eb1b0_0.conda
+    hash:
+      md5: d912068b0729930972adcaac338882c0
+      sha256: d5ccad2e614ba3f953c202a42270fe0cfdaf6c5071311a3accf28446c49a6c5b
+    category: main
+    optional: false
+  - name: ipython_genutils
+    version: 0.2.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: ''
+    url: 
+      https://repo.anaconda.cloud/repo/main/noarch/ipython_genutils-0.2.0-pyhd3eb1b0_1.conda
+    hash:
+      md5: 553832c0b872a28088a0001fa2ba3822
+      sha256: 57b26ed1992a45f5c3c1261001956cd31c05ffe7c57c452af07bc3417c57d143
+    category: main
+    optional: false
+  - name: pip
+    version: 26.2.2
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14.0a0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/noarch/pip-26.2.2-pyh0d26453_0.conda
+    hash:
+      md5: 4aa50ed126e9c9076639232e3678b89b
+      sha256: d2a2882862fffb19791593c52d324090dc5af52d1ef74abbe319f660d2bb15d3
+    category: main
+    optional: false
+  - name: prompt_toolkit
+    version: 3.0.53
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      prompt-toolkit: '>=3.0.53,<3.0.54.0a0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/noarch/prompt_toolkit-3.0.53-hd3eb1b0_0.conda
+    hash:
+      md5: ff6d038ed57b6726411846fe9dff1034
+      sha256: 9c9bfa0f6b8859ebdbf304b6e133b6fa656a51d5829c11bcee5434cbecb386e7
+    category: main
+    optional: false
+  - name: ptyprocess
+    version: 0.7.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: ''
+    url: 
+      https://repo.anaconda.cloud/repo/main/noarch/ptyprocess-0.7.0-pyhd3eb1b0_3.conda
+    hash:
+      md5: f50f8c0bccb614213191c4aaa854e76f
+      sha256: 39ac93fa6cd8c45185c90d9fd9a26edceb7379fd210f18bb517d7f7b5bcb7822
+    category: main
+    optional: false
+  - name: pybind11-abi
+    version: '5'
+    manager: conda
+    platform: osx-arm64
+    dependencies: {}
+    url: 
+      https://repo.anaconda.cloud/repo/main/noarch/pybind11-abi-5-hd3eb1b0_0.conda
+    hash:
+      md5: 7f0df6639fdf60ccd3045ee6faedd32f
+      sha256: f50092cadf160051b3d2a8e7597d5e13c96487f9383eaaf803063a1bab3c3bd7
+    category: main
+    optional: false
+  - name: python-tzdata
+    version: '2026.6'
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: ''
+    url: 
+      https://repo.anaconda.cloud/repo/main/noarch/python-tzdata-2026.6-pyhd3eb1b0_0.conda
+    hash:
+      md5: d186c02934d6a19a813f5a5a0b37f7c1
+      sha256: aacfaa7653ce1d3d71f442a3d8e3d9be3243e2e892222b57f3707980e6a872f0
+    category: main
+    optional: false
+  - name: tomli-w
+    version: 1.2.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.9'
+    url: 
+      https://repo.anaconda.cloud/repo/main/noarch/tomli-w-1.2.0-pyhd3eb1b0_0.conda
+    hash:
+      md5: 9d377a4c8f6b22530328d0726948c03a
+      sha256: 43e13e53025f6b4bd99644b5cd81f72e4778a80bf616aefcecf4391ffb049e8f
+    category: main
+    optional: false
+  - name: tzdata
+    version: 2026c
+    manager: conda
+    platform: osx-arm64
+    dependencies: {}
+    url: 
+      https://repo.anaconda.cloud/repo/main/noarch/tzdata-2026c-he532380_0.conda
+    hash:
+      md5: 448fc60cd3fb615bf69e242f8aa22914
+      sha256: 52adc4b0a9cce2ffb8ad319d54b7c940ae7961f7caf7ce6851eec4b3f542c368
+    category: main
+    optional: false
+  - name: _openmp_mutex
+    version: '4.5'
+    manager: conda
+    platform: osx-arm64
+    dependencies: {}
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/_openmp_mutex-4.5-52_llvm.conda
+    hash:
+      md5: 34c3b50b1ea493759fc718978ffa9293
+      sha256: 628162283f9b4414b933b920235c355ecbc5214e0d6353618af597dc8da6e331
+    category: main
+    optional: false
+  - name: annotated-doc
+    version: 0.0.5
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/annotated-doc-0.0.5-py314hca03da5_0.conda
+    hash:
+      md5: dd0b879217e36fe19e757afe46efaac4
+      sha256: 82df9846f9bb5cac62419eec1b24ea8e5514ff43dea97ba5374ae5602678a105
+    category: main
+    optional: false
+  - name: annotated-types
+    version: 0.7.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/annotated-types-0.7.0-py314hca03da5_0.conda
+    hash:
+      md5: d2e987d3172d86e9e7d130d484afd47d
+      sha256: cf09b87e56fd1289ba821a5df85a88623650426b78696f1ca422815bd142cbd0
+    category: main
+    optional: false
+  - name: anyio
+    version: 4.15.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      idna: '>=2.8'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      typing_extensions: '>=4.16.0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/anyio-4.15.1-py314hca03da5_1.conda
+    hash:
+      md5: 458875ae717baf8eb20979cc75f8073c
+      sha256: d571725c4a9bcfd7da2c167a886412bca72e8e7b5de7cadf87992c9829c3b6c3
+    category: main
+    optional: false
+  - name: appnope
+    version: 1.0.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/appnope-1.0.0-py314hca03da5_0.conda
+    hash:
+      md5: c7deb1ddb0f0302945e77aae044864fe
+      sha256: b3a99dfc5b57450bee70e41c61db5c20775af992d8f7ad396492bede76319fb3
+    category: main
+    optional: false
+  - name: archspec
+    version: 0.2.7
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/archspec-0.2.7-py314hca03da5_0.conda
+    hash:
+      md5: f586f2fa875d9f796b2510a2c21c664b
+      sha256: 00f6e533411d2c2fa4dfb86a35efcf7f7e6084c92e46c3582202e99080b77ec7
+    category: main
+    optional: false
+  - name: argon2-cffi
+    version: 25.1.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      argon2-cffi-bindings: ''
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/argon2-cffi-25.1.0-py314hca03da5_0.conda
+    hash:
+      md5: 726de3e324dfce94acdffd059cbcf79a
+      sha256: 5b440d70562218255ffc206e7ca66ae480ca1394ecd9cbdc20859674cca0737d
+    category: main
+    optional: false
+  - name: argon2-cffi-bindings
+    version: 26.1.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      cffi: '>=2'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/argon2-cffi-bindings-26.1.0-py314haa24f5a_0.conda
+    hash:
+      md5: 88698313e20efc984f8cdee45bed98ec
+      sha256: 325d2a96c720d49dd4d20bd916a01b624e4b0fa5ac9ed8d8df48b28b8977d758
+    category: main
+    optional: false
+  - name: asttokens
+    version: 3.0.2
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/asttokens-3.0.2-py314hca03da5_0.conda
+    hash:
+      md5: d046317b022a067562cec31ccac0b97a
+      sha256: 7e598c7ddd1d65d9d710da479a37f50e8cd8cd7e66c1c32095c05a5b24a26423
+    category: main
+    optional: false
+  - name: async-lru
+    version: 2.3.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/async-lru-2.3.0-py314hca03da5_0.conda
+    hash:
+      md5: 1429d8a2eddea1d5271188419adf6c49
+      sha256: e3af83887a657ad199d47f9401741bfa8ebf44a29693cb1c63e026601afb43f2
+    category: main
+    optional: false
+  - name: attrs
+    version: 26.1.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/attrs-26.1.0-py314h0d18f5d_0.conda
+    hash:
+      md5: d92db932739f1eb2930aa3e2895b8fd1
+      sha256: fc58645c920b16aab5f9189335b0b3e8e2c842d68dd4455f5c5b34f4b966da71
+    category: main
+    optional: false
+  - name: babel
+    version: 2.18.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/babel-2.18.0-py314hca03da5_0.conda
+    hash:
+      md5: 024d66a2f216fda04a5e0da188f1b53f
+      sha256: b50be0fe9e68a3f3205950b3e3d3566600be3c974a937cf9e8dde248dc616769
+    category: main
+    optional: false
+  - name: beautifulsoup4
+    version: 4.15.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      soupsieve: '>=1.6.1'
+      typing-extensions: '>=4.0.0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/beautifulsoup4-4.15.0-py314hca03da5_0.conda
+    hash:
+      md5: e12e468643df5036db9043810cb6620d
+      sha256: 0ed0c42bbdaf0e295b768fd5f08997f3eae89396e324ac66923bde40cd68c971
+    category: main
+    optional: false
+  - name: blas
+    version: '1.0'
+    manager: conda
+    platform: osx-arm64
+    dependencies: {}
+    url: https://repo.anaconda.cloud/repo/main/osx-arm64/blas-1.0-openblas.conda
+    hash:
+      md5: 082557147829a904fa986cb86dd1e45a
+      sha256: 4fd46cbbcfd8eea36f4b5eee916c0b973d3e9cf19931b1e046930fa087798752
+    category: main
+    optional: false
+  - name: bleach
+    version: 6.4.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      webencodings: ''
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/bleach-6.4.0-py314hca03da5_0.conda
+    hash:
+      md5: 4d2e87456491e6cd0b8373f1f99bf990
+      sha256: e164f9354d8a165e1efdd0d67c202aa1434493fb81e78bee7ea9c77fe41a7d89
+    category: main
+    optional: false
+  - name: boltons
+    version: 26.2.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/boltons-26.2.0-py314hca03da5_0.conda
+    hash:
+      md5: d24afdef94bea7aba38fccce9a8fccea
+      sha256: 1689e0c496d6c09509383da07da4081938042fbf9bc257bd2e0b08e8cd5d928c
+    category: main
+    optional: false
+  - name: brotlicffi
+    version: 1.2.1.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      cffi: '>=1.17.0'
+      libcxx: '>=20'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/brotlicffi-1.2.1.0-py314h50f4ffc_0.conda
+    hash:
+      md5: dde45f3bbb631bfc377919022812c01d
+      sha256: 654775f8e92a64643218461f3fa81d2da7844fe2f234c6bf09a1d7c31e0e4a45
+    category: main
+    optional: false
+  - name: bzip2
+    version: 1.0.8
+    manager: conda
+    platform: osx-arm64
+    dependencies: {}
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/bzip2-1.0.8-h80987f9_6.conda
+    hash:
+      md5: 27a1ffbd30ff6427c112a733410e2f57
+      sha256: a99e7ae89274837bfa706a7f8bcb970520d909a84b9fa1d63ddce1305d96121c
+    category: main
+    optional: false
+  - name: c-ares
+    version: 1.34.9
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      libcxx: '>=20'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/c-ares-1.34.9-h7862d37_0.conda
+    hash:
+      md5: 3558dbff26320a544e05eaae7d1ad87f
+      sha256: 187205c31c3495afb1215fa36527032b7a04198a3046a8d9819957a51812af68
+    category: main
+    optional: false
+  - name: cffi
+    version: 2.1.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      libffi: '>=3.4.8,<3.5.0a0'
+      pycparser: ''
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/cffi-2.1.1-py314h73c2a22_0.conda
+    hash:
+      md5: 25642f2b0cc1dc9b0d515552df2ac4e0
+      sha256: 89f459caead01327b830b90e33f8b6c9ebc046f65542f1c7bdff7cf14d91dc74
+    category: main
+    optional: false
+  - name: charset-normalizer
+    version: 3.5.2
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/charset-normalizer-3.5.2-py314hca03da5_0.conda
+    hash:
+      md5: 0e493f06f961b772009d8ccb4d0ed373
+      sha256: 1c1a1c6757d99fedd0115785833c47ee500cea0baf1e09b648ec46c4fb6984c2
+    category: main
+    optional: false
+  - name: click
+    version: 8.5.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/click-8.5.1-py314hca03da5_0.conda
+    hash:
+      md5: 00cd00b9d65f705c079c83a6bdce4f2d
+      sha256: 3f32874de07403176f1f28d79114d33ac6cf6b3cb77f544c79c673c8f3de4d1c
+    category: main
+    optional: false
+  - name: cloudpickle
+    version: 3.1.2
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/cloudpickle-3.1.2-py314hca03da5_1.conda
+    hash:
+      md5: 9ea0815078bd8dbeb3d6424e206f75fc
+      sha256: fd7daf38c8843b92c483cedd8be58017907614f3ed8e5cd06d3244d0de4df712
+    category: main
+    optional: false
+  - name: comm
+    version: 0.2.3
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/comm-0.2.3-py314hca03da5_0.conda
+    hash:
+      md5: 78b8f726bf827f1b3c4e5e17909633a1
+      sha256: 0b9bf8372636c802cd9efe09a6d85bd48a91911bf87c465c9b4e36209d4c3c04
+    category: main
+    optional: false
+  - name: conda
+    version: 26.10.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      archspec: '>=0.2.3'
+      boltons: '>=23.0.0'
+      charset-normalizer: ''
+      conda-libmamba-solver: '>=26.7.0'
+      conda-lockfiles: '>=0.2.2'
+      conda-package-handling: '>=2.2.0'
+      conda-pycosat-solver: '>=26.10.0'
+      conda-pypi: '>=0.13.0'
+      conda-rattler-solver: '>=26.10.2'
+      conda-self: '>=0.3.0'
+      distro: '>=1.5.0'
+      frozendict: '>=2.4.2'
+      menuinst: '>=2'
+      msgpack-python: '>=1.1.1'
+      packaging: '>=26.3'
+      platformdirs: '>=3.10.0'
+      pluggy: '>=1.6.0'
+      pycosat: '>=0.6.3'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      requests: '>=2.28.0,<3'
+      ruamel.yaml: '>=0.11.14,<0.20'
+      setuptools: '>=60.0.0'
+      tqdm: '>=4'
+      truststore: '>=0.8.0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/conda-26.10.0-py314hca03da5_0.conda
+    hash:
+      md5: 474c351e382a2c6dc939139ee79dfdcb
+      sha256: 784da070093f98aa763d5e42f87223b197e954ab422ffc6baf3a03875de936c6
+    category: main
+    optional: false
+  - name: conda-index
+    version: 0.13.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      conda: '>=25'
+      conda-package-streaming: '>=0.12.0'
+      jinja2: ''
+      msgpack-python: '>=1.1.1'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      ruamel.yaml: ''
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/conda-index-0.13.0-py314hca03da5_0.conda
+    hash:
+      md5: c988bfab8d44b085467120c02986c81d
+      sha256: 86b01d03495224fe5508945c3ab6f7315d805ee73df897ebb3c70f615370747c
+    category: main
+    optional: false
+  - name: conda-lockfiles
+    version: 0.2.2
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      conda: '>=26.3.0'
+      pydantic: '>=2.12.5,<3'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      ruamel.yaml: ''
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/conda-lockfiles-0.2.2-py314hca03da5_0.conda
+    hash:
+      md5: 78de9b0c37ca86c9c82b7837881633c4
+      sha256: 765363a85fb750248a0c9247993515ec46e10a2217358dc9386d1d172aa567a6
+    category: main
+    optional: false
+  - name: conda-package-handling
+    version: 2.6.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      conda-package-streaming: '>=0.13.0'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      requests: ''
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/conda-package-handling-2.6.0-py314hca03da5_0.conda
+    hash:
+      md5: 3398eeff0e895ada2ea8aeec6985b1b9
+      sha256: 29479b1cd5716836940aebcb05bfdc4b75ff4a5ba5d7ccb52f590c9e91f74f2f
+    category: main
+    optional: false
+  - name: conda-package-streaming
+    version: 0.13.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      requests: ''
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/conda-package-streaming-0.13.0-py314hca03da5_0.conda
+    hash:
+      md5: c2385baeedd83befc2cee9d8c17d35eb
+      sha256: 92e95041d82676efdec24c7f81bc5da06e7d14cfb187da834692b20c9fa63b2f
+    category: main
+    optional: false
+  - name: conda-pypi
+    version: 0.13.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      conda: '>=26.1.0'
+      conda-index: '>=0.13.0'
+      conda-package-streaming: '>=0.11'
+      packaging: ''
+      platformdirs: ''
+      python: '>=3.14,<3.15.0a0'
+      python-build: ''
+      python-installer: '>=1.0'
+      python_abi: 3.14.*
+      unearth: ''
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/conda-pypi-0.13.1-py314hca03da5_0.conda
+    hash:
+      md5: 3f2ea23b456332be5cf6b5ed752deee0
+      sha256: 84af2dd600d5d9e04394ac87fc18563c53cf041c4f7e0e8633934d165021f57e
+    category: main
+    optional: false
+  - name: conda-rattler-solver
+    version: 26.11.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      conda: '>=26.7.0'
+      py-rattler: '>=0.28.1,<0.29.0a0'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/conda-rattler-solver-26.11.0-py314hca03da5_0.conda
+    hash:
+      md5: 982abd51241e82c84c427a0a6cd0297e
+      sha256: bf53d291f3bf16e5b253b7aabffc6462f053c5bd6018a9074d507d65eb4ecb73
+    category: main
+    optional: false
+  - name: conda-self
+    version: 0.3.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      conda: '>=26.1.1'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/conda-self-0.3.0-py314hca03da5_0.conda
+    hash:
+      md5: 735a76e59e6f32231a28ce967c02752e
+      sha256: 449f8c8e6a54f89535e76ca51412696443f9fbedecc5028dacee4ad2aac886c2
+    category: main
+    optional: false
+  - name: cpp-expected
+    version: 1.3.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      libcxx: '>=20'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/cpp-expected-1.3.1-haeee614_0.conda
+    hash:
+      md5: 3fa10c99ecb472f11c8fdc934240aa4d
+      sha256: 7b3f2a440940d603ff8bef99351a7e5068419ede277de72f504ab60a36350c29
+    category: main
+    optional: false
+  - name: debugpy
+    version: 1.8.21
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      libcxx: '>=20'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/debugpy-1.8.21-py314h50f4ffc_0.conda
+    hash:
+      md5: 9f1e1f07749eb2ea9afc6143057edc3b
+      sha256: 8c022c899df1ec58f72f128fe77326da9ecca6ba1ed51e4164b97e862750dc3c
+    category: main
+    optional: false
+  - name: distro
+    version: 1.9.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/distro-1.9.0-py314hca03da5_0.conda
+    hash:
+      md5: f4661e094b58c375a48b0a4fbbe53f6d
+      sha256: 38de50826502911a93752e8883b4ba1df44248e76d4513dccaaf09158622071d
+    category: main
+    optional: false
+  - name: executing
+    version: 2.3.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/executing-2.3.0-py314hca03da5_0.conda
+    hash:
+      md5: 62c333a7f524ca8f181e01bd1902150b
+      sha256: b447dedc9df5158f0fec45862b3902426089f2ad2585615cb949d7d0ed90697b
+    category: main
+    optional: false
+  - name: filelock
+    version: 4.2.10
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/filelock-4.2.10-py314hca03da5_0.conda
+    hash:
+      md5: 78914c93d2a90e9c89a1f1a7b96732ce
+      sha256: 5e3d03f15b96a3c77c4f1628db5f295a3a7171a98cad2b1e0b3ef6f18b98fc5e
+    category: main
+    optional: false
+  - name: fmt
+    version: 12.1.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      libcxx: '>=20'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/fmt-12.1.0-hc20ec9e_0.conda
+    hash:
+      md5: 4222bb0bb9d851b64a8163104f07d8b8
+      sha256: 2eef880a6cc5d890b18714f4cdf533d291d35c45670921fd99d62e8413b585a1
+    category: main
+    optional: false
+  - name: frozendict
+    version: 2.4.7
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/frozendict-2.4.7-py314haa24f5a_0.conda
+    hash:
+      md5: 4fae6d313619f3b8fa57550788a98c25
+      sha256: 2e4a955899eca45207d9158241caa4b69ba6d75d60fa69d0034dccc6844821a2
+    category: main
+    optional: false
+  - name: fsspec
+    version: 2026.9.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/fsspec-2026.9.0-py314h7136c26_0.conda
+    hash:
+      md5: f640035ba1f1021057493810b937913b
+      sha256: 8868b0f0c797fff0dbfcb9613db637dac7a5b71a47e6ecd83ccb12a09417cf4a
+    category: main
+    optional: false
+  - name: gettext
+    version: 0.25.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      gettext-tools: 0.25.1
+      libasprintf: 0.25.1
+      libasprintf-devel: 0.25.1
+      libcxx: '>=20'
+      libgettextpo: 0.25.1
+      libgettextpo-devel: 0.25.1
+      libiconv: '>=1.18,<2.0a0'
+      libintl: 0.25.1
+      libintl-devel: 0.25.1
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/gettext-0.25.1-h50c8ec2_0.conda
+    hash:
+      md5: 019e4c074d5db31938a582141e0d8af1
+      sha256: 40d943c93b3530d872e0d984fe79570debae6cb8f6b8b715a83043fd349f9815
+    category: main
+    optional: false
+  - name: gettext-tools
+    version: 0.25.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      libiconv: '>=1.18,<2.0a0'
+      libintl: 0.25.1
+      ncurses: '>=6.5,<7.0a0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/gettext-tools-0.25.1-h61de102_0.conda
+    hash:
+      md5: 114bc0088ee0fb1bc617315c0cc35682
+      sha256: d32649817c09e50b6fac1fe0ff33423e62e72603548486a31e4b4a4bcf21a62e
+    category: main
+    optional: false
+  - name: gmp
+    version: 6.3.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      libcxx: '>=20'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/gmp-6.3.0-ha113e44_1.conda
+    hash:
+      md5: 4f07f79863e3d1eafa048665e7575f88
+      sha256: f48727fd03fdf9f3d72a81eacede8c4402ffc0c74443a07ff6e8a6dd50f7c565
+    category: main
+    optional: false
+  - name: gmpy2
+    version: 2.3.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      gmp: '>=6.3.0,<7.0a0'
+      libcxx: '>=20'
+      mpc: '>=1.3.1,<2.0a0'
+      mpfr: '>=4.2.1,<5.0a0'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/gmpy2-2.3.1-py314hd787fdc_0.conda
+    hash:
+      md5: 92bc630458a048d17a2ec5e01b327d0d
+      sha256: ad8ee51e1d330456a276a5d7471e6631038d65e2420583ad1a83152f5fab2ea8
+    category: main
+    optional: false
+  - name: h11
+    version: 0.16.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/h11-0.16.0-py314hca03da5_1.conda
+    hash:
+      md5: f95ebdfa6d168eb9155c28f422a1594f
+      sha256: f076abbe05ebf6449f1d2e9c11407a3752c47ddfcc2aacfbeea6ad456aea63b4
+    category: main
+    optional: false
+  - name: hf-xet
+    version: 1.6.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/hf-xet-1.6.0-py314h482b559_0.conda
+    hash:
+      md5: 0d977aacedb17e353548505b394e4e3b
+      sha256: 10ace5ef98650823f930fa6f6b11fed35be86be0a9359ac21d1c0a92e45f5206
+    category: main
+    optional: false
+  - name: httpcore
+    version: 1.0.9
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      certifi: ''
+      h11: '>=0.16'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/httpcore-1.0.9-py314hca03da5_0.conda
+    hash:
+      md5: 8300ac87c46a180dfdfd40cac563e63a
+      sha256: be87a732180512d7a6fbcf9c96e59f317f6b06205b721548cb0d5207c97fc7ef
+    category: main
+    optional: false
+  - name: httpcore2
+    version: 2.16.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      h11: '>=0.16'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      truststore: '>=0.10'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/httpcore2-2.16.0-py314hca03da5_0.conda
+    hash:
+      md5: ddc46f805e5ba1a12c08ca49a6af1e21
+      sha256: 5e7b9ab0a2550e5531a7af40504c543ec412379864816eb92d5ccac2e40dceb2
+    category: main
+    optional: false
+  - name: httpx
+    version: 0.28.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      anyio: ''
+      certifi: ''
+      httpcore: 1.*
+      idna: ''
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/httpx-0.28.1-py314hca03da5_2.conda
+    hash:
+      md5: 2dbe856858c705115ec3082a2433642e
+      sha256: 1f6882c6f61ba2036a0005c9d2c6fb01621625b6361e8c1d5e8da98e3a2990b8
+    category: main
+    optional: false
+  - name: httpx2
+    version: 2.16.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      anyio: '>=4.10'
+      httpcore2: 2.16.0
+      idna: '>=3.18'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      truststore: '>=0.10'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/httpx2-2.16.0-py314hca03da5_0.conda
+    hash:
+      md5: 81667aa206a9fb852d44b1d6a004bc9f
+      sha256: 90f590d5864aca39ea8179b07f355ba905488aebca50c1e028a2265d0d9a122f
+    category: main
+    optional: false
+  - name: huggingface_hub
+    version: 2.4.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      click: '>=8.4.2,<9.0.0'
+      filelock: '>=3.10.0'
+      fsspec: '>=2023.5.0'
+      hf-xet: '>=1.6.0,<2.0.0'
+      httpx2: '>=2.0.0,<3'
+      packaging: '>=20.9'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      pyyaml: '>=5.1'
+      tqdm: '>=4.42.1'
+      typing-extensions: '>=4.1.0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/huggingface_hub-2.4.0-py314h7136c26_0.conda
+    hash:
+      md5: cae36e3cbd36ee1d181cd7b54b3b002d
+      sha256: 2a80bbdd1545735e5c45c8a7f86c745c92f10da2dc85cdecedc7f99e29da46d8
+    category: main
+    optional: false
+  - name: icu
+    version: '78.3'
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/icu-78.3-hb5f10ac_1.conda
+    hash:
+      md5: c89cbd6ecb7f466c3d404e3e8828a249
+      sha256: 638d80359a1ee24d0ea7b9bbaf74c7227f4d71c67982127cc076e7af77feb0c3
+    category: main
+    optional: false
+  - name: idna
+    version: '3.20'
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/idna-3.20-py314hca03da5_0.conda
+    hash:
+      md5: 7712d6010977c0c5c8e1917cfdfb5940
+      sha256: 5d6cd2b0dac27fdfcdca76ab6836db5e9eebb7cc0a973ef03cee1212fc690bb9
+    category: main
+    optional: false
+  - name: iniconfig
+    version: 2.3.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/iniconfig-2.3.1-py314hca03da5_0.conda
+    hash:
+      md5: e5363f9124bb891487cecf5f5dd0080e
+      sha256: 47faeec82a034ab6c9f3ad98efde7e5a8a322609fd5aa6581d0a3ca358a8f49b
+    category: main
+    optional: false
+  - name: ipykernel
+    version: 7.3.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      appnope: '>=0.1.2'
+      comm: '>=0.1.1'
+      debugpy: '>=1.6.5'
+      ipython: '>=7.23.1'
+      jupyter_client: '>=8.9.0'
+      jupyter_core: '>=5.1,!=6.0.*'
+      matplotlib-inline: '>=0.1'
+      nest-asyncio2: '>=1.7.0'
+      packaging: '>=22'
+      psutil: '>=5.7'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      pyzmq: '>=25'
+      tornado: '>=6.4.1'
+      traitlets: '>=5.4.0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/ipykernel-7.3.0-py314h7136c26_0.conda
+    hash:
+      md5: 445f79fdf6d26d9644a43970b763e958
+      sha256: 123cc2a5446dfc69b2a748e85df28e878994ef9b7e4460b46c023bfd203b96d2
+    category: main
+    optional: false
+  - name: ipython
+    version: 9.17.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      ipython_pygments_lexers: '>=1.0.0'
+      jedi: '>=0.18.2'
+      matplotlib-inline: '>=0.1.6'
+      pexpect: '>4.6'
+      prompt_toolkit: '>=3.0.41,<3.1.0'
+      psutil: '>=7'
+      pygments: '>=2.14.0'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      stack_data: '>=0.6.0'
+      traitlets: '>=5.13.0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/ipython-9.17.1-py314hca03da5_1.conda
+    hash:
+      md5: fe2530e4e33e87440e1e26e5e816c379
+      sha256: 70f4f0381d750e211ae01fc282f4f3fcd67e5c2916910c6f30a32a0eee129bd7
+    category: main
+    optional: false
+  - name: ipython_pygments_lexers
+    version: 1.1.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      pygments: ''
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/ipython_pygments_lexers-1.1.1-py314hca03da5_0.conda
+    hash:
+      md5: c4dfceca704a9f920e6d92014af5a6a9
+      sha256: 553866918984c43dbcebc6238c3e9cf8f6829bf7ec5f75de10d46cc88ddb9cdb
+    category: main
+    optional: false
+  - name: jansson
+    version: 2.15.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/jansson-2.15.0-h9db958f_0.conda
+    hash:
+      md5: 618eef6415d2646740fe6b59538585c9
+      sha256: c71158d76a0575cded1b6d698245b06b48cd9d6d50556c32e64d405a01c69b5c
+    category: main
+    optional: false
+  - name: jedi
+    version: 0.20.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      parso: '>=0.8.7,<0.9.0'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/jedi-0.20.1-py314hca03da5_0.conda
+    hash:
+      md5: 15a6b468dc7e309f9227507e42431c1f
+      sha256: e77502b76439bef14c3ef04e91de7afd36b084a67abaca40c9620faea3ebff4b
+    category: main
+    optional: false
+  - name: jinja2
+    version: 3.1.6
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      markupsafe: '>=2.0'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/jinja2-3.1.6-py314hca03da5_1.conda
+    hash:
+      md5: 58f8345dfbf419bc850c607efc755b5f
+      sha256: d057e64c0b72e9e4e5862d2119bb86109e263008a031ae3dac53d65c87ad019f
+    category: main
+    optional: false
+  - name: joblib
+    version: 1.6.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      cloudpickle: '>=3.0'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/joblib-1.6.0-py314hca03da5_0.conda
+    hash:
+      md5: 136dbaa3bf58eda067491f9b4a9d421f
+      sha256: 8f10401bcfc834ac2db5032cfd794151dd2b0944f5dd4d5ee09d1ad5c5ae6d99
+    category: main
+    optional: false
+  - name: json5
+    version: 0.17.3
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/json5-0.17.3-py314hca03da5_0.conda
+    hash:
+      md5: 3d3c789d91d57909573769fc653e37d3
+      sha256: 01dd51700cebc2a36c79f49ddb9f7024114e2c8fc73034fbc3f4e0ac568b0867
+    category: main
+    optional: false
+  - name: jsonschema
+    version: 4.26.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      attrs: '>=22.2.0'
+      jsonschema-specifications: '>=2023.03.6'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      referencing: '>=0.28.4'
+      rpds-py: '>=0.25.0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/jsonschema-4.26.0-py314hca03da5_0.conda
+    hash:
+      md5: 6cd5ab5438df27b6b58a3f4353a0ef43
+      sha256: 169d55af14e0c60435bae1898d7b7830492703b2438e0988be17d03b98a84aa5
+    category: main
+    optional: false
+  - name: jsonschema-specifications
+    version: 2025.9.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      referencing: '>=0.31.0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/jsonschema-specifications-2025.9.1-py314hca03da5_0.conda
+    hash:
+      md5: de51a52071a89b15a3b861fdbd52e70b
+      sha256: 519d1327a67229c94d1f3c168fb23d036caffacd29ba9720392de7eeda664553
+    category: main
+    optional: false
+  - name: jupyter-builder
+    version: 1.2.3
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      jupyter_core: ''
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      traitlets: ''
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/jupyter-builder-1.2.3-py314hca03da5_0.conda
+    hash:
+      md5: d09d937ec5fa9407a214e42cc3b6bb0c
+      sha256: 3f5b768db33c60fb05ac02d1b37bd50695975a34df165407d1d34ef2cb8db4f0
+    category: main
+    optional: false
+  - name: jupyter-lsp
+    version: 2.3.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      jupyter_server: '>=1.1.2'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/jupyter-lsp-2.3.1-py314hca03da5_1.conda
+    hash:
+      md5: 801a0e5eca6c905225d775a6dac50f84
+      sha256: 0adff34bcf96a7283f9b058a5a592d8538b6f1b4140e438db382b3cbb9d80e3e
+    category: main
+    optional: false
+  - name: jupyter_client
+    version: 8.10.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      jupyter_core: '>=5.1'
+      python: '>=3.14,<3.15.0a0'
+      python-dateutil: '>=2.8.2'
+      python_abi: 3.14.*
+      pyzmq: '>=25.0'
+      tornado: '>=6.4.1'
+      traitlets: '>=5.3'
+      typing_extensions: '>=4.13.0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/jupyter_client-8.10.0-py314hca03da5_0.conda
+    hash:
+      md5: d8e16637248c2fbc2059cb41ccb30b7b
+      sha256: fc90958e6b151a307fffe213f232c51c29446c14125d69935160c7f2d7c063c6
+    category: main
+    optional: false
+  - name: jupyter_core
+    version: 5.9.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      platformdirs: '>=2.5'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      traitlets: '>=5.3'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/jupyter_core-5.9.1-py314hca03da5_0.conda
+    hash:
+      md5: a830b7fa134f549511e1f21f59793d41
+      sha256: 73cb5626267ae4a9751fe2b87c6e8a830187cdcf39ea445071ddf40dba0a606f
+    category: main
+    optional: false
+  - name: jupyter_events
+    version: 0.12.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      jsonschema: '>=4.18.0'
+      packaging: ''
+      python: '>=3.14,<3.15.0a0'
+      python-json-logger: '>=2.0.4'
+      python_abi: 3.14.*
+      pyyaml: '>=5.3'
+      referencing: ''
+      rfc3339-validator: ''
+      rfc3986-validator: '>=0.1.1'
+      traitlets: '>=5.3'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/jupyter_events-0.12.1-py314hca03da5_0.conda
+    hash:
+      md5: c36f6cf25855192e93eb7951d545e782
+      sha256: 998f5480ab70a01827a6712b6388b18f41feb802f355ea3d19ba1d9f33a4df47
+    category: main
+    optional: false
+  - name: jupyter_server
+    version: 2.21.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      anyio: '>=3.1.0'
+      argon2-cffi: '>=21.1'
+      jinja2: '>=3.0.3'
+      jupyter_client: '>=7.4.4'
+      jupyter_core: '>=4.12,!=5.0.*'
+      jupyter_events: '>=0.11.0'
+      jupyter_server_terminals: '>=0.4.4'
+      nbconvert-core: '>=6.4.4'
+      nbformat: '>=5.3.0'
+      packaging: '>=22.0'
+      prometheus_client: '>=0.9'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      pyzmq: '>=24'
+      send2trash: '>=1.8.2'
+      terminado: '>=0.8.3'
+      tornado: '>=6.2.0'
+      traitlets: '>=5.6.0'
+      websocket-client: '>=1.7'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/jupyter_server-2.21.1-py314hca03da5_2.conda
+    hash:
+      md5: 5d36eb8148f8fccf6f4d74452982f2cf
+      sha256: 2b273cd3684ca2990c86de4dc142de8a2cef4f4df4d8211f0066c69afa5c2857
+    category: main
+    optional: false
+  - name: jupyter_server_terminals
+    version: 0.5.4
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      terminado: '>=0.8.3'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/jupyter_server_terminals-0.5.4-py314hca03da5_0.conda
+    hash:
+      md5: 65d6371a05c9cc9f1dbf30365a154fa7
+      sha256: e5614f6838f3030d43837355975a799c3d55a5ed8b7f9001b3b552a29ae02c88
+    category: main
+    optional: false
+  - name: jupyterlab
+    version: 4.6.6
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      async-lru: '>=1.0.0'
+      httpx: '>=0.25.0,<1'
+      ipykernel: '>=6.5.0,!=6.30.0'
+      jinja2: '>=3.0.3'
+      jupyter-builder: '>=1.0.2'
+      jupyter-lsp: '>=2.0.0'
+      jupyter_core: ''
+      jupyter_server: '>=2.19.0,<3'
+      jupyterlab_server: '>=2.28.0,<3'
+      notebook-shim: '>=0.2'
+      packaging: '>=23.2'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      tornado: '>=6.2.0'
+      traitlets: ''
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/jupyterlab-4.6.6-py314hca03da5_0.conda
+    hash:
+      md5: 9ec44c29521b94d64d46e116b273300d
+      sha256: c547ab3ff2e3eae43f997ef9724fd7454a6d16e1a97c5425daffd4b069fd9a78
+    category: main
+    optional: false
+  - name: jupyterlab_pygments
+    version: 0.3.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      pygments: '>=2.4.1,<3'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/jupyterlab_pygments-0.3.0-py314hca03da5_0.conda
+    hash:
+      md5: 026a4bbcd55bf855eff3a92ceb3f7d2f
+      sha256: 621989b16c7db10af0da11b4555fd73d7e3e4df104deecfca52603fba2146143
+    category: main
+    optional: false
+  - name: jupyterlab_server
+    version: 2.28.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      babel: '>=2.10'
+      jinja2: '>=3.0.3'
+      json5: '>=0.9.0'
+      jsonschema: '>=4.18.0'
+      jupyter_server: '>=1.21,<3'
+      packaging: '>=21.3'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      requests: '>=2.31'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/jupyterlab_server-2.28.1-py314hca03da5_0.conda
+    hash:
+      md5: 5046870c4c2b85988c2c06243d796ad0
+      sha256: 73b2919cd0335449dd4c2f6b5636b5b1354ae57851b12be54e4d1f7a3f7cf674
+    category: main
+    optional: false
+  - name: libabseil
+    version: '20260107.0'
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      libcxx: '>=20'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/libabseil-20260107.0-cxx17_hdc7b58b_0.conda
+    hash:
+      md5: 112093c65f205a89992cf9cfc7120f41
+      sha256: 72f7b39e0ccfd730c21593655ab4587f7c44489fe4a90f315e025e684eac3d45
+    category: main
+    optional: false
+  - name: libarchive
+    version: 3.8.8
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      bzip2: '>=1.0.8,<2.0a0'
+      libiconv: '>=1.18,<2.0a0'
+      libxml2: '>=2.15.3,<2.16.0a0'
+      libzlib: '>=1.3.2,<2.0a0'
+      lz4-c: '>=1.9.4,<1.10.0a0'
+      xz: '>=5.8.2,<6.0a0'
+      zstd: '>=1.5.7,<1.6.0a0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/libarchive-3.8.8-h2304516_1.conda
+    hash:
+      md5: 6a88fa95efb043c82c29276aa52fd37a
+      sha256: 5d9f2900ef3e62f99222a12a05ee1b3d21775f299e96e297f0bfb6f27308cc13
+    category: main
+    optional: false
+  - name: libasprintf
+    version: 0.25.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      libcxx: '>=20'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/libasprintf-0.25.1-h7b764f5_0.conda
+    hash:
+      md5: 6003a1343b04c750a86f6efa2f572aed
+      sha256: a3295db57bc22c78f922c0ee121ac8dbb0c8dae55a190d248e053075700ce902
+    category: main
+    optional: false
+  - name: libasprintf-devel
+    version: 0.25.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      libasprintf: 0.25.1
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/libasprintf-devel-0.25.1-h7b764f5_0.conda
+    hash:
+      md5: 31af545e511849b35da42d6fb49795e6
+      sha256: 0aae2a9792cc32bab39ddac313c2af30276f95065ea98b6451d500ac72e5c46b
+    category: main
+    optional: false
+  - name: libbrotlicommon
+    version: 1.2.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/libbrotlicommon-1.2.1-h8a0d2c3_1.conda
+    hash:
+      md5: 87aa3a8256ce6f16dcaf13e5fee19274
+      sha256: b82aef65285c613e20fc24ac3a0fd05c5a88ceaae2b0e71219e2e15196752be2
+    category: main
+    optional: false
+  - name: libbrotlidec
+    version: 1.2.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      libbrotlicommon: 1.2.1
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/libbrotlidec-1.2.1-h787b2a8_1.conda
+    hash:
+      md5: 7c07d0f87cf0e9e6e333af368eb507fb
+      sha256: 647c77fc0e1bad7ef92f6c75c041af40f5be0693d29954814a73c0e92b4ded34
+    category: main
+    optional: false
+  - name: libbrotlienc
+    version: 1.2.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      libbrotlicommon: 1.2.1
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/libbrotlienc-1.2.1-hf1f7cc0_1.conda
+    hash:
+      md5: bbe6b7fcfb2560b8ff14dbe875877ef8
+      sha256: 80125a4f7e561f69a0eb3b83634f6a7519460b71448b7f7e8bd4930cae036ebb
+    category: main
+    optional: false
+  - name: libcurl
+    version: 8.23.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      libbrotlicommon: '>=1.2.0,<1.3.0a0'
+      libbrotlidec: '>=1.2.0,<1.3.0a0'
+      libbrotlienc: '>=1.2.0,<1.3.0a0'
+      libidn2: '>=2,<3.0a0'
+      libkrb5: '>=1.22.2,<1.23.0a0'
+      libnghttp2: '>=1.69.0,<1.70.0a0'
+      libssh2: '>=1.11.1,<2.0a0'
+      libzlib: '>=1.3.2,<2.0a0'
+      openssl: '>=3.5.9,<4.0a0'
+      zstd: '>=1.5.7,<1.6.0a0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/libcurl-8.23.0-h033922a_0.conda
+    hash:
+      md5: afb9b39040a0a695414e9098ab5437d1
+      sha256: 6f7f27fac83210ce31217a3c83eba23db96655816ae142cccce65a303d30eb6b
+    category: main
+    optional: false
+  - name: libcxx
+    version: 23.1.4
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/libcxx-23.1.4-he82aabc_1.conda
+    hash:
+      md5: 27c0378c5b2ad1d31862fc87eeee8768
+      sha256: 99e2450400ef403b06fac8fc7fe324879e5e5f9aa872182f6f2b0611a3795fd6
+    category: main
+    optional: false
+  - name: libev
+    version: '4.33'
+    manager: conda
+    platform: osx-arm64
+    dependencies: {}
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/libev-4.33-h1a28f6b_1.conda
+    hash:
+      md5: 00cac99189c361c3b2cbf506ae6cc718
+      sha256: 553d09ddd69a6efb5bcf6cc225ef27c573f5df27199dd03ecbcf006ec844beaa
+    category: main
+    optional: false
+  - name: libexpat
+    version: 2.10.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/libexpat-2.10.0-h50f4ffc_0.conda
+    hash:
+      md5: 161bba7a26ca0c59b4561e5c04d36173
+      sha256: 3c014fc7a6eb1cd92e75c26d2f8ad9fc7760afa065356ca84ace6c114458a656
+    category: main
+    optional: false
+  - name: libffi
+    version: 3.4.8
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      libcxx: '>=20'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/libffi-3.4.8-h4a3ca97_3.conda
+    hash:
+      md5: 326b7c1e607c02cafbe73d8850faf103
+      sha256: 7526776e86af792dd19f5a231012b31459f555a40ea1263924073808f9af5ca4
+    category: main
+    optional: false
+  - name: libgettextpo
+    version: 0.25.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      libiconv: '>=1.18,<2.0a0'
+      libintl: 0.25.1
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/libgettextpo-0.25.1-h7b764f5_0.conda
+    hash:
+      md5: ff87319dec2259db334819119e4a3c2c
+      sha256: 990d09632f566d8fa499d67fe53c307ca451065997ef2f0028534608fffa26cc
+    category: main
+    optional: false
+  - name: libgettextpo-devel
+    version: 0.25.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      libgettextpo: 0.25.1
+      libiconv: '>=1.18,<2.0a0'
+      libintl: 0.25.1
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/libgettextpo-devel-0.25.1-h7b764f5_0.conda
+    hash:
+      md5: 0b6fe86a04c739e37aa3306bc2ed653e
+      sha256: 21e809a6b0499e783e55e7cfe36a2df5863c3b7dfed70e73234c38dfc334a235
+    category: main
+    optional: false
+  - name: libgfortran
+    version: 15.2.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      libgfortran5: 15.2.0
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/libgfortran-15.2.0-h09d7db9_2.conda
+    hash:
+      md5: b29817755eb166eedc011c387eda472a
+      sha256: 9eaf391d83698a3cd2b833820d5ffdc66332702c9f8a7626693d88c7a64b0cbe
+    category: main
+    optional: false
+  - name: libgfortran5
+    version: 15.2.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      llvm-openmp: '>=8.0.0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/libgfortran5-15.2.0-hb654fa1_2.conda
+    hash:
+      md5: c90a63ac8919d5032fe9ad8a402a19fe
+      sha256: e84138bc2ce122aa2a787e81f75535326b18bb5c7a082cecb8fda3626a8a0c10
+    category: main
+    optional: false
+  - name: libiconv
+    version: '1.18'
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/libiconv-1.18-h92f5915_0.conda
+    hash:
+      md5: efcf143adafc878192a4ab5252f4cacb
+      sha256: a27dc69e68b856cdf1170001e570eac0876b5cb160b3b275cc79d8ac5e7bbc0e
+    category: main
+    optional: false
+  - name: libidn2
+    version: 2.3.8
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      gettext: '>=0.21.0,<1.0a0'
+      libiconv: '>=1.16,<2.0a0'
+      libunistring: '>=1,<2.0a0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/libidn2-2.3.8-h9681e36_0.conda
+    hash:
+      md5: 4caba2988c52534c6ba5e88afebba106
+      sha256: bdd1c89fbb3b02907799131cb5a436200d134277cdb9dbebab77ebbd28a68e97
+    category: main
+    optional: false
+  - name: libintl
+    version: 0.25.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      libiconv: '>=1.18,<2.0a0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/libintl-0.25.1-h7b764f5_0.conda
+    hash:
+      md5: 71d922b1c84b98246a9990d29cba6e92
+      sha256: 3ac68c21c6ef9200dcb2d66f33d9164197876f0107cac807c9f3fc4ab644cde8
+    category: main
+    optional: false
+  - name: libintl-devel
+    version: 0.25.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      libiconv: '>=1.18,<2.0a0'
+      libintl: 0.25.1
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/libintl-devel-0.25.1-h7b764f5_0.conda
+    hash:
+      md5: bc68d80a543744b8b36a957ca8a7f024
+      sha256: c7a27dcec6a9b8aa4d24345e201dfd9c9b8c857e08bf3b7173431ff8795dbdcb
+    category: main
+    optional: false
+  - name: libkrb5
+    version: 1.22.3
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      lmdb: ''
+      openssl: '>=3.5.9,<4.0a0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/libkrb5-1.22.3-h1d75714_0.conda
+    hash:
+      md5: d387646ef4823a5d2a84c8b3254fd772
+      sha256: 22590c6f6901c350d96fdddf678e2970861459ebac31137c435afdc72b5f56a8
+    category: main
+    optional: false
+  - name: libmamba
+    version: 2.3.2
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      bzip2: '>=1.0.8,<2.0a0'
+      cpp-expected: '>=1.3.1,<1.3.2.0a0'
+      fmt: '>=12.1.0,<13.0a0'
+      libarchive: '>=3.8.8,<3.9.0a0'
+      libcurl: '>=8.23.0,<9.0a0'
+      libcxx: '>=19'
+      libsolv: '>=0.7.39,<0.8.0a0'
+      nlohmann_json: '>=3.12.0,<3.12.1.0a0'
+      openssl: '>=3.5.9,<4.0a0'
+      reproc: '>=14.2,<15.0a0'
+      reproc-cpp: '>=14.2,<15.0a0'
+      simdjson: '>=4.6.4,<4.7.0a0'
+      yaml-cpp: '>=0.9.0,<0.10.0a0'
+      zstd: '>=1.5.7,<1.6.0a0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/libmamba-2.3.2-hf5d5dc6_7.conda
+    hash:
+      md5: da37cd6b4d424dafdea9506a898463a2
+      sha256: b6366d25d53ce227a9bb4446afc0f9d2b76657eb39d19700df7b457db6611954
+    category: main
+    optional: false
+  - name: libmambapy
+    version: 2.3.2
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      fmt: '>=12.1.0,<13.0a0'
+      libcxx: '>=19'
+      libmamba: 2.3.2
+      pybind11-abi: '5'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/libmambapy-2.3.2-py314h6976e36_7.conda
+    hash:
+      md5: b61606cfc7019ade15d7387f22d30c93
+      sha256: 5551b9200b2a38a3922936a2f4afb597450148addfa9f7f639f8f7b3f2fbf64f
+    category: main
+    optional: false
+  - name: libmpdec
+    version: 4.0.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/libmpdec-4.0.1-haa24f5a_0.conda
+    hash:
+      md5: 846740b7e983e4a4843f60f9c0dd757b
+      sha256: dc881ac87ba5ec4deb1a7845ab9b3c84a8906b9713c5ce842540c3bfe24a380e
+    category: main
+    optional: false
+  - name: libnghttp2
+    version: 1.69.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      c-ares: '>=1.34.7,<2.0a0'
+      jansson: '>=2.15.0,<3.0a0'
+      libcxx: '>=20'
+      libev: '>=4.33,<4.34.0a0'
+      libxml2: '>=2.15.3,<2.16.0a0'
+      libzlib: '>=1.3.2,<2.0a0'
+      openssl: '>=3.5.7,<4.0a0'
+      zlib: ''
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/libnghttp2-1.69.0-h04a03c9_1.conda
+    hash:
+      md5: bfdc87368c255c0558b48c637238101f
+      sha256: 387b4afeadc73784d0b3fb242bd2342a7121f0b0032d36ac1a37f2419abf5e9e
+    category: main
+    optional: false
+  - name: libopenblas
+    version: 0.3.34
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      libgfortran: ''
+      libgfortran5: '>=14.3.0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/libopenblas-0.3.34-h7813bb4_0.conda
+    hash:
+      md5: 2569c86c8ca838765b35bafa6ac8f21d
+      sha256: 3a693f5aabc2f6a7f633a7352f3f51c21ca7781323cd423eb4853916064b08c3
+    category: main
+    optional: false
+  - name: libprotobuf
+    version: 6.33.5
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      libabseil: '>=20260107.0,<20260108.0a0'
+      libcxx: '>=20'
+      zlib: '>=1.2.13,<2.0a0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/libprotobuf-6.33.5-h55f9a99_0.conda
+    hash:
+      md5: d45781f34f4b8e74d5b279e2e5d82c25
+      sha256: 6dd05b41bbc78fca07513b9adeff3091e7cc8ef3d89b9a97104b39ffdbee0183
+    category: main
+    optional: false
+  - name: libsodium
+    version: 1.0.21
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/libsodium-1.0.21-h58dafb5_1.conda
+    hash:
+      md5: 42d8baeeb5b468a3a6d5cb23edc7fb2c
+      sha256: 7894a85b84584cd74c73bc0209c09c71a616e9ee10b08fd69dfe7ffee802427f
+    category: main
+    optional: false
+  - name: libsolv
+    version: 0.7.39
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      libcxx: '>=20'
+      libzlib: '>=1.3.2,<2.0a0'
+      pcre2: '>=10.49,<10.50.0a0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/libsolv-0.7.39-hf5f9d38_2.conda
+    hash:
+      md5: 24d38d15b40460770593599d4701d1f4
+      sha256: 2522f0da8a35f717d32f7a98c3bc1cfede8230386a43152da7f2280d02702d8b
+    category: main
+    optional: false
+  - name: libssh2
+    version: 1.11.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      libzlib: '>=1.3.2,<2.0a0'
+      openssl: '>=3.5.9,<4.0a0'
+      zlib: ''
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/libssh2-1.11.1-hcdf45ba_2.conda
+    hash:
+      md5: 3bb8ac3b62847469fda9ca605b92cb8d
+      sha256: 926766c1902bc85b862edb81ad1aa48d7ebd269dd11b4850c7afa894b71f8ecc
+    category: main
+    optional: false
+  - name: libtorch
+    version: 2.11.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      _openmp_mutex: '>=4.5'
+      blas: '*'
+      fmt: '>=12.1.0,<13.0a0'
+      libabseil: '>=20260107.0,<20260108.0a0'
+      libcxx: '>=20'
+      libopenblas: '>=0.3.31,<1.0a0'
+      libprotobuf: '>=6.33.5,<6.33.6.0a0'
+      libuv: '>=1.52.0,<2.0a0'
+      libzlib: '>=1.3.1,<2.0a0'
+      llvm-openmp: '>=22.1.2'
+      sleef: '>=3.9.0,<4.0a0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/libtorch-2.11.0-gpu_mps_h4371db2_202.conda
+    hash:
+      md5: 2ca9353dd06bb502fcf92baa310b6090
+      sha256: 3dba308dfb2bc6510baec2a98a22c1d68b4a859ce28b20fe9ad8810f60088085
+    category: main
+    optional: false
+  - name: libunistring
+    version: 1.4.2
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/libunistring-1.4.2-hd80fe18_0.conda
+    hash:
+      md5: c457b6d1695d1b5b054632d2d5895517
+      sha256: 18c9b2617be1ab24291c2c8e6e97f6ac23746902d0ee74f9826c788de751ac3c
+    category: main
+    optional: false
+  - name: libuv
+    version: 1.52.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/libuv-1.52.1-h8e34c70_0.conda
+    hash:
+      md5: 8b92333c3abe447ac22f4c9192f7700b
+      sha256: 4a6291aedff8327c6c2b229431edbf876807c359a7f90f34373ac6e884c50731
+    category: main
+    optional: false
+  - name: libxml2
+    version: 2.15.4
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      icu: '>=78.3,<79.0a0'
+      libiconv: '>=1.16,<2.0a0'
+      libzlib: '>=1.3.2,<2.0a0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/libxml2-2.15.4-h5f19538_0.conda
+    hash:
+      md5: 8ca285216c635f9d0ffaf10cd7f4e144
+      sha256: e805fe31f77cf5726efc3e1647edb1d886ad4afa02d7a3fe281db807a8dc14f2
+    category: main
+    optional: false
+  - name: libzlib
+    version: 1.3.2
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/libzlib-1.3.2-hb4cf58c_0.conda
+    hash:
+      md5: 9d41b3c3d95b77ef480c540be1bebeea
+      sha256: b2bffcb648bc7c524d48f817b2bbb1a25c6cd002eda850f60aae953209c3b8b1
+    category: main
+    optional: false
+  - name: llvm-openmp
+    version: 23.1.4
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/llvm-openmp-23.1.4-h54618c0_0.conda
+    hash:
+      md5: 3ebf810e7372d152007a9fdc78023716
+      sha256: 73b34f4880dc1e9ff669c4b92ed08583a4b1a8ec73ea82d1dad579803341a94b
+    category: main
+    optional: false
+  - name: lmdb
+    version: 1.0.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/lmdb-1.0.0-hdceb957_0.conda
+    hash:
+      md5: f7c30c3d204487c2fa2a961442fcfdde
+      sha256: 32e2868d02bf64e8917e2b901a64c35362fb20a5cdd15172ccfb4f6df8b2a917
+    category: main
+    optional: false
+  - name: lz4-c
+    version: 1.9.4
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/lz4-c-1.9.4-hd7fd590_5.conda
+    hash:
+      md5: b97ccf527a239a8a6f5662d0bc17aab3
+      sha256: 4866270bdd6df95c2395578568e443b5948cc09d3bcbeb6296faddb8f221bcdf
+    category: main
+    optional: false
+  - name: markdown-it-py
+    version: 4.2.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      mdurl: '>=0.1,<0.2'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/markdown-it-py-4.2.0-py314hca03da5_0.conda
+    hash:
+      md5: 7f60684351b4dd8b1d2129f91b7b23e6
+      sha256: e676dd09ab85642bb5ef8473a67b01a68726429cd5b1d1c68fe3d32ec31698db
+    category: main
+    optional: false
+  - name: markupsafe
+    version: 3.0.3
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/markupsafe-3.0.3-py314haa24f5a_0.conda
+    hash:
+      md5: de06a3b8b8027e8e8379e11fb89290a7
+      sha256: c639704d00c0f49f288b53500ef89c18e9e151a94ad9af4ef7c878c711299399
+    category: main
+    optional: false
+  - name: matplotlib-inline
+    version: 0.2.2
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      traitlets: ''
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/matplotlib-inline-0.2.2-py314hca03da5_1.conda
+    hash:
+      md5: 097404d0cd01de672e604e3e4204bcd2
+      sha256: 7ad4a64b42c80292210bd43a698c58c33325a8f96ca0a95e70dea9dd36c2c082
+    category: main
+    optional: false
+  - name: mdurl
+    version: 0.1.2
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/mdurl-0.1.2-py314hca03da5_0.conda
+    hash:
+      md5: 6dd267778700f8aa6620306c6353d757
+      sha256: d44b7070957da40dc6222f2c4874c8325eaa8a4b99de326e23169533951fdced
+    category: main
+    optional: false
+  - name: menuinst
+    version: 2.5.2
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      tomli-w: ''
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/menuinst-2.5.2-py314hca03da5_1.conda
+    hash:
+      md5: c2294a7322e3c6b0a71d7568ee9074e5
+      sha256: 1a6e5da0cb8d2b08210580841310aaecee64bacba185f197b9793b50a459d407
+    category: main
+    optional: false
+  - name: mistune
+    version: 3.4.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/mistune-3.4.0-py314hca03da5_0.conda
+    hash:
+      md5: 6ddd4b7021df376c33633ddb55756482
+      sha256: e5049525362842c96dc3cb4dca51758674bd106657732bc1a7d7447cf9a1810c
+    category: main
+    optional: false
+  - name: mpc
+    version: 1.3.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      gmp: '>=6.3.0,<7.0a0'
+      mpfr: '>=4.2.1,<5.0a0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/mpc-1.3.1-h80987f9_0.conda
+    hash:
+      md5: 0c46d84546a050d40482ab4458f80541
+      sha256: 7e2001d17826da3370d5896913589132a8dea8646babbf953376eae7c3ac721c
+    category: main
+    optional: false
+  - name: mpfr
+    version: 4.2.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      gmp: '>=6.3.0,<7.0a0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/mpfr-4.2.1-h9ff2f12_1.conda
+    hash:
+      md5: e9ac7c7434a53c7b4e999f62f36673b8
+      sha256: 57374a107747f32b80c1762a68df3fe94eb549d677a2dc8d8ac9ce6d766ac697
+    category: main
+    optional: false
+  - name: mpmath
+    version: 1.3.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/mpmath-1.3.0-py314hca03da5_0.conda
+    hash:
+      md5: c693e9a6e489b5e40909bd80d55b5d28
+      sha256: 1f5dd9edf1df2e25c30971bfae0ce9e84f373997648e36e8abc35f5f9bc79532
+    category: main
+    optional: false
+  - name: msgpack-python
+    version: 1.2.4
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      libcxx: '>=20'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/msgpack-python-1.2.4-py314h50f4ffc_0.conda
+    hash:
+      md5: 0898f97fdef497fdf00668528772a54b
+      sha256: 16c6ee0759b69cbeb1f9bccbd9633659d57c59ba5b3cdea69b9b2ce3043d6316
+    category: main
+    optional: false
+  - name: narwhals
+    version: 2.23.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/narwhals-2.23.0-py314hca03da5_0.conda
+    hash:
+      md5: 655bbf26bdbc87c66f802f0b5e8ad770
+      sha256: 77a3b45f2bcb9fb82bf2e43699595832596004358b7bd2c085455ff4d73c5960
+    category: main
+    optional: false
+  - name: nbclient
+    version: 0.11.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      jupyter_client: '>=7.0.0'
+      jupyter_core: '>=5.4.0'
+      nbformat: '>=5.2.0'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      traitlets: '>=5.13'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/nbclient-0.11.0-py314hca03da5_0.conda
+    hash:
+      md5: 6ff58cb0169380dc81dc58abb65852b7
+      sha256: c7170b1c9dbdb38d4d63e7ad792ebe1c765ac83c7c3039a916ff336b14f78df1
+    category: main
+    optional: false
+  - name: nbconvert-core
+    version: 7.17.2
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      beautifulsoup4: ''
+      bleach: '!=5.0.0'
+      defusedxml: ''
+      ipython_genutils: ''
+      jinja2: '>=3.0'
+      jupyter_core: '>=4.7'
+      jupyterlab_pygments: ''
+      markupsafe: '>=2.0'
+      mistune: '>=2.0.3,<4'
+      nbclient: '>=0.5.0'
+      nbformat: '>=5.7'
+      packaging: ''
+      pandocfilters: '>=1.4.1'
+      pygments: '>=2.4.1'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      tinycss2: ''
+      traitlets: '>=5.1'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/nbconvert-core-7.17.2-py314hca03da5_0.conda
+    hash:
+      md5: 63ab1ad59bfde8b15e3c580b6fdcbc3b
+      sha256: 4ecac7acf0751313886ec4cbef19077961e25cfb4efa9f3121ba790cbfae40b6
+    category: main
+    optional: false
+  - name: nbformat
+    version: 5.11.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      jsonschema: '>=2.6'
+      jupyter_core: '>=4.12,!=5.0.*'
+      python: '>=3.14,<3.15.0a0'
+      python-fastjsonschema: '>=2.15'
+      python_abi: 3.14.*
+      traitlets: '>=5.1'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/nbformat-5.11.1-py314hca03da5_0.conda
+    hash:
+      md5: b40c4b2c8128748b8b8c414f2fbc0b41
+      sha256: 01ee4ce0373f329f63a35c500d36c7bc72e30b725f1cb210a897db57b22cfb3f
+    category: main
+    optional: false
+  - name: ncurses
+    version: '6.6'
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/ncurses-6.6-h2f07c83_0.conda
+    hash:
+      md5: 56f189fa54a4ae78476fd8f593085abd
+      sha256: dc496ccda618f90fc817339ac7ec469ca839843c81481ef838a7095379a57b59
+    category: main
+    optional: false
+  - name: nest-asyncio2
+    version: 1.7.2
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/nest-asyncio2-1.7.2-py314hca03da5_0.conda
+    hash:
+      md5: 7d5920eebb218698493453cbaed93dff
+      sha256: 98e6bf801bdafb58899d9f7f0d3dadb4e96bb8f8120c00a971e9e21730ea5b67
+    category: main
+    optional: false
+  - name: networkx
+    version: 3.6.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/networkx-3.6.1-py314hca03da5_0.conda
+    hash:
+      md5: b05ffa769f3eae5c95481aad4195d0f1
+      sha256: 8f3c852d0083c3ad1e4b902be1d6d0ee945fce1058011100a4030389f6e25b81
+    category: main
+    optional: false
+  - name: nlohmann_json
+    version: 3.12.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/nlohmann_json-3.12.0-h50f4ffc_1.conda
+    hash:
+      md5: 20a99a171486399bc9b1f12d7cb26cbc
+      sha256: 7cac0b06d7bb27c94aa5d948775a40ecf22bc972bb6a2287a7f072fb58577687
+    category: main
+    optional: false
+  - name: nomkl
+    version: '3.0'
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      blas: '*'
+    url: https://repo.anaconda.cloud/repo/main/osx-arm64/nomkl-3.0-0.conda
+    hash:
+      md5: 7db82a0662bbf7a403e0e999b740a6b4
+      sha256: a35d1e5b28071bd6567d361b2ef5e64fee32618b3f333091b896967e9fde3c5c
+    category: main
+    optional: false
+  - name: notebook-shim
+    version: 0.2.4
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      jupyter_server: '>=1.8,<3'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/notebook-shim-0.2.4-py314hca03da5_1.conda
+    hash:
+      md5: 14cd2f80f05e0d1ea14761630d517e56
+      sha256: 13e608c7ce298e11ac68361c7060b415fccd55b4ab395a228dc4af4914b5914b
+    category: main
+    optional: false
+  - name: numpy
+    version: 2.5.4
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      blas: '*'
+      libcxx: '>=17'
+      libopenblas: '>=0.3.31,<1.0a0'
+      numpy-base: 2.5.4
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/numpy-2.5.4-py314hd8d2248_0.conda
+    hash:
+      md5: 28e05d3eadd4387481abe4c3af5dea5d
+      sha256: 4e63693b5abe70cf25bd58cb12eae9ac323e792d86995a4dd6b87495130fca2b
+    category: main
+    optional: false
+  - name: numpy-base
+    version: 2.5.4
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      blas: '*'
+      libcxx: '>=17'
+      libopenblas: '>=0.3.31,<1.0a0'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/numpy-base-2.5.4-py314hb4b2851_0.conda
+    hash:
+      md5: f714410c17e3c38fbdd6a43913ede1f0
+      sha256: 2497f9baa6489d7aad489a352dbdabd38520a33d9c9dd3d21f8eab29d6402db9
+    category: main
+    optional: false
+  - name: openssl
+    version: 3.5.9
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      ca-certificates: ''
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/openssl-3.5.9-ha0b305a_0.conda
+    hash:
+      md5: f889d607d7e4e7acb73a006d5879e858
+      sha256: bb2ad0498d95e7136a11535cc3c964e71268d586604dbd76b7ed798846ab825c
+    category: main
+    optional: false
+  - name: optree
+    version: 0.19.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      libcxx: '>=20'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      typing-extensions: '>=4.12.0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/optree-0.19.1-py314haeee614_0.conda
+    hash:
+      md5: d656b66bf8e6742e6294bc42aaf12a55
+      sha256: 625364623aa98ad2e6e61543ab2d0a387f0e68b949100ea612c72a6123005384
+    category: main
+    optional: false
+  - name: packaging
+    version: '26.3'
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/packaging-26.3-py314hca03da5_0.conda
+    hash:
+      md5: 721518c69b42442ab0dc2165df111739
+      sha256: 1b75062b111126d71baeda806ed837e14589fbba9630bdf5d8a94c07188e9489
+    category: main
+    optional: false
+  - name: pandocfilters
+    version: 1.5.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/pandocfilters-1.5.1-py314hca03da5_0.conda
+    hash:
+      md5: 33ffef942975139135d4667467607bc2
+      sha256: 4f649818c597364827ab6177a1ac211e083e360b5d1dec1aa17f253991036e14
+    category: main
+    optional: false
+  - name: parso
+    version: 0.8.7
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/parso-0.8.7-py314hca03da5_0.conda
+    hash:
+      md5: cb53cdfa319bd49e3d7f51847bf08745
+      sha256: 6e7a546721e558453fe9f487cfbf943eecee495bc1045a345b6b59b9e8aa5cfa
+    category: main
+    optional: false
+  - name: pcre2
+    version: '10.49'
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      bzip2: '>=1.0.8,<2.0a0'
+      libzlib: '>=1.3.2,<2.0a0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/pcre2-10.49-he79ab8d_0.conda
+    hash:
+      md5: 769205e1b76bedf6ac7d79653603cfc7
+      sha256: 964103585cfacd72089b3abb06365c4ee3271ed2a72f9e75d4aea8de63504450
+    category: main
+    optional: false
+  - name: pexpect
+    version: 4.9.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      ptyprocess: '>=0.5'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/pexpect-4.9.0-py314hca03da5_1.conda
+    hash:
+      md5: e6b56e536789b86d425a0ceaeb2ebf91
+      sha256: c00df8af68966926a9c4772db5b9b6d826b581dfb52f2fe2efc643a1fb22fbd9
+    category: main
+    optional: false
+  - name: platformdirs
+    version: 4.14.4
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/platformdirs-4.14.4-py314hca03da5_0.conda
+    hash:
+      md5: 6b33cde82e9b6fade69bcc4288f258cc
+      sha256: a7b9da7dce96e9d1be581f47cbfbc02b464e371d26d13209be34edb398dd94ed
+    category: main
+    optional: false
+  - name: pluggy
+    version: 1.7.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/pluggy-1.7.0-py314hca03da5_0.conda
+    hash:
+      md5: 2520c97bc6940fd430c69c65a83df778
+      sha256: 2885dd22c57aab890b5d2ca471c067cee7a60c76397fba8585fa661e76d4e3d8
+    category: main
+    optional: false
+  - name: prometheus_client
+    version: 0.26.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/prometheus_client-0.26.0-py314hca03da5_0.conda
+    hash:
+      md5: 132beda328bfb79b5c28426fa961baae
+      sha256: fd867b98fcbf6392174632ed664dd79cc8c5bb5562b3f128578babcd883350de
+    category: main
+    optional: false
+  - name: prompt-toolkit
+    version: 3.0.53
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      wcwidth: '>=0.1.4'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/prompt-toolkit-3.0.53-py314hca03da5_0.conda
+    hash:
+      md5: c3b9138cb14d7303c86af8941ef8c5f0
+      sha256: dee0fb55603227a3477d526cd0715fdf0de3c49b730badfdd1ff017a61aa2d88
+    category: main
+    optional: false
+  - name: psutil
+    version: 7.2.2
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/psutil-7.2.2-py314haa24f5a_1.conda
+    hash:
+      md5: c23de561253463d7205b2e0f0d6cb901
+      sha256: 3bfe5f1cd74d49a3b3371f0c9aadca452de0e26284dfbe9a5b78c38e359376e6
+    category: main
+    optional: false
+  - name: pure_eval
+    version: 0.2.4
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/pure_eval-0.2.4-py314hca03da5_0.conda
+    hash:
+      md5: c12ddc81eaa7f9a4226e0b192b77dd1c
+      sha256: 6a11aad0da095365323bb8e1dfecde75df92d5a16b8f992389ff908f0829f7ef
+    category: main
+    optional: false
+  - name: py-rattler
+    version: 0.28.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/py-rattler-0.28.1-py314h46fb4a7_1.conda
+    hash:
+      md5: c8f0d3aed9f3d6934d7ab1614d5f8bdf
+      sha256: 5c0e117163af79953aae8af1003187a5a300c2f250143315496bbda1cbb0f56c
+    category: main
+    optional: false
+  - name: pycosat
+    version: 0.6.6
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/pycosat-0.6.6-py314h75312c3_2.conda
+    hash:
+      md5: 694fbbeab2230b091aca0c8c42cf815f
+      sha256: 20e89731f74ddb8540944603d344d8b7e866141cf33c8f4bf4373b8cf7b58dfd
+    category: main
+    optional: false
+  - name: pycparser
+    version: '3.12'
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/pycparser-3.12-py314hca03da5_0.conda
+    hash:
+      md5: bc0d2c6e0d59f69e0f1e9d17e9ec7787
+      sha256: a86b76f30f73bfe5ae06d9a3633120f8f0f9dcba044f6efa4b288998cc888e0c
+    category: main
+    optional: false
+  - name: pydantic
+    version: 2.14.3
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      annotated-types: '>=0.6.0'
+      pydantic-core: 2.50.4
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      typing-inspection: '>=0.4.4'
+      typing_extensions: '>=4.16.0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/pydantic-2.14.3-py314hca03da5_0.conda
+    hash:
+      md5: 46fb4a7c962926ce0f898b49e31e9f22
+      sha256: 30b85c477a3d638463948b2820c3d51fa01f4d2a3189cb00becb97a1bf15b3a3
+    category: main
+    optional: false
+  - name: pydantic-core
+    version: 2.50.4
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      typing-extensions: '>=4.16.0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/pydantic-core-2.50.4-py314h46fb4a7_0.conda
+    hash:
+      md5: b9db85e679618c6728cbec70a7b42d80
+      sha256: c87cfd3dcb1a2b7e76a21e7c730dba4f727dd8804c4b906402df8194c6c3557b
+    category: main
+    optional: false
+  - name: pygments
+    version: 2.21.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/pygments-2.21.0-py314hca03da5_0.conda
+    hash:
+      md5: ba293133bb86ac61cb1e96528a528070
+      sha256: f384aa0347455a98b02c7939b170877fca5abec90b371c0313de1a2ae401d453
+    category: main
+    optional: false
+  - name: pyproject_hooks
+    version: 1.3.3
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/pyproject_hooks-1.3.3-py314hca03da5_0.conda
+    hash:
+      md5: 34437b502f1d0d810565ec89f509d05f
+      sha256: cd2ab3231003ae7e09d009f9193650995648bbeaad845f5b9c91c5ce2bba4000
+    category: main
+    optional: false
+  - name: pyrefly
+    version: 1.0.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/pyrefly-1.0.0-h46fb4a7_0.conda
+    hash:
+      md5: 4ce5080e015f8a0077807f6f003c3643
+      sha256: 5f2c8cdbf51f7934de5139672609c331739e1f571e28a6ddc6a005efbb4f9490
+    category: main
+    optional: false
+  - name: pysocks
+    version: 1.7.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/pysocks-1.7.1-py314hca03da5_2.conda
+    hash:
+      md5: 023e084f55dbd7f621662a4c57e95c18
+      sha256: ab57c6c1fa4ade402d2072a1758a9abc1ab909e9a8a3e6c328f4168ce4eb34cc
+    category: main
+    optional: false
+  - name: pytest
+    version: 9.1.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      iniconfig: '>=1.0.1'
+      packaging: '>=22'
+      pluggy: '>=1.5,<2'
+      pygments: '>=2.7.2'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/pytest-9.1.1-py314hca03da5_0.conda
+    hash:
+      md5: c4e2cdb6acc2cd7b1f07a8348fb561de
+      sha256: 5d5f931e58f3a3db61f712a5a2547b11c8d401b7ae0ec838b38922cfc43fdba5
+    category: main
+    optional: false
+  - name: python
+    version: 3.14.10
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      bzip2: '>=1.0.8,<2.0a0'
+      libexpat: '>=2.9.0,<3.0a0'
+      libffi: '>=3.4.8,<3.5.0a0'
+      libmpdec: '>=4.0.1,<5.0a0'
+      libzlib: '>=1.3.2,<2.0a0'
+      ncurses: '>=6.6,<7.0a0'
+      openssl: '>=3.5.9,<4.0a0'
+      python_abi: '*'
+      readline: '>=8.3,<9.0a0'
+      sqlite: '>=3.53.4,<4.0a0'
+      tk: '>=9.0.4,<9.1.0a0'
+      tzdata: ''
+      xz: '>=5.8.4,<6.0a0'
+      zstd: '>=1.5.7,<1.6.0a0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/python-3.14.10-hedc06ab_100_cp314.conda
+    hash:
+      md5: 60425e594563fa64cd018dcaa930ee88
+      sha256: 575ce1c64c5dc4c9b7c7ca71eb0854db92e9c8f53445cc8d59acbb9fba906c1e
+    category: main
+    optional: false
+  - name: python-build
+    version: 1.6.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      packaging: '>=24.0'
+      pyproject_hooks: ''
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/python-build-1.6.1-py314hca03da5_1.conda
+    hash:
+      md5: 6cee6325a6fe46e924a354dba9ab028f
+      sha256: 7235e6e90844ee09c5e7e504ff271ca366a8b4760e1e1e5fa3ce70cba6765efb
+    category: main
+    optional: false
+  - name: python-dateutil
+    version: 4.0.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python-tzdata: ''
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/python-dateutil-4.0.0-py314hca03da5_0.conda
+    hash:
+      md5: a26a9e49b775317083f66e11a798edca
+      sha256: 521e987e352154d491a99886e5261681d6f60d626fcffa78c0ee4b6fd6077ff2
+    category: main
+    optional: false
+  - name: python-fastjsonschema
+    version: 2.22.3
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/python-fastjsonschema-2.22.3-py314hca03da5_0.conda
+    hash:
+      md5: 71b1fd392b2d5baa6c9994ec0c47e66d
+      sha256: 3eceb33fa2e824b1a9f54426a66ca718e2de4841f241c684b9e941f9d9033bce
+    category: main
+    optional: false
+  - name: python-installer
+    version: 1.1.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/python-installer-1.1.0-py314hca03da5_0.conda
+    hash:
+      md5: 2216a4539e09e8658b4a1c2a34d884a6
+      sha256: 0cf709412386a8295e4e65d53910987bf88fb00560fa37d4ccb3e7c8248e253f
+    category: main
+    optional: false
+  - name: python-json-logger
+    version: 4.2.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/python-json-logger-4.2.0-py314hca03da5_0.conda
+    hash:
+      md5: 74df196318ec420dfe09ed3fb5ee4876
+      sha256: 9701bc9bbf6602bf99016193745f635b1c7083271951205e84d03d4a180a0b45
+    category: main
+    optional: false
+  - name: python_abi
+    version: '3.14'
+    manager: conda
+    platform: osx-arm64
+    dependencies: {}
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/python_abi-3.14-5_cp314.conda
+    hash:
+      md5: 4aa3a80bd01bc477600c7a08d7fd70b7
+      sha256: 713566062bc9e79d4c30467187ec5489bb969d4ca2f79ac2b3efae5cf8155bf3
+    category: main
+    optional: false
+  - name: pytorch
+    version: 2.11.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      _openmp_mutex: '>=4.5'
+      blas: '*'
+      filelock: ''
+      fmt: '>=12.1.0,<13.0a0'
+      fsspec: ''
+      jinja2: ''
+      libabseil: '>=20260107.0,<20260108.0a0'
+      libcxx: '>=20'
+      libopenblas: '>=0.3.31,<1.0a0'
+      libprotobuf: '>=6.33.5,<6.33.6.0a0'
+      libtorch: 2.11.0
+      libzlib: '>=1.3.1,<2.0a0'
+      llvm-openmp: '>=22.1.2'
+      networkx: ''
+      nomkl: ''
+      numpy: '>=1.24.0,<3.0.0'
+      optree: '>=0.13.0'
+      pybind11-abi: '5'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      setuptools: <82
+      sleef: '>=3.9.0,<4.0a0'
+      sympy: '>=1.13.3'
+      typing_extensions: '>=4.10.0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/pytorch-2.11.0-gpu_mps_py314h074ac96_202.conda
+    hash:
+      md5: 089b27bf72ff04264cf6606202da1647
+      sha256: f2c98224d935ae455d952765ee72900ab94d62d8481e3b167842437d3a70e0fd
+    category: main
+    optional: false
+  - name: pyyaml
+    version: 6.0.3
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      yaml: '>=0.2.5,<0.3.0a0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/pyyaml-6.0.3-py314h091b9d3_0.conda
+    hash:
+      md5: efdfbaea379b46cb6b61e99a5cf6e6ff
+      sha256: c1b658e089db04646fb4366bfa2f6dfcf21d3b5ea610b96dfc43d57a9d19f915
+    category: main
+    optional: false
+  - name: pyzmq
+    version: 27.2.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      libcxx: '>=20'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      zeromq: '>=4.3.5,<4.4.0a0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/pyzmq-27.2.0-py314he879e3b_0.conda
+    hash:
+      md5: 2325157e665b4f65657d1e80e2a79d10
+      sha256: e9e88befed860e81874fa379b80ff473a1f2d51c28ff8cc09c98eb715e6e8be2
+    category: main
+    optional: false
+  - name: readline
+    version: '8.3'
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=11.1'
+      ncurses: '>=6.5,<7.0a0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/readline-8.3-h0b18652_0.conda
+    hash:
+      md5: fed853901ec41684b9e08b0c7ee4d7f0
+      sha256: 22cf28d17df12004caeeaae6ec93a01e3f855eafece0b32a98976eef08968a34
+    category: main
+    optional: false
+  - name: referencing
+    version: 0.37.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      attrs: '>=22.2.0'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      rpds-py: '>=0.7.0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/referencing-0.37.0-py314hca03da5_0.conda
+    hash:
+      md5: d2ae5d71c2feeeb933a41632f9c027f7
+      sha256: ba563f9113d56647a97db1fd69d6516473c930405393ac93d85737a4dfd76af4
+    category: main
+    optional: false
+  - name: regex
+    version: 2026.9.29
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/regex-2026.9.29-py314haa24f5a_0.conda
+    hash:
+      md5: d1352ad27988e279b6299b57c7e14641
+      sha256: d65a55c73f2b700dd1f4e3e9ce03d3d3d6b5d0d90b56c80af946795efe63a82e
+    category: main
+    optional: false
+  - name: reproc
+    version: 14.2.7
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      libcxx: '>=20'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/reproc-14.2.7-h279499b_0.conda
+    hash:
+      md5: c7e057a695cfc78b1d4c785ddec6a37f
+      sha256: 15f2f9b90cacb20e84d4ca7870b15ae0226113910f070f12036228a185ee9617
+    category: main
+    optional: false
+  - name: reproc-cpp
+    version: 14.2.7
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      libcxx: '>=20'
+      reproc: 14.2.7
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/reproc-cpp-14.2.7-h279499b_0.conda
+    hash:
+      md5: a80f5d41ad365f36f785e6e322299762
+      sha256: 061c07d08829138f34c19aa3053402e0bf6f925906a7d7578a1635c7e3932dda
+    category: main
+    optional: false
+  - name: requests
+    version: 2.34.2
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      certifi: '>=2023.5.7'
+      charset-normalizer: '>=2,<4'
+      idna: '>=2.5,<4'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      urllib3: '>=1.26,<3'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/requests-2.34.2-py314hca03da5_1.conda
+    hash:
+      md5: 8a45047dda28b60f0b49818b87da792b
+      sha256: e5f08ec6e212326f4255b408e878ab5543ecf55e39be3b6ca4b506b8cd33fa96
+    category: main
+    optional: false
+  - name: rfc3339-validator
+    version: 0.1.4
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      six: ''
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/rfc3339-validator-0.1.4-py314hca03da5_0.conda
+    hash:
+      md5: 5cad026d9837956a1bce63b928f78595
+      sha256: 2f76351f62a10663c28a9d9571f9fdf76d53a25c19e315b9a7ef9d58a43989e1
+    category: main
+    optional: false
+  - name: rfc3986-validator
+    version: 0.1.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/rfc3986-validator-0.1.1-py314hca03da5_0.conda
+    hash:
+      md5: 561c48e3b5f29e69f405127ca2d0ffa2
+      sha256: 527800378f116f05020889600048c4294d9a8b2456b37bdb10d4fa15123d40f9
+    category: main
+    optional: false
+  - name: rich
+    version: 15.0.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      markdown-it-py: '>=2.2.0'
+      pygments: '>=2.13.0,<3.0.0'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/rich-15.0.0-py314hca03da5_1.conda
+    hash:
+      md5: db73ffa23952166ca05c2a186bc9797f
+      sha256: a0550378bfad16a5d869a85108004938ac7049bb7dbd78415ac643609aacfc62
+    category: main
+    optional: false
+  - name: rpds-py
+    version: 2026.9.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/rpds-py-2026.9.1-py314h46fb4a7_0.conda
+    hash:
+      md5: 78698ca4e382d672c4d6cedfa211d40a
+      sha256: 3699b431ef8668f6aaac7687f22be580323f6a26c8ea039e29389d48fbf62d08
+    category: main
+    optional: false
+  - name: ruamel.yaml
+    version: 0.18.16
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      ruamel.yaml.clib: '>=0.2.7'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/ruamel.yaml-0.18.16-py314h091b9d3_0.conda
+    hash:
+      md5: 8e8d9b5a14f61f3a8adaf53e78e08170
+      sha256: 1ba4359e57d4aa1ccd6f71c2fc6a764a5268aebba8eb702c4180d647ba206291
+    category: main
+    optional: false
+  - name: ruamel.yaml.clib
+    version: 0.2.14
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/ruamel.yaml.clib-0.2.14-py314h091b9d3_0.conda
+    hash:
+      md5: 0a2f49e411dc73d9087ad9cec6994d5c
+      sha256: cacf3935091809c58e625d9c78be7967a278297805ceeede4303fcc3609d8aa1
+    category: main
+    optional: false
+  - name: ruff
+    version: 0.16.8
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/ruff-0.16.8-py314h46fb4a7_0.conda
+    hash:
+      md5: e0930d8eab13de202efd751703c249e3
+      sha256: 0a42610c0ac1bd7d175e6dac01ea95ddaf4580a027858732cdd71aa86457cfc6
+    category: main
+    optional: false
+  - name: safetensors
+    version: 0.8.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/safetensors-0.8.0-py314h46fb4a7_1.conda
+    hash:
+      md5: a2d356e30acafc3d2a853d1120d6d54d
+      sha256: 007e16703e0297939c62e8890bfad67308a008da958b2c5ccdcdcf607037f3c7
+    category: main
+    optional: false
+  - name: scikit-learn
+    version: 1.9.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      joblib: '>=1.4.0'
+      libcxx: '>=20'
+      llvm-openmp: '>=20.1.8'
+      narwhals: '>=2.0.1'
+      numpy: '>=1.24.1'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      scipy: '>=1.10.0'
+      threadpoolctl: '>=3.5.0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/scikit-learn-1.9.1-py314heb7d0cc_1.conda
+    hash:
+      md5: 40909eb5d78167276c70f45543e39dbd
+      sha256: 31334a5e99f4b4cb1e7aefb1acded5945df534be2a4215b379893b31317e47a0
+    category: main
+    optional: false
+  - name: scipy
+    version: 1.18.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      blas: '*'
+      libcxx: '>=17'
+      libgfortran: ''
+      libgfortran5: '>=15.2.0'
+      libopenblas: '>=0.3.34,<1.0a0'
+      numpy: '>=2.0.0,<2.8'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/scipy-1.18.1-py314h157f364_1.conda
+    hash:
+      md5: 48d6671dafecb67ab5c931ef6d8a5d4b
+      sha256: e65bc282897990592f05531be87185d2f3c9bd2ed76a9accd7a2466a83721a30
+    category: main
+    optional: false
+  - name: send2trash
+    version: 2.1.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/send2trash-2.1.0-py314hca03da5_0.conda
+    hash:
+      md5: fe752187f22ca34e6c3bfd778b554555
+      sha256: 6e41d66ae6aeaacb30acd65b68db2b4e1c2a378279664f68725253d96ae6e65c
+    category: main
+    optional: false
+  - name: sentence-transformers
+    version: 6.2.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      huggingface_hub: '>=1.3.0,<3.0.0'
+      numpy: '>=1.24.0'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      pytorch: '>=2.2'
+      scikit-learn: '>=1.1.0'
+      scipy: '>=1.0.0'
+      tokenizers: '>=0.19'
+      tqdm: '>=4.0.0'
+      transformers: '>=5.0.0,<6.0.0'
+      typing_extensions: '>=4.10.0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/sentence-transformers-6.2.0-py314hca03da5_0.conda
+    hash:
+      md5: 13c200e13e4d54dac216bc00191560d7
+      sha256: e2ca635a2508f2e9cc2d4e4f8aecc37cb6c4727a81da43b2424d46c0d8b26dd8
+    category: main
+    optional: false
+  - name: setuptools
+    version: 80.10.2
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/setuptools-80.10.2-py314hca03da5_0.conda
+    hash:
+      md5: d39cc5f265fd7d1bda36ea6dff7d8a55
+      sha256: 47a5d84382f086b931aa29f508e77064c08b84c41f28c0653f7c7e2fb0a9c0ef
+    category: main
+    optional: false
+  - name: shellingham
+    version: 1.5.4
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/shellingham-1.5.4-py314hca03da5_0.conda
+    hash:
+      md5: 6cf3cd2bf7bd1824007c8d160773427b
+      sha256: 9261ff8aa1a34a9ebc7ff9ffca6dee739b667b9fc142887ab1fb2729b46ab4c9
+    category: main
+    optional: false
+  - name: simdjson
+    version: 4.6.4
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      libcxx: '>=20'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/simdjson-4.6.4-hd6624b9_0.conda
+    hash:
+      md5: 0318f7d59c71ccf38dd16807d809f4a7
+      sha256: a81c2257ab9952d05b126637d541583dfcbb3951023cbef1c9f0475f2c8086ed
+    category: main
+    optional: false
+  - name: six
+    version: 1.17.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/six-1.17.0-py314hca03da5_0.conda
+    hash:
+      md5: 698fd3944f3c61b4b74a9d87750021db
+      sha256: fab6092e5c2dac9d545d7c6b28e8a71b71d31644e3bfdea6d975153f9c1370bb
+    category: main
+    optional: false
+  - name: sleef
+    version: 3.9.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      libcxx: '>=20'
+      llvm-openmp: '>=20.1.8'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/sleef-3.9.0-llvm_openmp_hca3c202_3.conda
+    hash:
+      md5: f0627e8656508a550ab983ccbf7502ed
+      sha256: 32034338f105ceb0a068afc12d11497c6749a3a273eb6bf7fc5d78547f8c1a08
+    category: main
+    optional: false
+  - name: soupsieve
+    version: '4.1'
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/soupsieve-4.1-py314hca03da5_0.conda
+    hash:
+      md5: 764368a35b400981ebc163292d0ae7c4
+      sha256: c476825b2d310147cc10c77da44ce6568878befb99ac0bb3a2443c25cf51b1e5
+    category: main
+    optional: false
+  - name: sqlite
+    version: 3.54.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      libzlib: '>=1.3.2,<2.0a0'
+      ncurses: '>=6.6,<7.0a0'
+      readline: '>=8.3,<9.0a0'
+      zlib: '>=1.3.2,<2.0a0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/sqlite-3.54.1-h1cce5ff_0.conda
+    hash:
+      md5: d315a5b61440bc5749effb5763b205d5
+      sha256: b4a58fff9dca994e8483f30449fb9ba038cc6e54a372b0cf73e1a73b1fb2cab7
+    category: main
+    optional: false
+  - name: stack_data
+    version: 0.6.3
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      asttokens: '>=2.1.0'
+      executing: '>=1.2.0'
+      pure_eval: ''
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/stack_data-0.6.3-py314hca03da5_1.conda
+    hash:
+      md5: 778559c5680d7f5895599a2e57ee27cd
+      sha256: 5a02afee91c9719f79a4929bf0d4001010c2d488eb965aec03c2c8edf1d88ed5
+    category: main
+    optional: false
+  - name: sympy
+    version: 1.14.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      gmpy2: ''
+      mpmath: '>=1.1.0,<1.4'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/sympy-1.14.0-py314hca03da5_1.conda
+    hash:
+      md5: 809d00bc8186d22a5f96411de21aab82
+      sha256: 83a0c2afca38b7ea6d91cd23e0c6421cd34a35af9b08d372424f5444de0babb7
+    category: main
+    optional: false
+  - name: terminado
+    version: 0.18.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      ptyprocess: ''
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      tornado: '>=6.1.0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/terminado-0.18.1-py314hca03da5_1.conda
+    hash:
+      md5: 43ca77c79997241b8d797b5652f4bdca
+      sha256: 17e19b8517cb1495d2acb7c1c89c0adcc28980e28b2ea54810a66a126b65a3a2
+    category: main
+    optional: false
+  - name: threadpoolctl
+    version: 3.8.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/threadpoolctl-3.8.0-py314h7136c26_0.conda
+    hash:
+      md5: 8107a15ad5fc17a17c5d27941891dd86
+      sha256: 10898d901e4df2cb7ba335a9a893088187316d859ea31b22cd0e5ec900c690ef
+    category: main
+    optional: false
+  - name: tinycss2
+    version: 1.5.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      webencodings: '>=0.4'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/tinycss2-1.5.1-py314hca03da5_0.conda
+    hash:
+      md5: e75d6ce4f7392a990cf0af5f8e5fff00
+      sha256: 9fa35963d3b438ce2a88f9b11571be036442bf8dbe18c4c2d5d63bd479fdd519
+    category: main
+    optional: false
+  - name: tk
+    version: 9.0.4
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      libzlib: '>=1.3.2,<2.0a0'
+      zlib: ''
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/tk-9.0.4-h4792a3e_1.conda
+    hash:
+      md5: 2c49c72385643e175b11a0d0b53a04ab
+      sha256: 1aae141d98c82838967655ea04975d07e88190ee9289327b83d5732a87b74e21
+    category: main
+    optional: false
+  - name: tokenizers
+    version: 0.23.3
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      huggingface_hub: '>=0.16.4,<3.0'
+      libcxx: '>=20'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/tokenizers-0.23.3-py314h0ec948b_0.conda
+    hash:
+      md5: 8ab428ae11cde0da0826a95cfebc054c
+      sha256: ea4693e4fa178320737b60d1d37677a9b72a6021360bc26f1b6ecf16b855fd5d
+    category: main
+    optional: false
+  - name: tornado
+    version: 6.6.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/tornado-6.6.1-py314haa24f5a_0.conda
+    hash:
+      md5: 6d76ed7481c1af0a4d777939150d0f1e
+      sha256: 80c04fab6e69dc3644477bdd92b81ccce8ca40aa5ce2da2f46de14b9e7b9a478
+    category: main
+    optional: false
+  - name: tqdm
+    version: 4.70.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/tqdm-4.70.0-py314h7136c26_0.conda
+    hash:
+      md5: 67c331f240f867011427503c9a120a14
+      sha256: 33013dceddae0f5fb2a8a80ecd2f9fdb1632487ac753f11f621a786f93913268
+    category: main
+    optional: false
+  - name: traitlets
+    version: 5.16.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/traitlets-5.16.1-py314hca03da5_0.conda
+    hash:
+      md5: a2ae86d6ff33fe40ebfcffccb5eb6d05
+      sha256: 5d5a406b22052a6f8c8fbe73825370e7ed999b9d9e27bdf31ca68e08d9e35de1
+    category: main
+    optional: false
+  - name: transformers
+    version: 5.23.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      huggingface_hub: '>=1.31.0,<3.0'
+      numpy: '>=1.17'
+      packaging: '>=20.0'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      pyyaml: '>=5.1'
+      regex: '>=2025.10.22'
+      safetensors: '>=0.8.0'
+      tokenizers: '>=0.23.1,<0.24.0'
+      tqdm: '>=4.60'
+      typer: ''
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/transformers-5.23.0-py314haceb1a0_0.conda
+    hash:
+      md5: 2e3738d9699e7fb63150cdb8b3c8251b
+      sha256: 2fa6b29f47dfd534ed6032553b032f95d83f02daf6b248c9be0b4e0675b2f1ac
+    category: main
+    optional: false
+  - name: truststore
+    version: 0.10.5
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/truststore-0.10.5-py314hca03da5_0.conda
+    hash:
+      md5: 51f9d0baeb2612f89246c35d7d1f359a
+      sha256: 7c860da7dbeac599c272d22b86877da63fcd2e1839028e56c6d2b2898fb8b090
+    category: main
+    optional: false
+  - name: typer
+    version: 0.29.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      annotated-doc: '>=0.0.2'
+      pydantic: '>=2.5.3'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      rich: '>=13.8.0'
+      shellingham: '>=1.3.0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/typer-0.29.1-py314hca03da5_0.conda
+    hash:
+      md5: 01e14d8c66994828c0ca8b858509226e
+      sha256: 7ca28145d8e40a6e73f83977a4d2fc4edca07100efc0beed04568e085563bd27
+    category: main
+    optional: false
+  - name: typing-extensions
+    version: 4.16.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      typing_extensions: 4.16.0
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/typing-extensions-4.16.0-py314hca03da5_0.conda
+    hash:
+      md5: 16ec60d91e486f480d092ff263ba659b
+      sha256: e1c19bace5ae771fd576f8989aba40e88076548d32b48d80e2476d08498a1888
+    category: main
+    optional: false
+  - name: typing-inspection
+    version: 0.4.4
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+      typing_extensions: '>=4.15.0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/typing-inspection-0.4.4-py314hca03da5_0.conda
+    hash:
+      md5: 2efd6913719542c0374250836800e709
+      sha256: fd3fd1beff5d70a3334f02de1d37543755c1e92929f3c7eed68f672380273258
+    category: main
+    optional: false
+  - name: typing_extensions
+    version: 4.16.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/typing_extensions-4.16.0-py314hca03da5_0.conda
+    hash:
+      md5: 85078cb9da764c5c71325790ef638df5
+      sha256: d8886fc2568cc8d50d4af31081083aaa50c979b0a4fc5856ab3110d25ad97212
+    category: main
+    optional: false
+  - name: unearth
+    version: 0.18.2
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      httpx: '>=0.27.0,<1'
+      packaging: '>=20'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/unearth-0.18.2-py314hca03da5_0.conda
+    hash:
+      md5: bcf359a9522c1c199bd3ea11f936b5c3
+      sha256: d0a5ab68aceb37b2b78a36902f99c3de970bade5db61c926cc4b99e791e34400
+    category: main
+    optional: false
+  - name: urllib3
+    version: 2.8.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      brotlicffi: '>=1.2.0'
+      pysocks: '>=1.5.6,<2.0,!=1.5.7'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/urllib3-2.8.0-py314hca03da5_1.conda
+    hash:
+      md5: 04b3cf81be2dbaef37e274ef42592dc5
+      sha256: 743138bc0e69dd981aa25d809b4ed51051801f296f88d6748c14831565aa474a
+    category: main
+    optional: false
+  - name: wcwidth
+    version: 0.9.4
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/wcwidth-0.9.4-py314haa24f5a_0.conda
+    hash:
+      md5: bfc4c3095d298e6a7952c3f19321278b
+      sha256: 2520337643d443f0082d2a391cacd8ea9f8d8c2937927d128a1960513f00a845
+    category: main
+    optional: false
+  - name: webencodings
+    version: 0.6.1
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/webencodings-0.6.1-py314hca03da5_0.conda
+    hash:
+      md5: 6bce052acc13ee4839c9dfe1be861963
+      sha256: b5cbe873de4128cf3e4a8968728b9970b3ea30a50e128f2de19028dcc1728f24
+    category: main
+    optional: false
+  - name: websocket-client
+    version: 1.8.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      python: '>=3.14,<3.15.0a0'
+      python_abi: 3.14.*
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/websocket-client-1.8.0-py314hca03da5_0.conda
+    hash:
+      md5: f3cf1b4b2b0b444a40926e15385d5c6d
+      sha256: 250c291e4323da81acfa4aa5aa3e0e9f71b22fa04fec5373ff71c39466b3939f
+    category: main
+    optional: false
+  - name: xz
+    version: 5.8.4
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/xz-5.8.4-h9596fca_0.conda
+    hash:
+      md5: 01e055ae59656321b4a46396b1b1310d
+      sha256: c0ef06d075951c67bf0db380261cdd8213c96d9ea0a237fe4af0c1a6b5ff7977
+    category: main
+    optional: false
+  - name: yaml
+    version: 0.2.5
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/yaml-0.2.5-h091b9d3_1.conda
+    hash:
+      md5: 2cd951a7e3efb608e740ad059c490d58
+      sha256: 73ec90384173b7cacfd17e9c9dbb6dd6b8c5b38cabb348bad756fd75ae7cb933
+    category: main
+    optional: false
+  - name: yaml-cpp
+    version: 0.9.0
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      libcxx: '>=20'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/yaml-cpp-0.9.0-h9fe17f6_1.conda
+    hash:
+      md5: 95414e0ca3254ba0840e7b5b7c39100e
+      sha256: 6ba132909e20f753a3540d13420ee0a70f9a61e324d250bb14ef2588aa0716b3
+    category: main
+    optional: false
+  - name: zeromq
+    version: 4.3.5
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      libcxx: '>=20'
+      libsodium: '>=1.0.21,<1.0.22.0a0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/zeromq-4.3.5-h62bdfe2_3.conda
+    hash:
+      md5: 241cb49c35a547aaf029575dea3cd7d4
+      sha256: 4a34d9de967a52fab0f88e77e280716f1a8c8ab454b5de095aa12e54614f1eeb
+    category: main
+    optional: false
+  - name: zlib
+    version: 1.3.2
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      libzlib: 1.3.2
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/zlib-1.3.2-hb4cf58c_0.conda
+    hash:
+      md5: 20d6a8a398dcfa5aa728e95dc49084db
+      sha256: 3dfa81321ce0fe70dffb95d71d1f5987f33b9add6389bb6e881af8ce78ad2621
+    category: main
+    optional: false
+  - name: zstd
+    version: 1.5.7
+    manager: conda
+    platform: osx-arm64
+    dependencies:
+      __osx: '>=12.1'
+      libzlib: '>=1.3.1,<2.0a0'
+      lz4-c: '>=1.9.4,<1.10.0a0'
+      xz: '>=5.6.4,<6.0a0'
+    url: 
+      https://repo.anaconda.cloud/repo/main/osx-arm64/zstd-1.5.7-h817c040_0.conda
+    hash:
+      md5: f4b8cecc47f8ef5b20b51af6807b2ef1
+      sha256: 6b3f0cddcf1800a6cf5150d1c3aef7f5088af859939de86416c8e08c1ca499d3
+    category: main
+    optional: false

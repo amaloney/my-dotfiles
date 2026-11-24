@@ -1,13 +1,14 @@
 ENV ?= dev
 
 # Paths derived from ENV
+SHELL := /bin/bash
 PREFIX := ./.conda/$(ENV)
 ifeq ($(ENV),dev)
-  LOCK := $(or $(firstword $(wildcard conda-lock.yaml conda-lock.yml)),conda-lock.yaml)
-  SPEC := $(or $(firstword $(wildcard environment.yaml environment.yml)),environment.yaml)
+  LOCK := $(or $(firstword $(wildcard $(shell echo conda-lock.y{,a}ml))),conda-lock.yaml)
+  SPEC := $(or $(firstword $(wildcard $(shell echo environment.y{,a}ml))),environment.yaml)
 else
-  LOCK := $(or $(firstword $(wildcard conda-lock-$(ENV).yaml conda-lock-$(ENV).yml)),conda-lock-$(ENV).yaml)
-  SPEC := $(or $(firstword $(wildcard environment-$(ENV).yaml environment-$(ENV).yml)),environment-$(ENV).yaml)
+  LOCK := $(or $(firstword $(wildcard $(shell echo conda-lock-$(ENV).y{,a}ml))),conda-lock-$(ENV).yaml)
+  SPEC := $(or $(firstword $(wildcard $(shell echo environment-$(ENV).y{,a}ml))),environment-$(ENV).yaml)
 endif
 
 export CONDARC := $(CURDIR)/.condarc
@@ -35,7 +36,7 @@ env:
 	rm -rf $(PREFIX)
 	@if [ -f $(LOCK) ]; then \
 		conda create --yes -p $(PREFIX) --file $(LOCK); \
-		conda pypi install --editable .; \
+		./.conda/dev/bin/conda pypi install --editable .; \
 	else \
 		echo "No $(LOCK) yet; solving from $(SPEC). Run 'make lock' and commit it."; \
 		conda env create --yes -p $(PREFIX) -f $(SPEC); \

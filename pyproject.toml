@@ -2,44 +2,63 @@
 name = "my-dotfiles"
 version = "2026.10.07"
 description = "Personal dotfiles and configurations"
-requires-python = ">=3.12,<3.15"
-
-[tool.pixi.workspace]
-channels = ["defaults"]
-platforms = ["osx-arm64", "linux-64", "win-64"]
-
-[tool.pixi.dependencies]
-python = ">=3.12,<3.15"
-chromadb = ">=1.5.9,<2"
-sentence-transformers = ">=6.1.0,<7"
-
-[tool.pixi.feature.dev.dependencies]
-ruff = ">=0.16.10,<0.17"
-pytest = ">=8,<10"
-
-[tool.pixi.environments]
-default = { solve-group = "default" }
-dev = { features = ["dev"], solve-group = "default" }
-
-[tool.pixi.tasks]
-lint = "ruff check ."
-format = "ruff format ."
-check = { depends-on = ["lint"] }
-
-[tool.pixi.feature.dev.tasks]
-test = "pytest"
-
-[tool.pytest.ini_options]
-testpaths = [
-    ".config/harnesses/skills/chat-provenance/tests",
-    ".config/harnesses/skills/code-index/tests",
-    ".config/harnesses/skills/polars/scripts/tests",
-]
+readme = "README.md"
+requires-python = ">=3.11,<3.15"
+# license = {}
+authors = [{ name = "Andy Maloney", email = "amaloney@mailbox.org" }]
+classifiers = []
+maintainers = []
+dependencies = ["chromadb", "conda", "jupyterlab", "pyrefly", "pytest", "ruff", "sentence-transformers"]
 
 [tool.ruff]
 line-length = 120
-target-version = "py312"
-extend-exclude = ["third-party", ".kilo", ".claude"]
+src = ["src", "tests"]
+target-version = "py311"
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "auto"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "SIM"]
+select = [
+    "E", # pycodestyle errors
+    "F", # pyflakes
+    "I", # isort
+    "UP", # pyupgrade
+    "B", # flake8-bugbear
+    "SIM", # flake8-simplify
+    "ANN", # flake8-annotations
+    "ASYNC", # flake8-async
+    "S", # flake8-bandit (security)
+]
+ignore = [
+    "ANN101", # missing self type annotation
+    "ANN102", # missing cls type annotation
+]
+fixable = ["ALL"]
+unfixable = []
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = [
+    "S101", # assert allowed in tests (bandit: use of assert detected)
+    "ANN", # type annotations not required in tests
+]
+
+[tool.ruff.lint.flake8-quotes]
+docstring-quotes = "double"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = ["-ra", "--strict-markers", "--strict-config"]
+
+[tool.pyrefly]
+python-version = "3.11"
+project-includes = ["src/**/*.py", "tests/**/*.py"]
+
+[tool.pyrefly.overrides]
+"tests/**" = { ignore_errors = ["*"] }

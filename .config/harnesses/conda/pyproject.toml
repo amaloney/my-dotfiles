@@ -1,33 +1,25 @@
 [project]
 name = "PROJECT_NAME"
-version = "0.1.0"
-description = ""  # TODO: add description
+version = "YYYY.mm.dd"
+description = "" # TODO:
 readme = "README.md"
-requires-python = ">=3.12"
-# license = { text = "MIT" }  # TODO: uncomment and set license
-# authors = [{ name = "", email = "" }]  # TODO: add authors
-# keywords = []  # TODO: add keywords
-# classifiers = []  # TODO: add classifiers
-
-# TODO: uncomment and add runtime dependencies
-# dependencies = [
-#     "click>=8.0",
-#     "rich>=13.0",
-# ]
+requires-python = ">=3.11,<3.15"
+license = {} # TODO:
+authors = [] # TODO:
+keywords = [] # TODO:
+classifiers = [] # TODO:
+dependencies = [] # TODO:
 
 [project.optional-dependencies]
-dev = [
-    "pytest>=8.0",
-    "ruff>=0.4",
-]
-# docs = ["mkdocs", "mkdocs-material"]  # TODO: uncomment if using docs
+dev = ["pytest>=8.0", "ruff>=0.4"]
+# docs = ["mkdocs", "mkdocs-material"]  # TODO:
 
 # TODO: uncomment if project has CLI entry points
 # [project.scripts]
 # mycommand = "PROJECT_NAME.cli:main"
 
 [project.urls]
-# Homepage = "https://github.com/USER/PROJECT_NAME"  # TODO: add URLs
+# Homepage = "https://github.com/USER/PROJECT_NAME"  # TODO:
 # Documentation = "https://PROJECT_NAME.readthedocs.io"
 # Repository = "https://github.com/USER/PROJECT_NAME"
 
@@ -50,19 +42,19 @@ line-ending = "auto"
 
 [tool.ruff.lint]
 select = [
-    "E",      # pycodestyle errors
-    "F",      # pyflakes
-    "I",      # isort
-    "UP",     # pyupgrade
-    "B",      # flake8-bugbear
-    "SIM",    # flake8-simplify
-    "ANN",    # flake8-annotations
-    "ASYNC",  # flake8-async
-    "S",      # flake8-bandit (security)
+    "E", # pycodestyle errors
+    "F", # pyflakes
+    "I", # isort
+    "UP", # pyupgrade
+    "B", # flake8-bugbear
+    "SIM", # flake8-simplify
+    "ANN", # flake8-annotations
+    "ASYNC", # flake8-async
+    "S", # flake8-bandit (security)
 ]
 ignore = [
-    "ANN101",  # missing self type annotation
-    "ANN102",  # missing cls type annotation
+    "ANN101", # missing self type annotation
+    "ANN102", # missing cls type annotation
 ]
 fixable = ["ALL"]
 unfixable = []
@@ -72,9 +64,12 @@ known-first-party = ["PROJECT_NAME"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = [
-    "S101",  # assert allowed in tests (bandit: use of assert detected)
-    "ANN",   # type annotations not required in tests
+    "S101", # assert allowed in tests (bandit: use of assert detected)
+    "ANN", # type annotations not required in tests
 ]
+
+[tool.ruff.lint.flake8-quotes]
+docstring-quotes = "double"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -82,18 +77,11 @@ pythonpath = ["src"]
 python_files = ["test_*.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
-addopts = [
-    "-ra",
-    "--strict-markers",
-    "--strict-config",
-]
+addopts = ["-ra", "--strict-markers", "--strict-config"]
 
 [tool.pyrefly]
 python-version = "3.12"
-project-includes = [
-    "src/**/*.py",
-    "tests/**/*.py",
-]
+project-includes = ["src/**/*.py", "tests/**/*.py"]
 
 [tool.pyrefly.overrides]
 "tests/**" = { ignore_errors = ["*"] }
