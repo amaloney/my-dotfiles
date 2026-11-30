@@ -54,7 +54,7 @@ local kilo_layouts = {
 
 local kilo_layout = "vertical"
 
-local function kilo_win_opts(layout)
+local function kilo_window_options(layout)
    return kilo_layouts[layout] or kilo_layouts.vertical
 end
 
@@ -63,7 +63,7 @@ end
 local function kilo_toggle(layout)
    layout = layout or kilo_layout
    kilo_layout = layout
-   require("sidekick.cli").toggle({ name = "kilo", focus = true, win = kilo_win_opts(layout) })
+   require("sidekick.cli").toggle({ name = "kilo", focus = true, win = kilo_window_options(layout) })
 end
 
 return {
@@ -72,7 +72,7 @@ return {
       lazy = true,
       opts = {
          cli = {
-            win = kilo_win_opts(kilo_layout),
+            win = kilo_window_options(kilo_layout),
             tools = {
                kilo = { cmd = { "sh", "-c", "kilo auth login && kilo" } },
                claude = { cmd = { "claude" } },

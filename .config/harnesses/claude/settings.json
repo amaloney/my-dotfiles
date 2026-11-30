@@ -1,12 +1,4 @@
 {
-  "awsAuthRefresh": "aws sso login --profile Sandbox-621741996708",
-  "env": {
-    "CLAUDE_CODE_ENABLE_TELEMETRY": "0",
-    "CLAUDE_CODE_USE_BEDROCK": "1",
-    "AWS_PROFILE": "Sandbox-621741996708",
-    "AWS_REGION": "us-east-1",
-    "ANTHROPIC_MODEL": "us.anthropic.claude-opus-4-5-20251101-v1:0"
-  },
   "permissions": {
     "allow": [
       "Edit(/tmp/**)",
