@@ -291,6 +291,13 @@ install_user_configs() {
 
     echo "${CYAN}:: ~/.inputrc${NORMAL}";
     symlink "$DOTFILES/.config/input/.inputrc" "$HOME/.inputrc"
+
+    if ! is_macos; then
+        echo "${CYAN}:: ~/.local/bin/display-off, display-wake, display-reapply${NORMAL}";
+        symlink "$DOTFILES/.local/bin/display-off" "$HOME/.local/bin/display-off"
+        symlink "$DOTFILES/.local/bin/display-wake" "$HOME/.local/bin/display-wake"
+        symlink "$DOTFILES/.local/bin/display-reapply" "$HOME/.local/bin/display-reapply"
+    fi
 }
 
 # Kilo no longer falls back to opencode config: remove our old link so Kilo stops warning about ~/.config/opencode
@@ -461,7 +468,7 @@ download() {
     local dest="$2"
     local partial="$dest.partial"
 
-    # Explicit returns: callers use `if ! download`, which turns off errexit inside this function
+    # Explicit returns: callers use `if !download`, which turns off errexit inside this function
     if command_exists curl; then
         curl --fail --silent --show-error --location "$url" --output "$partial" || { rm -f "$partial"; return 1; }
     elif command_exists wget; then

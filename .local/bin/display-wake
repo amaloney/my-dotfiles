@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Recovery for a screen stuck blank: run from a TTY (Ctrl+Alt+F3) or over SSH.
+# Switches back to the desktop session itself; nothing else to press afterwards.
+set -o errexit -o nounset -o pipefail
+
+# TTY and SSH logins don't inherit the GNOME session bus address
+export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=/run/user/$(id --user)/bus}"
+
+# A stuck display-off would otherwise keep the screen blank; its EXIT trap also unblanks
+pkill --exact --uid "$(id --user)" display-off || true
+
+# Mutter can't drive the screen while its VT is in the background, so return to it before unblanking
+graphical_session=""
+for session_id in $(loginctl list-sessions --no-legend | awk -v uid="$(id --user)" '$2 == uid {print $1}'); do
+    if [[ $(loginctl show-session "$session_id" --property=Type --value) =~ ^(wayland|x11)$ ]]; then
+        graphical_session=$session_id
+        break
+    fi
+done
+if [[ -n $graphical_session ]]; then
+    loginctl activate "$graphical_session"
+    sleep 2
+fi
+
+busctl --user set-property org.gnome.Mutter.DisplayConfig /org/gnome/Mutter/DisplayConfig \
+    org.gnome.Mutter.DisplayConfig PowerSaveMode i 0
+sleep 2
+"$(dirname "$(readlink --canonicalize "$0")")/display-reapply" || true
+
+for connector_status in /sys/class/drm/card*-*/status; do
+    echo "${connector_status#/sys/class/drm/}: $(<"$connector_status")"
+done

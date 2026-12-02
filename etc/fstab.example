@@ -1,15 +1,15 @@
-# Example /etc/fstab. The real one (etc/fstab, git-ignored) holds this machine's disk UUIDs and NAS name.
+# vim: set noexpandtab tabstop=8 shiftwidth=8 softtabstop=0:
 # install.sh does not manage /etc/fstab: edit it by hand.
 #
-# <file system>                              <mount point>  <type>  <options>          <dump> <pass>
-UUID=XXXX-XXXX                               /efi           vfat    fmask=0137,dmask=0027  0  2
-UUID=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx    /              ext4    noatime                0  1
-UUID=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx    swap           swap    defaults               0  0
-tmpfs                                        /tmp           tmpfs   defaults,noatime,mode=1777  0  0
+# <file system>					<mount point>	<type>	<options>									<dump>	<pass>
+UUID=XXXX-XXXX					/efi		vfat	fmask=0137,dmask=0027								0	2
+UUID=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx	/		ext4	noatime										0	1
+UUID=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx	swap		swap	defaults									0	0
+tmpfs						/tmp		tmpfs	defaults,noatime,mode=1777							0	0
 
 # NAS shares: generate these lines from /etc/nas-mounts.conf instead of typing them:
 #   nas-mount --fstab | sudo tee -a /etc/fstab && sudo systemctl daemon-reload
 # They are what the dispatcher and watcher mount (through systemd) on the laptop. Machines that only use
 # nas-mount by hand do not need them.
-nas.local:/volume1/backup   /mnt/backup  nfs  rw,hard,noauto,_netdev,nofail,x-systemd.mount-timeout=10s                     0  0
-nas.local:/volume1/media    /mnt/media   nfs  rw,soft,timeo=50,retrans=2,noauto,_netdev,nofail,x-systemd.mount-timeout=10s  0  0
+nas.local:/volume1/backup			/mnt/backup	nfs	rw,hard,noauto,_netdev,nofail,x-systemd.mount-timeout=30s			0	0
+nas.local:/volume1/media			/mnt/media	nfs	rw,soft,timeo=50,retrans=2,noauto,_netdev,nofail,x-systemd.mount-timeout=30s	0	0

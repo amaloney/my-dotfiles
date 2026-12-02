@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Blank the screen now and wake it on the next keyboard/mouse input.
+# Mutter keeps an externally set PowerSaveMode until someone resets it (input alone doesn't),
+# so this watches Mutter's idle time and restores the display itself.
+set -o errexit -o nounset -o pipefail
+
+readonly DISPLAY_CONFIG=(org.gnome.Mutter.DisplayConfig /org/gnome/Mutter/DisplayConfig
+    org.gnome.Mutter.DisplayConfig)
+readonly POLL_SECONDS=0.25
+
+set_power_save() {
+    busctl --user set-property "${DISPLAY_CONFIG[@]}" PowerSaveMode i "$1"
+}
+
+# Polled rather than an IdleMonitor watch: Mutter drops a watch once the D-Bus connection that
+# registered it closes, and every gdbus/busctl call is its own short-lived connection
+idle_milliseconds() {
+    busctl --user call org.gnome.Mutter.IdleMonitor /org/gnome/Mutter/IdleMonitor/Core \
+        org.gnome.Mutter.IdleMonitor GetIdletime | cut --delimiter=' ' --fields=2
+}
+
+# A second press while already blanked must not stack watchers
+exec {lock_fd}>"${XDG_RUNTIME_DIR}/display-off.lock"
+flock --nonblock "$lock_fd" || exit 0
+
+# Clearing PowerSaveMode alone left the monitor dark after an hour's standby; the re-apply fixes that
+restore_display() {
+    set_power_save 0 || true
+    sleep 2
+    "$(dirname "$(readlink --canonicalize "$0")")/display-reapply" || true
+}
+
+# Always bring the display back, even if this script is killed or a busctl call fails
+trap restore_display EXIT
+
+# Let the shortcut's own key release pass, or it would count as "user active" and wake instantly
+sleep 1
+set_power_save 3
+sleep "$POLL_SECONDS"
+
+# Idle time only grows while untouched; any input resets it toward zero
+previous_idle=$(idle_milliseconds)
+while sleep "$POLL_SECONDS"; do
+    current_idle=$(idle_milliseconds)
+    if ((current_idle < previous_idle)); then
+        break
+    fi
+    previous_idle=$current_idle
+done

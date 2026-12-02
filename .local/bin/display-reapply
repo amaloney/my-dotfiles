@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Re-apply the external monitor's layout after unblanking.
+# After a long standby the DP→HDMI converter can stay dark even with PowerSaveMode cleared;
+# a fresh layout apply makes Mutter reconfigure the output, which is what opening the lid did.
+# State goes to the journal (journalctl --user -t display-reapply) so a failed wake is diagnosable.
+set -o errexit -o nounset -o pipefail
+
+log() {
+    logger --tag display-reapply -- "$*"
+}
+
+connector_summary() {
+    local connector_status summary=""
+    for connector_status in /sys/class/drm/card*-*/status; do
+        summary+="${connector_status#/sys/class/drm/} $(<"$connector_status") "
+    done
+    echo "$summary"
+}
+
+external_connector=""
+for connector_status in /sys/class/drm/card*-*/status; do
+    connector_dir=${connector_status%/status}
+    connector=${connector_dir##*/card[0-9]-}
+    if [[ $connector != eDP-* && $(<"$connector_status") == connected ]]; then
+        external_connector=$connector
+        break
+    fi
+done
+
+log "before: $(connector_summary)"
+log "before: mutter active: $(gdctl show 2>&1 | grep --after-context=1 'Current mode' | tr --squeeze-repeats ' \n' ' ')"
+
+if [[ -z $external_connector ]]; then
+    log "no external monitor connected; nothing to re-apply"
+    exit 0
+fi
+
+if gdctl set --logical-monitor --primary --monitor "$external_connector" 2>&1 | logger --tag display-reapply; then
+    log "re-applied layout on $external_connector"
+else
+    log "gdctl set failed for $external_connector"
+fi
+log "after: $(connector_summary)"

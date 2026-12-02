@@ -4,8 +4,13 @@
 # Channel Configuration
 channels:
   - defaults
-  - https://repo.anaconda.cloud/repo/main-x
+  #- https://repo.anaconda.cloud/repo/main-x
 channel_alias: https://conda.anaconda.org
+default_channels:
+  - https://repo.anaconda.com/pkgs/main
+  #- https://repo.anaconda.cloud/repo/main
+  #- https://repo.anaconda.cloud/repo/r
+  #- https://repo.anaconda.cloud/repo/msys2
 channel_settings:
   - channel: https://repo.anaconda.cloud/*
     auth: anaconda-auth
