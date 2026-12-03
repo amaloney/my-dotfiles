@@ -39,8 +39,11 @@ keep_weekly: 4
 keep_monthly: 6
 
 checks:
+  # A full repository check over NFS takes ~10 h, and unplugging the dock kills it, so it never finished and
+  # restarted from zero every run. Borg saves its place when max_duration ends a check (not on a kill), so a
+  # short daily slice resumes where it stopped: one full pass every few weeks.
   - name: repository
-    frequency: 1 month
+    max_duration: 1800
   - name: archives
     frequency: 1 month
 
