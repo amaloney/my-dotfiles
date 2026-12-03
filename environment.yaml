@@ -20,6 +20,15 @@ dependencies:
   - isort
   - jupyterlab
   - jupyterlab_code_formatter
+    # pip requirements (from spellcheck & unfold)
+  - arrow
+  - isoduration
+  - jsonpointer
+  - lark
+  - webcolors
+  - https://repo.anaconda.cloud/repo/main-x::fqdn
+  - https://repo.anaconda.cloud/repo/main-x::rfc3987-syntax
+  - https://repo.anaconda.cloud/repo/main-x::uri-template
   - pip:
       - jupyterlab-spellchecker
       - jupyterlab-unfold

@@ -32,6 +32,8 @@ export HISTCONTROL=ignoreboth:erasedups
 export HISTFILE=~/.bash_history
 export HISTFILESIZE=-1
 export HISTSIZE=-1
+export HISTTIMEFORMAT="%y-%m-%d %T"
+export HISTTIMEFORMAT="%F %T "
 shopt -s histappend
 
 # check the window size after each command and, if necessary, update the values of LINES and COLUMNS.
@@ -114,7 +116,7 @@ pixi-activate() {
     local manifest_path="${1:-.}"
     local env_arg=""
     [[ -n "$2" ]] && env_arg="--environment $2"
-    eval "$(pixi shell-hook --manifest-path "$manifest_path" $env_arg)"
+    eval "$(pixi shell-hook --manifest-path "$manifest_path" "$env_arg")"
     # set CONDA_DEFAULT_ENV for starship (project-env format)
     if [[ -n "$PIXI_PROJECT_NAME" ]]; then
         export CONDA_DEFAULT_ENV="${PIXI_PROJECT_NAME}-${PIXI_ENVIRONMENT_NAME}"

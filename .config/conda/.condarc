@@ -4,128 +4,122 @@
 # Channel Configuration
 channels:
   - defaults
-  #- https://repo.anaconda.cloud/repo/main-x
-channel_alias: https://conda.anaconda.org
-default_channels:
-  - https://repo.anaconda.com/pkgs/main
-  #- https://repo.anaconda.cloud/repo/main
-  #- https://repo.anaconda.cloud/repo/r
-  #- https://repo.anaconda.cloud/repo/msys2
+  - https://repo.anaconda.cloud/repo/main-x
+#channel_alias: https://conda.anaconda.org
 channel_settings:
   - channel: https://repo.anaconda.cloud/*
     auth: anaconda-auth
 default_channels:
-  - https://repo.anaconda.com/pkgs/main
+  #- https://repo.anaconda.com/pkgs/main
+  - https://repo.anaconda.cloud/repo/main
   #- https://repo.anaconda.cloud/repo/r
   #- https://repo.anaconda.cloud/repo/msys2
-override_channels_enabled: true
-allowlist_channels: []
-denylist_channels: []
-custom_channels: {}
-custom_multichannels: {}
-migrated_channel_aliases: []
-migrated_custom_channels: {}
+#override_channels_enabled: true
+#allowlist_channels: []
+#denylist_channels: []
+#custom_channels: {}
+#custom_multichannels: {}
+#migrated_channel_aliases: []
+#migrated_custom_channels: {}
 add_anaconda_token: false
-allow_non_channel_urls: false
-repodata_fns:
-  - current_repodata.json
-  - repodata.json
-use_only_tar_bz2:
-repodata_threads:
-fetch_threads:
-experimental: []
-no_lock: false
-repodata_use_zst: true
-repodata_use_shards: true
+#allow_non_channel_urls: false
+#repodata_fns:
+#  - current_repodata.json
+#  - repodata.json
+#use_only_tar_bz2:
+#repodata_threads:
+#fetch_threads:
+#experimental: []
+#no_lock: false
+#repodata_use_zst: true
+#repodata_use_shards: true
 
 # Basic Conda Configuration
-envs_dirs: []
+#envs_dirs: []
 pkgs_dirs:
   - ./.conda/pkgs
-default_threads:
-preview: []
+#default_threads:
+#preview: []
 
 # Network Configuration
-client_ssl_cert:
-client_ssl_cert_key:
+#client_ssl_cert:
+#client_ssl_cert_key:
 local_repodata_ttl: 1
-offline: false
-proxy_servers: {}
-remote_connect_timeout_secs: 9.15
-remote_max_retries: 3
-remote_backoff_factor: 1
-remote_read_timeout_secs: 60.0
-ssl_verify: true
-
+#offline: false
+#proxy_servers: {}
+#remote_connect_timeout_secs: 9.15
+#remote_max_retries: 3
+#remote_backoff_factor: 1
+#remote_read_timeout_secs: 60.0
+#ssl_verify: true
 
 # Solver Configuration
 solver: rattler
-aggressive_update_packages:
-  - ca-certificates
-  - certifi
-  - openssl
+#aggressive_update_packages:
+#  - ca-certificates
+#  - certifi
+#  - openssl
 auto_update_conda: false
-channel_priority: flexible
-create_default_packages: []
-disallowed_packages: []
-force_reinstall: false
-pinned_packages: []
-prefix_data_interoperability: true
-track_features: []
-add_pip_as_python_dependency: true
-exclude_newer: ''
-exclude_newer_package: {}
+#channel_priority: flexible
+#create_default_packages: []
+#disallowed_packages: []
+#force_reinstall: false
+#pinned_packages: []
+#prefix_data_interoperability: true
+#track_features: []
+#add_pip_as_python_dependency: true
+#exclude_newer: ''
+#exclude_newer_package: {}
 
 # Package Linking and Install-time Configuration
-allow_softlinks: false
+#allow_softlinks: false
 always_copy: true
-always_softlink: false
-path_conflict: clobber
-rollback_enabled: true
-safety_checks: warn
-extra_safety_checks: false
-signing_metadata_url_base:
-shortcuts: true
-shortcuts_only: []
-non_admin_enabled: true
-separate_format_cache: false
-verify_threads:
-execute_threads:
+#path_conflict: clobber
+#rollback_enabled: true
+#safety_checks: warn
+#extra_safety_checks: false
+#signing_metadata_url_base:
+#shortcuts: true
+#shortcuts_only: []
+#non_admin_enabled: true
+#separate_format_cache: false
+#verify_threads:
+#execute_threads:
 
 # Conda-build Configuration
-bld_path: ''
-croot: ''
+#bld_path: ''
+#croot: ''
 anaconda_upload: false
-conda_build: {}
+#conda_build: {}
 
 # Output, Prompt, and Flow Control Configuration
 always_yes: true
 auto_activate: false
-default_activation_env: base
-auto_stack: 0
+#default_activation_env: base
+#auto_stack: 0
 changeps1: false
-env_prompt: '({default_env}) '
-json: false
-console: classic
+#env_prompt: '({default_env}) '
+#json: false
+#console: classic
 notify_outdated_conda: false
-quiet: false
+#quiet: false
 report_errors: false
 show_channel_urls: true
-list_fields:
-  - name
-  - version
-  - build
-  - channel_name
-verbosity: 0
-unsatisfiable_hints: true
-unsatisfiable_hints_check_depth: 2
+#list_fields:
+#  - name
+#  - version
+#  - build
+#  - channel_name
+#verbosity: 0
+#unsatisfiable_hints: true
+#unsatisfiable_hints_check_depth: 2
 number_channel_notices: 0
-envvars_force_uppercase: true
-export_platforms: []
-override_virtual_packages: {}
+#envvars_force_uppercase: true
+#export_platforms: []
+#override_virtual_packages: {}
 
 # Plugin Configuration
-no_plugins: false
+#no_plugins: false
 plugins:
   anaconda_channel_guide: true
   anaconda_telemetry: false
@@ -134,7 +128,7 @@ plugins:
   self_permanent_packages: []
 
 # Experimental
-environment_specifier:
+#environment_specifier:
 
 # Telemetry
 anaconda_anon_usage: false
@@ -142,7 +136,7 @@ anaconda_heartbeat: false
 
 # CLI
 #deps_modifier: not_set
-#update_modifier: freeze_installed
+update_modifier: freeze_installed
 #force: false
 #force_remove: false
 #clobber: false
@@ -153,7 +147,7 @@ anaconda_heartbeat: false
 #use_local: false
 
 # Other
-#allow_cycles: false
+#allow_cycles: true
 #allow_conda_downgrades: false
 #debug: false
 #trace: false
@@ -165,7 +159,7 @@ anaconda_heartbeat: false
 #root_prefix: ''
 #sat_solver: pycosat
 #solver_ignore_timestamps: false
-#subdir: osx-64
+#subdir: ''
 #subdirs:
 #  - osx-64
 #  - noarch
