@@ -4,7 +4,8 @@ vim.g.maplocalleader = "\\"
 -- Prepend Mason's bin to PATH early so LSP servers are found even when pixi/conda envs are active
 local mason_bin = vim.fn.stdpath("data") .. "/mason/bin"
 if vim.fn.isdirectory(mason_bin) == 1 then
-   vim.env.PATH = mason_bin .. ":" .. vim.env.PATH
+   local path_separator = vim.fn.has("win32") == 1 and ";" or ":"
+   vim.env.PATH = mason_bin .. path_separator .. vim.env.PATH
 end
 
 -- Python provider
@@ -23,11 +24,15 @@ vim.api.nvim_create_autocmd({ "FocusGained", "BufEnter", "CursorHold", "CursorHo
 })
 
 local watch_timer = vim.uv.new_timer()
-watch_timer:start(500, 500, vim.schedule_wrap(function()
-   if vim.fn.mode() ~= "c" and vim.api.nvim_get_mode().mode ~= "c" then
-      pcall(vim.cmd, "checktime")
-   end
-end))
+watch_timer:start(
+   500,
+   500,
+   vim.schedule_wrap(function()
+      if vim.fn.mode() ~= "c" and vim.api.nvim_get_mode().mode ~= "c" then
+         pcall(vim.cmd, "checktime")
+      end
+   end)
+)
 
 local last_reload_notify = {}
 vim.api.nvim_create_autocmd("FileChangedShellPost", {
@@ -59,7 +64,11 @@ vim.filetype.add({
 -- Spelling
 vim.opt.spell = true
 vim.opt.spelllang = "en_us"
-vim.api.nvim_create_autocmd("TermOpen", { callback = function() vim.opt_local.spell = false end })
+vim.api.nvim_create_autocmd("TermOpen", {
+   callback = function()
+      vim.opt_local.spell = false
+   end,
+})
 
 -- Search
 vim.opt.hlsearch = true
@@ -107,7 +116,9 @@ vim.keymap.set("t", "<Esc><Esc>", "<C-\\><C-n>", { desc = "Exit terminal mode" }
 
 vim.keymap.set("v", "<leader>lL", function()
    local input = vim.fn.input("Line length: ")
-   if input == "" then return end
+   if input == "" then
+      return
+   end
    local width = tonumber(input)
    if not width then
       vim.notify("Invalid number", vim.log.levels.ERROR)

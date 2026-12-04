@@ -74,7 +74,7 @@ return {
          cli = {
             win = kilo_window_options(kilo_layout),
             tools = {
-               kilo = { cmd = { "sh", "-c", "kilo auth login && kilo" } },
+               kilo = { cmd = vim.fn.has("win32") == 1 and { "kilo" } or { "sh", "-c", "kilo auth login && kilo" } },
                claude = { cmd = { "claude" } },
             },
          },

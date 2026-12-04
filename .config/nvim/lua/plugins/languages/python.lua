@@ -3,8 +3,8 @@
 -- ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 local python = require("lib.python")
 return {
-   { "neovim/nvim-lspconfig", opts = { enable = { "basedpyright" } } },
-   { "WhoIsSethDaniel/mason-tool-installer.nvim", opts = { ensure_installed = { "basedpyright", "debugpy" } } },
+   { "neovim/nvim-lspconfig", opts = { enable = { "pyrefly" } } },
+   { "WhoIsSethDaniel/mason-tool-installer.nvim", opts = { ensure_installed = { "pyrefly", "debugpy" } } },
    {
       "mfussenegger/nvim-dap",
       opts = function(_, opts)

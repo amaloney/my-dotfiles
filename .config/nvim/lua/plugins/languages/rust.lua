@@ -15,3 +15,4 @@ return {
       opts = { ensure_installed = { "rust-analyzer" } },
    },
 }
+

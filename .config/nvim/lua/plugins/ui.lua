@@ -19,8 +19,14 @@ return {
       dependencies = { "nvim-tree/nvim-web-devicons" },
       opts = function()
          local colors = {
-            bg = "#303030", fg = "#808080", green = "#5faf00", blue = "#00afff",
-            cyan = "#5f8787", yellow = "#d7af00", red = "#af0000", orange = "#d78700",
+            bg = "#303030",
+            fg = "#808080",
+            green = "#5faf00",
+            blue = "#00afff",
+            cyan = "#5f8787",
+            yellow = "#d7af00",
+            red = "#af0000",
+            orange = "#d78700",
          }
          local theme = {
             normal = {
