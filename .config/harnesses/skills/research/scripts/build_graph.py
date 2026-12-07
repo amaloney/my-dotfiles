@@ -1,7 +1,9 @@
-"""Usage: python3 build_graph.py [research_dir] [--format html|json|dot] [-o out]
+"""
+Usage: python build_graph.py [research_dir] [--format html|json|dot] [-o out]
 
 Builds a link graph from [[wiki-links]] in the research dir's markdown notes
-and writes it as HTML (default, interactive), JSON, or DOT."""
+and writes it as HTML (default, interactive), JSON, or DOT.
+"""
 
 import json
 import re
@@ -9,14 +11,24 @@ import sys
 from pathlib import Path
 
 LINK = re.compile(r"\[\[([^\]|]+)(?:\|[^\]]*)?\]\]")
+ID = re.compile(r"^id:\s*(\S+)\s*$", re.MULTILINE)
+
+
+def node_id(md: Path, text: str) -> str:
+    head = text.split("\n---", 1)[0] if text.startswith("---") else ""
+    m = ID.search(head)
+    if m:
+        return m.group(1).strip("\"'")
+    return md.parent.name if md.stem == "index" else md.stem
 
 
 def collect(root: Path) -> tuple[set[str], set[tuple[str, str]]]:
     nodes, edges = set(), set()
     for md in root.rglob("*.md"):
-        src = md.stem
+        text = md.read_text(encoding="utf-8")
+        src = node_id(md, text)
         nodes.add(src)
-        for target in LINK.findall(md.read_text(encoding="utf-8")):
+        for target in LINK.findall(text):
             edges.add((src, target.strip()))
     nodes.update(b for _, b in edges)
     return nodes, edges

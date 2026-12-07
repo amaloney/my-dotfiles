@@ -1,4 +1,4 @@
-"""Usage: python3 snapshot_source.py <url> [--dir sources] [--log _meta] [--topic t] [--note n]
+"""Usage: python snapshot_source.py <url> [--dir sources] [--log _meta] [--topic t] [--note n]
 
 Downloads a URL to <dir>/<sha256-12>.md and appends a search-log row to
 <log>/<today>.md."""

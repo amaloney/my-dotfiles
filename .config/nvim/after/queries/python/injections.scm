@@ -18,9 +18,9 @@
   left: (identifier) @_left (#match? @_left "_(js|JS)$")
   right: (string (string_content) @injection.content (#set! injection.language "javascript")))
 
-; CSS: var_css = ".class { ... }"
+; CSS: var_css = ".class { ... }" or CSS_DOC = """..."""
 (assignment
-  left: (identifier) @_left (#match? @_left "_(css|CSS)$")
+  left: (identifier) @_left (#match? @_left "(^CSS_|_(css|CSS)$)")
   right: (string (string_content) @injection.content (#set! injection.language "css")))
 
 ; HTML: var_html = "<div>...</div>"
