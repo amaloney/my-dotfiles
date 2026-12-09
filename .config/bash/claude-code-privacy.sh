@@ -1,7 +1,7 @@
 # Claude Code telemetry and privacy environment variables.
 #
 # Usage:
-#   source ~/.config/bash/claude-code-privacy.sh
+#   sourced automatically by ~/.bashrc (from the directory the .bashrc symlink points into)
 #
 # Source of truth (the full list of variables, a few hundred of them):
 #   https://code.claude.com/docs/en/env-vars
@@ -64,7 +64,7 @@ export CLAUDE_CODE_SEND_FEEDBACK=0
 
 # Send quality surveys to your own OpenTelemetry collector when non-essential traffic is
 # blocked. Only useful together with CLAUDE_CODE_ENABLE_TELEMETRY.
-export CLAUDE_CODE_ENABLE_FEEDBACK_SURVEY_FOR_OTEL=1
+#export CLAUDE_CODE_ENABLE_FEEDBACK_SURVEY_FOR_OTEL=1
 
 # ----------------------------------------------------------------------------------------------------------------------
 # Local data on this machine

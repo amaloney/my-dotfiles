@@ -1,14 +1,2 @@
-# Harnesses
-.harness/
-**/.claude/settings.local.json
-.kilo
-
-# Python
-__pycache__
-.ipynb_checkpoints
-
 # macOS
 .DS_Store
-
-# Local conda environments
-.conda

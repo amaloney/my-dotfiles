@@ -1,19 +1,6 @@
 # ======================================================================================================================
 # ~/.bash_profile
 # ======================================================================================================================
+# conda and direnv are initialised in ~/.bashrc so non-login interactive shells get them too.
 [[ -f ~/.bashrc ]] &&
     source ~/.bashrc
-
-# shellcheck disable=SC2086
-__conda_setup="$($HOME/miniconda3/bin/conda shell.bash hook 2>/dev/null)"
-if [ $? -eq 0 ]; then
-    eval "$__conda_setup"
-else
-    if [ -f "$HOME/miniconda3/etc/profile.d/conda.sh" ]; then
-        . "$HOME/miniconda3/etc/profile.d/conda.sh"
-    else
-        export PATH="$HOME/miniconda3/bin:$PATH"
-    fi
-fi
-unset __conda_setup
-eval "$(direnv hook bash)"
