@@ -30,15 +30,13 @@ papers/
 # Research artifacts (local only)
 research/topics/**/papers/
 research/topics/**/snapshots/
+research/topics/**/fixtures/
 research/graph.json
 research/graph.html
 
 # PDFs are copyright-encumbered; rendered reports are the exception
 *.pdf
 !reports/*.pdf
-
-# Conda project-local environment
-.conda/
 
 # Python
 __pycache__/
@@ -69,7 +67,7 @@ INDEX = """\
 type: index
 id: research
 title: Research index
-hierarchy: {{ parent: null, children: [topics-index] }}
+hierarchy: { parent: null, children: [topics-index] }
 ---
 
 # Research index
