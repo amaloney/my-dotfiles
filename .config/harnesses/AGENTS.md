@@ -82,11 +82,13 @@ matching skill if not loaded. No match → proceed. New domains → author skill
 ## Skills vs Agents
 
 **Skills** are documentation/procedures loaded into context. They load automatically:
+
 - By file extension: edit `.py` → `python` skill loads
 - By keyword: mention "pytest" → `python/testing` may load
 - By agent decision: debugging task → load `debugging` skill
 
 **Agents** (in `agents/`) are for internal delegation — users don't invoke them directly:
+
 - `python-implementer`: main agent delegates Python implementation; searches code_index first
 - `scout`: read-only file/symbol lookup
 
@@ -106,13 +108,13 @@ matching skill if not loaded. No match → proceed. New domains → author skill
 
 ## Locations
 
-| Type    | Source                     | Target                                                |
-| ------- | -------------------------- | ----------------------------------------------------- |
-| Canon   | `.config/harnesses/`       | AGENTS.md, skills/, agents/, scripts/, plugins/       |
-| Symlink | (same)                     | ~/.config/harnesses/, ~/.claude/*, ~/.config/kilo/_   |
-| Copy    | harnesses/kilo/\*          | ~/.config/kilo/                                       |
-| Repo    | `<repo>/.harness/`         | gitignored, regenerable                               |
-| Plans   | `<repo>/.harness/plans/`   | `<YYYY-MM-DD>/<name>.md`; Claude stages in `.claude/` |
+| Type    | Source                   | Target                                                |
+| ------- | ------------------------ | ----------------------------------------------------- |
+| Canon   | `.config/harnesses/`     | AGENTS.md, skills/, agents/, scripts/, plugins/       |
+| Symlink | (same)                   | ~/.config/harnesses/, ~/.claude/*, ~/.config/kilo/_   |
+| Copy    | harnesses/kilo/\*        | ~/.config/kilo/                                       |
+| Repo    | `<repo>/.harness/`       | gitignored, regenerable                               |
+| Plans   | `<repo>/.harness/plans/` | `<YYYY-MM-DD>/<name>.md`; Claude stages in `.claude/` |
 
 Architecture: `.config/harnesses/README.md`. OpenCode prefs not linked — Kilo warns on `~/.config/opencode`.
 

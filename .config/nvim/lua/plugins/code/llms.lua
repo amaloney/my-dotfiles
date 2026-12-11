@@ -162,7 +162,7 @@ return {
       "coder/claudecode.nvim",
       dependencies = { "folke/snacks.nvim" },
       opts = {
-         terminal_CMD = "~/.local/bin/claude",
+         terminal_cmd = "~/.local/bin/claude",
          terminal = {
             -- Default layout for the plain `:ClaudeCode` command.
             snacks_win_opts = claude_win_opts(claude_layout),
