@@ -57,7 +57,7 @@ function Test-ComponentSelected {
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 
-# GitHub and other HTTPS sources require TLS 1.2 (Windows PowerShell 5.1 defaults to TLS 1.0/1.1)
+# HTTPS download sources require TLS 1.2 (Windows PowerShell 5.1 defaults to TLS 1.0/1.1)
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 # Log file shared between user and admin phases

@@ -4,6 +4,7 @@ dependencies:
   - pip>=26
 
   # harnesses
+  - nltk
   - sentence-transformers
   - pip:
       - chromadb
@@ -26,9 +27,12 @@ dependencies:
   - jsonpointer
   - lark
   - webcolors
-  - https://repo.anaconda.cloud/repo/main-x::fqdn
-  - https://repo.anaconda.cloud/repo/main-x::rfc3987-syntax
-  - https://repo.anaconda.cloud/repo/main-x::uri-template
+  #- https://repo.anaconda.cloud/repo/main-x::fqdn
+  #- https://repo.anaconda.cloud/repo/main-x::rfc3987-syntax
+  #- https://repo.anaconda.cloud/repo/main-x::uri-template
   - pip:
+      - fqdn
       - jupyterlab-spellchecker
       - jupyterlab-unfold
+      - rfc3987-syntax
+      - uri-template
