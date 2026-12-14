@@ -506,7 +506,7 @@ protect_frozen_envs: true
 # Subdirs to read from each channel (default: <subdir> and noarch).
 # subdirs: []
 
-# Override prefix rewriting (e.g. when building Docker images or RPMs).
+# Override prefix rewriting (e.g. when building container images or RPMs).
 # target_prefix_override: ""
 
 

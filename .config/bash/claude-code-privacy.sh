@@ -100,7 +100,7 @@ export CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1
 #export CLAUDE_CODE_SCRIPT_CAPS='{}'
 
 # ----------------------------------------------------------------------------------------------------------------------
-# OpenTelemetry (YOUR OWN monitoring, not Anthropic's telemetry)
+# OpenTelemetry (YOUR OWN monitoring, not the vendor's telemetry)
 # ----------------------------------------------------------------------------------------------------------------------
 # These send metrics and events to a collector you run. They are off unless set.
 # NOTE: leave the OTEL_LOG_* content switches UNSET unless you control the collector. They

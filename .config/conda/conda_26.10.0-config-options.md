@@ -188,7 +188,7 @@ These are normally set by command-line flags for a single run rather than in `.c
 | `solver_ignore_timestamps` | bool | `false` | `true`, `false` | Ignore package timestamps when the solver picks between otherwise equal builds. |
 | `subdir` | string | empty; falls back to the native platform, such as `linux-64` | a platform subdir | Target platform for package selection. |
 | `subdirs` | list | the platform subdir plus `noarch` | platform subdirs | Subdirectories searched in each channel. |
-| `target_prefix_override` | string | empty | directory path | Overrides prefix rewriting, for example when building Docker images or RPMs. |
+| `target_prefix_override` | string | empty | directory path | Overrides prefix rewriting, for example when building container images or RPMs. |
 | `register_envs` | bool | `true` | `true`, `false` | Add newly created prefixes to `~/.conda/environments.txt`. |
 | `protect_frozen_envs` | bool | `true` | `true`, `false` | Refuse to modify environments marked frozen (a `conda-meta/frozen` file). |
 <!-- prettier-ignore-end -->
