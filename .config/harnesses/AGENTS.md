@@ -16,6 +16,9 @@ agents do not load it.
 - One job per unit (skill, agent, reference, function): before adding content, name the unit's one job; content serving
   another job goes to its owner or a new unit. Ideas are layered concept → rule → example; an example never stands in
   for a rule, nor a rule for a concept. Procedure: `skill-authoring`
+- Complexity built from complexity is bad; complexity that emerges from individually simple parts (steps, rules, ideas,
+  functions, skills) is fine. Keep each part simple on its own and let complexity live only in how parts compose; when a
+  part grows complex, split it before building on it. Procedure: `skill-authoring`
 - Debug first, fix second — one print statement > blind fix attempts
 - User names an approach ("orchestrate", "fan-out") → execute it; no silent shortcuts
 - Same action, different entry points → same result; test every entry point × every state

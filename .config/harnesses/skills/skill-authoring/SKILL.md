@@ -73,6 +73,51 @@ Rules for writing at each level:
 | A8   | "Every step that can fail has a what-you-see → why → fix table"                     | "Be kind to the reader" written as a rule (a concept, so nothing can be checked) |
 | A10  | Rule shown by an indicator light (device) and by a file-sync status icon (software) | Three examples, all about the same clock                                         |
 
+## Complexity from simple parts
+
+**Concept.** Complexity built from complexity is bad: when complex parts are combined, nobody can explain the whole by
+reading the parts, and each fix adds another layer. Complexity is fine when it _emerges_ from parts that are each simple
+on their own terms (steps, rules, ideas, directions, functions, skills). A complex system is, informally, "a large
+network of relatively simple components with no central control, in which emergent complex behavior is exhibited"
+(Mitchell 2006, `.harness/research/2026-12-14/complex-systems-network-thinking-mitchell-sfi-wp-2006-10-036.md`). Its
+parts interact through limited channels, so the whole stays _nearly decomposable_: the parts can be separated, though
+they still affect one another ([complex system](https://en.wikipedia.org/wiki/Complex_system)).
+
+Barabási explains where that complexity lives. In a complex system "it is difficult to derive their collective behavior
+from a knowledge of the system's components", and "behind each complex system there is an intricate network that encodes
+the interactions between the system's components". Understanding the system takes "a map of the system's wiring
+diagram". Dense coupling has a cost: "a local failure shifts loads to other nodes", and if the neighbors can't absorb
+it, the failure cascades ([Network Science, ch. 1](https://networksciencebook.com/chapter/1),
+`.harness/research/2026-12-14/network-science-chapter-1-introduction-barab-si.md`). For skills, the parts are the skills
+and their rules, and the wiring diagram is the links between them. One job per skill (above) is the same concept applied
+to the parts.
+
+<!-- prettier-ignore-start -->
+| # | Rule | Check |
+| --- | --- | --- |
+| A14 | Each part is simple on its own terms: it can be stated in one sentence and checked without reading any other part | Read the part alone: can you say what it does and whether it held? |
+| A15 | Complexity lives only in composition: links, order, routing, and pipelines. Never inside a part | No part holds branches for several jobs or modes |
+| A16 | Parts meet through narrow, explicit interfaces (`[[name]]` links, a `Handoff:` line, a function signature, a numbered step's input and output) | Removing one part breaks only the links to it |
+| A17 | When a part becomes complex, split it into simple parts before building on it. Never add a layer to manage complexity underneath | No wrapper, flag, or "meta" rule exists only to tame another part |
+| A18 | The whole can be explained by tracing its simple parts. If an explanation needs a part's internals, that part is too complex | Explain the result in terms of part names only |
+| A19 | Keep the wiring diagram as a map, and update it with every change: the ownership table in `.config/harnesses/README.md`, the routing table in `AGENTS.md`, and the dependency graph a split produces | Every `[[name]]` edge added or removed in the diff shows up in a map |
+| A20 | A part's failure stays local. A link is either a **use** (the part needs the other's rules to do its job) or a **pointer** (routing: "this job belongs to X"). Uses point one way, with no cycles. Pointers may point back | Following only the use links, no path returns to where it started; deleting a part needs edits only in its direct linkers |
+<!-- prettier-ignore-end -->
+
+<!-- prettier-ignore-start -->
+| Rule | In (complexity emerges from simple parts) | Out (complexity built on complexity) |
+| --- | --- | --- |
+| A14 | `instructions` rule I9: "replace a vague amount with a number plus what it looks like" | One reference file holding four rule sets and a test method, which had to be split |
+| A15 | A guide that recovers from mistakes emerges from about 25 one-line rules applied step by step | One "be kind to users" rule with a paragraph of exceptions |
+| A16 | `readme` links to [[instructions]] for recovery rules and copies none of them | `readme` copies the recovery list, then the two copies drift apart |
+| A17 | A function that grew a `mode=` flag is split into two functions | A wrapper adding a `strict=` flag on top of the `mode=` flag |
+| A18 | A cellular automaton: one local rule per cell, and complex global patterns (Mitchell 2006, §5) | A config system whose behavior can only be predicted by reading every plugin's source |
+| A19 | Adding `ui-messages` also adds its row to the ownership table and the `discouraged-patterns → ui-messages` edge | A new skill that other skills link to, appearing in no map |
+| A20 | `instructions` uses `readme` to build a README; `readme` only points to `instructions` ("step wording is owned by [[instructions]]") | `readme`'s checks required the `instructions` checks while `instructions` used `readme`: a change to either could break the other (fixed 2026-12-14) |
+| A20 | A power grid with spare capacity near each node absorbs one failure (Barabási ch. 1) | A grid whose neighbors are already at capacity: one failure cascades |
+| A14 | A numbered step that does one action (I21) | "Configure X and then, if Y, also Z, unless W" |
+<!-- prettier-ignore-end -->
+
 ## Layout
 
 | Path                     | Holds                                                              |
@@ -89,7 +134,7 @@ skills do the work; orchestrators only route.
 
 ## Before done
 
-1. Run A1–A6 on every skill the change touches, including the ones a split takes content from.
+1. Run A1–A6 and A14–A20 on every skill the change touches, including the ones a split takes content from.
 2. Grep every rule ID that was moved: one definition, and links everywhere else.
 3. Check that every `[[name]]` resolves to `skills/<name>/SKILL.md`, and that every relative link to a file resolves.
 4. Update the ownership table in `.config/harnesses/README.md`, and the routing table in `AGENTS.md` if a skill was

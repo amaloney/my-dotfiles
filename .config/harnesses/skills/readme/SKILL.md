@@ -66,5 +66,5 @@ needs no list.
 - Every image link resolves (S6).
 - Steps that moved: diagrams and cross-references ("step 6") updated too.
 - No placeholder images or TODO captions left in the file.
-- The steps pass the [[instructions]] checks (visuals, recovery, orientation).
-- Trust-boundary steps pass the [[trust-boundaries]] checks.
+- This list doesn't cover step wording, recovery, or the choice of visual. Those are checked by whoever writes the
+  steps, following [[instructions]].
