@@ -174,16 +174,12 @@ Writing rules that follow from the audience:
 
 ### Reader test (required for audience-facing reports)
 
-1. Spawn several subagents, each playing a member of the audience with a different background (newcomer, senior,
-   skeptic, rushed). Every persona is **easily confused by technical jargon**. Give each only the report path and the
-   persona. Do not coach them on the content. Do not role-play anger; confusion is the signal.
-2. Each reads in order, a small chunk at a time, and stops at the first point where it becomes confused: an undefined or
-   unexplained term, an unclear sentence, an unsupported claim, a contradiction, or a missing "so what". That point is
-   where it stops reading and reports back. A stop is a failure of the report, not of the reader.
-3. Each reports back: the section where it stopped, the exact sentence, why it was confused, and what would have removed
-   the confusion. A reader that finishes reports that instead and lists any near-confusions.
-4. Rewrite the report to fix every stop. Re-run with fresh readers. Repeat until no reader stops.
-5. Log the rounds (readers, stops, fixes) in the technical report appendix.
+Run [[reader-test]] with these research-specific settings:
+
+1. Personas: newcomer, senior, skeptic, rushed. Every persona is **easily confused by technical jargon**.
+2. Stops also include an unsupported claim, a contradiction, and a missing "so what".
+3. Done when no reader in a round stops, which is stricter than the reader-test default.
+4. Log the rounds in the technical report appendix.
 
 ## Git Workflow
 

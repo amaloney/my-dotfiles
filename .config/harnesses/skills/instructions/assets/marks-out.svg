@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 200" font-family="DejaVu Sans, Arial, sans-serif">
+  <title>Out: a thin solid red circle that covers the button's label and merges with red elements for red/green color-blind readers.</title>
+  <rect width="360" height="200" fill="#fff"/>
+  <rect x="40" y="60" width="80" height="40" rx="8" fill="#ddd" stroke="#000" stroke-width="3"/>
+  <text x="80" y="130" font-size="20" text-anchor="middle" font-weight="bold">BACK</text>
+  <rect x="140" y="60" width="80" height="40" rx="8" fill="#ddd" stroke="#000" stroke-width="3"/>
+  <text x="180" y="130" font-size="20" text-anchor="middle" font-weight="bold">SET</text>
+  <rect x="240" y="60" width="80" height="40" rx="8" fill="#ddd" stroke="#000" stroke-width="3"/>
+  <text x="280" y="130" font-size="20" text-anchor="middle" font-weight="bold">NEXT</text>
+  <ellipse cx="180" cy="110" rx="58" ry="34" fill="none" stroke="#e00000" stroke-width="2"/>
+  <ellipse cx="180" cy="125" rx="34" ry="14" fill="#e00000" opacity="0.55"/>
+  <text x="180" y="180" font-size="18" text-anchor="middle">Thin red ring, label covered, color-only.</text>
+</svg>

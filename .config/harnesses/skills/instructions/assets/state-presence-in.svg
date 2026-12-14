@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 220" font-family="DejaVu Sans, Arial, sans-serif">
+  <title>In: a state named by presence. On: a dot shows. Off: no dot, and an arrow points at the empty spot.</title>
+  <rect width="560" height="220" fill="#fff"/>
+  <!-- ON panel -->
+  <rect x="20" y="20" width="220" height="120" rx="14" fill="none" stroke="#000" stroke-width="4"/>
+  <text x="140" y="100" font-size="52" text-anchor="middle" font-weight="bold">7:00</text>
+  <circle cx="45" cy="45" r="11" fill="#000" stroke="#000" stroke-width="4"/>
+  <text x="130" y="185" font-size="26" text-anchor="middle" font-weight="bold">On: a dot</text>
+  <!-- OFF panel -->
+  <rect x="280" y="20" width="220" height="120" rx="14" fill="none" stroke="#000" stroke-width="4"/>
+  <text x="400" y="100" font-size="52" text-anchor="middle" font-weight="bold">7:00</text>
+  <line x1="268" y1="200" x2="298" y2="72" stroke="#B000B0" stroke-width="6"/>
+  <polygon points="303,50 287,74 308,78" fill="#B000B0"/>
+  <text x="410" y="185" font-size="26" text-anchor="middle" font-weight="bold">Off: no dot</text>
+  <text x="410" y="210" font-size="14" text-anchor="middle">(the arrow points at the empty spot)</text>
+</svg>

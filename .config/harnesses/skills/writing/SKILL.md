@@ -66,16 +66,9 @@ table, and the judgment calls left open. We never rewrite silently in review mod
 9. The title names the subject or the finding. No audience, no genre suffix, no second person: not "for sales
    engineers", not "a guide", not "what you need to know". Pattern P23 with a before/after:
    [references/patterns.md](references/patterns.md#titles).
-10. Never be hostile to the reader, and never assume their workflow: fit their goal and setup, warn of likely failures
-    before they happen, and show with pictures (a stick figure beats none). Instructions a person follows by hand
-    explain unfamiliar moments before they happen (unfamiliar, not "scary": don't assume how the reader feels), never
-    blame, explain every error that may happen (what you see → why → fix) at the step where it happens, and test with
-    personas who quit when confused. Rules G1–G14: [references/guiding-humans.md](references/guiding-humans.md).
-11. Vendor prompts that cross a trust boundary are hostile. When an app asks for credentials to a network or account the
-    device must not reach, the doc warns at the step before, says what to tap instead, and backs it with a system rule
-    that makes the wrong tap harmless. Software a person reads (dialogs, errors, CLI) follows S1–S8, with the speaker
-    app's setup screens as the how-not-to catalog. Rules T1–T6:
-    [references/guiding-humans.md](references/guiding-humans.md#trust-boundaries-vendor-flows-that-cross-them-are-hostile).
+10. This skill reviews prose. Other jobs have their own owners: steps a person follows by hand → [[instructions]]; text
+    shown by software → [[ui-messages]]; prompts that could cross an isolation boundary → [[trust-boundaries]]; testing
+    a draft with personas → [[reader-test]].
 
 ## Workflow
 

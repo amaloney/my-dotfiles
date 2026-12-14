@@ -1,86 +1,70 @@
 ---
 name: readme
 description:
-  Writing or updating READMEs and step-by-step docs - visuals beside every step, screenshot requests to the user
+  README mechanics - getting screenshots from the user into the repo, the screenshot request that ends every README
+  change, image link checks, and form-field tables
 invocation: auto
-keywords: ["readme", "README.md", "how-to", "walkthrough", "setup steps", "screenshot"]
+keywords: ["readme", "README.md", "screenshot"]
 ---
 
 # README
 
 Handoff: `next: done`.
 
-People take in a picture faster than a paragraph. Any README step that touches a UI or a flow gets a visual next to the
-prose, and every README write or update ends with a request to the user for the screenshots still missing.
+**Concept.** A README is often where the reader follows steps, and its pictures have to come from the user's own
+screens. This skill gets those pictures into the repo and keeps the links working. What the steps say, how the reader
+recovers, and which visual each step gets belong to [[instructions]]. Prompts that could cross a trust boundary:
+[[trust-boundaries]]. Prose: [[writing]]. Mermaid style: [[artifacts]].
 
-Prose quality: [[writing]]. Mermaid style and image handling: [[artifacts]].
+## Form-field tables
 
-## Visual per step
+| #   | Rule                                                                                                                                    |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| F1  | A form with many fields gets a section → field → value table, in the order of the panel, plus a screenshot                              |
+| F2  | When a field name appears in two sections, every row names its section, and the text says what goes wrong if the other one is filled in |
 
-| Step kind                    | Visual                                                                  |
-| ---------------------------- | ----------------------------------------------------------------------- |
-| Click path in a UI           | user's screenshot of that screen, caption maps its fields to our values |
-| Form with many fields        | section → field → value table, in panel order, **plus** a screenshot    |
-| Order of steps, branches     | mermaid `flowchart TD`                                                  |
-| What talks to what (network) | mermaid `flowchart LR`, subgraphs per network/host                      |
-| Terminal command             | the command in a code block, then the expected output                   |
-| No screenshot exists yet     | a rough sketch: mermaid, ASCII, or a stick figure; rough beats none     |
-
-When a form repeats a field name in two sections (a gateway firewall form's **Port** under both Source and Destination),
-the table names the section on every row and the text says what goes wrong if the other one is filled. Reference case: a
-speaker callbacks policy built with its ports under Source, which quietly allowed every port
-(`home-lab/network/README.md`, 2026-12-13).
-
-## Never hostile: errors and recovery
-
-The reader follows these steps mid-task, often stuck. Follow [[writing]]'s
-[guiding-humans](../writing/references/guiding-humans.md) rules G1–G14; in a README that means:
-
-1. Every step that can fail gets a **What you see → Why → Fix** table directly under it, using the literal on-screen
-   message. Cheapest fix first; destructive fixes (factory reset) last, with what they erase.
-2. Reassure before the moment that looks wrong ("the light flashes green: that's normal, it's ready").
-3. Vendor quirks are named as the vendor's ("the app hides this option until…"), never as the reader's mistake.
-4. Say how long each wait takes and what "done" looks like.
-5. When the reader reports a failure the doc didn't cover, add that symptom to the table before anything else.
-6. Trust boundaries: any step where a vendor app may ask for a credential the device must not have (a trusted Wi-Fi, an
-   admin account) gets a warning **before** that step, the exact tap to take instead, and a link to the system rule that
-   blocks the device even if the wrong thing is typed. Rules T1–T6 in
-   [guiding-humans](../writing/references/guiding-humans.md#trust-boundaries-vendor-flows-that-cross-them-are-hostile).
+<!-- prettier-ignore-start -->
+| Rule | In | Out |
+| --- | --- | --- |
+| F2 | "Destination → **Port**: 1400. Leave Source → Port empty: a port there quietly allows every port." | "Port: 1400" (a firewall policy was built with the port under Source, allowing all ports) |
+| F2 | "`ports: \"8080:80\"`: host port first, container port second. Swapped, the app answers on the wrong port." | "Set the port to 8080 and 80" |
+<!-- prettier-ignore-end -->
 
 ## Screenshots
 
-1. Prefer the user's own screenshots: third-party ones hide real differences (other versions, other config).
-2. A third-party screenshot is a stopgap only: credit it in the caption (`Source: [site (author, date)](url)`) and say
-   how the user's screen differs.
-3. Phone steps (iPhone settings, phone apps): ask the user to take the screenshots **on the iPhone** and upload them to
-   `~/Pictures/Screenshots/`. Desktop/web UI steps: a desktop screenshot, same folder.
-4. Screenshots the user takes land in `~/Pictures/Screenshots/`. Read them there, copy into the repo's `assets/` with a
-   descriptive kebab-case name, embed next to the step.
-5. Images pasted into chat are not on disk; ask the user to save them to `~/Pictures/Screenshots/`.
-6. Never link an image that doesn't exist. Check after editing:
+| #   | Rule                                                                                                                                                  |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1  | Prefer the user's own screenshots: third-party ones hide real differences (another version, another configuration)                                    |
+| S2  | A third-party screenshot is a stopgap: credit it in the caption (`Source: [site (author, date)](url)`) and say how the user's screen differs          |
+| S3  | Phone steps: ask for screenshots taken **on the phone**. Desktop or web steps: a desktop screenshot. Both go to `~/Pictures/Screenshots/`             |
+| S4  | Read them from `~/Pictures/Screenshots/`, copy them into the repo's `assets/` with a descriptive kebab-case name, and embed each one next to its step |
+| S5  | Images pasted into chat aren't on disk: ask the user to save them to `~/Pictures/Screenshots/`                                                        |
+| S6  | Never link an image that doesn't exist (check below)                                                                                                  |
+| S7  | Each image gets an italic caption: what it shows, the date taken, and which field holds which of our values                                           |
 
-   ```sh
-   grep -o '\.\./assets/[^)]*' docs/page.md | sort -u | while read -r p; do [ -f "docs/$p" ] || echo "MISSING $p"; done
-   ```
-
-7. Caption under each image, italic: what it shows, the date taken, and which field holds which of our values.
+```sh
+grep -o '\.\./assets/[^)]*' docs/page.md | sort -u | while read -r p; do [ -f "docs/$p" ] || echo "MISSING $p"; done
+```
 
 ## Screenshot request (required)
 
-End every README write or update with a numbered list of screenshots for the user to take, most valuable first:
+End every README write or update with a numbered list of the screenshots the user still needs to take, most valuable
+first:
 
 ```text
-1. **Create Policy panel, empty**: Internal → Internal cell › Create Policy, whole right panel scrolled to
-   Source/Destination/Port (→ `unifi-policy-create.png`).
+1. **Create Policy panel, empty** (desktop): Internal → Internal cell › Create Policy, whole right panel scrolled to
+   Source/Destination/Port (→ `policy-create.png`).
 ```
 
-Each item: bold short name, device (**iPhone** or desktop), where to navigate, what must be visible, target filename
-under `assets/`. Say which item matters most. Skip the list only when every step already has a visual from the user.
+Each item gives a bold short name, the device (**phone** or desktop), where to navigate, what must be visible, and the
+target filename under `assets/`. Say which item matters most. Skip the list only when every step already has a visual
+from the user. A terminal step's code block plus its expected output counts as one, so a README with only terminal steps
+needs no list.
 
 ## Checks
 
-- Every image link resolves (command above).
-- Steps that changed order: diagrams and cross-references ("step 6") updated too.
+- Every image link resolves (S6).
+- Steps that moved: diagrams and cross-references ("step 6") updated too.
 - No placeholder images or TODO captions left in the file.
-- Every failable step has its error table; no "contact support" as the only fix.
-- Every step where a vendor could ask for a trusted credential has its warning, alternative tap, and enforcing rule.
+- The steps pass the [[instructions]] checks (visuals, recovery, orientation).
+- Trust-boundary steps pass the [[trust-boundaries]] checks.

@@ -258,7 +258,13 @@ mkdir -p "$KILO_CONFIG_DIR"
 | Python repo bootstrap                         | `skills/python/repo-init`                                         |
 | Rust repo bootstrap                           | `skills/rust/repo-init`                                           |
 | Polars performance/memory rules, DuckDB gate  | `skills/polars`                                                   |
-| README visuals, screenshot requests           | `skills/readme`                                                   |
+| README screenshots, image links, form tables  | `skills/readme`                                                   |
+| Hands-on steps, recovery, step visuals, print | `skills/instructions`                                             |
+| Software messages (dialogs, errors, CLI)      | `skills/ui-messages`                                              |
+| Trust boundaries (secrets crossing isolation) | `skills/trust-boundaries`                                         |
+| Persona reader tests                          | `skills/reader-test`                                              |
+| Skill authoring, one-job rule, concept→rule   | `skills/skill-authoring`                                          |
+| Audience block (incl. `limits`)               | `skills/writing/references/audience.md`                           |
 
 ## Per-harness duplication
 

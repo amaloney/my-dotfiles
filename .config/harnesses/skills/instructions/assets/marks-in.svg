@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 200" font-family="DejaVu Sans, Arial, sans-serif">
+  <title>In: a thick dashed magenta rounded square around the button, leaving its printed label readable below.</title>
+  <rect width="360" height="200" fill="#fff"/>
+  <rect x="40" y="60" width="80" height="40" rx="8" fill="#ddd" stroke="#000" stroke-width="3"/>
+  <text x="80" y="130" font-size="20" text-anchor="middle" font-weight="bold">BACK</text>
+  <rect x="140" y="60" width="80" height="40" rx="8" fill="#ddd" stroke="#000" stroke-width="3"/>
+  <text x="180" y="130" font-size="20" text-anchor="middle" font-weight="bold">SET</text>
+  <rect x="240" y="60" width="80" height="40" rx="8" fill="#ddd" stroke="#000" stroke-width="3"/>
+  <text x="280" y="130" font-size="20" text-anchor="middle" font-weight="bold">NEXT</text>
+  <rect x="128" y="45" width="104" height="66" rx="16" fill="none" stroke="#B000B0" stroke-width="7" stroke-dasharray="14 8"/>
+  <text x="180" y="180" font-size="18" text-anchor="middle">Mark sits around the button; the word SET stays readable.</text>
+</svg>

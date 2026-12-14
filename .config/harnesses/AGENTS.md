@@ -13,6 +13,9 @@ agents do not load it.
 
 **Invariants**:
 
+- One job per unit (skill, agent, reference, function): before adding content, name the unit's one job; content serving
+  another job goes to its owner or a new unit. Ideas are layered concept → rule → example; an example never stands in
+  for a rule, nor a rule for a concept. Procedure: `skill-authoring`
 - Debug first, fix second — one print statement > blind fix attempts
 - User names an approach ("orchestrate", "fan-out") → execute it; no silent shortcuts
 - Same action, different entry points → same result; test every entry point × every state
@@ -67,6 +70,12 @@ Legend: O = orchestrator, L = leaf, S = stage
 | Data analysis   | `polars`                  | L    | speed/memory gates; DuckDB decision  |
 | Research        | `research`                | L    | papers, notes, sources               |
 | Writing         | `writing`                 | L    | prose, deslop, rewrite, audience     |
+| Instructions    | `instructions`            | L    | steps by hand, recovery, visuals     |
+| UI messages     | `ui-messages`             | L    | dialogs, errors, CLI output          |
+| Trust bounds    | `trust-boundaries`        | L    | secrets/devices crossing isolation   |
+| Reader test     | `reader-test`             | L    | personas who stop when confused      |
+| Skill authoring | `skill-authoring`         | L    | one job; concept → rule → example    |
+| README          | `readme`                  | L    | screenshots, image links, forms      |
 | Accessibility   | `accessibility`           | L    | a11y                                 |
 | Verification    | `verify`                  | L    | verify claims                        |
 | Build failures  | `build-watch-fix`         | L    | build-fix loop                       |

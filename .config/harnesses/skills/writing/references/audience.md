@@ -14,6 +14,8 @@ audience:
   needs: the minimum they must understand to act
   task: what they must do after reading (approve, debug, reply, escalate)
   conditions: time available, device, noise (for example: phone, two minutes, between meetings)
+  limits: eyesight, color vision, hands, tech comfort, tools they lack (for example: cataracts, red/green color blind, stiff
+    fingers, never used a smartphone, can't take photos)
   register: genre conventions to keep (see below)
   vocabulary: terms to define, terms to avoid, house terms to keep
 ```
@@ -27,7 +29,10 @@ Rules:
 3. `conditions` governs length and structure more than any style rule: two minutes on a phone means one screen of
    conclusion, then detail.
 4. If `task` is missing, ask what the reader must do. A document with no task is a document with no reader.
-5. Keep the block out of the document. Naming the reader, listing their assumed knowledge, or explaining how the guide
+5. Fill `limits` whenever the reader has to see, touch, or operate something. Limits shape the words more than knowledge
+   does: a reader who sees red as brown can't use "the red dot". Personas for [[reader-test]] are built from this field.
+   When it is unknown, write `limits: unknown`. Don't leave it out.
+6. Keep the block out of the document. Naming the reader, listing their assumed knowledge, or explaining how the guide
    is organized is document talk (P22). The block shapes the prose from the outside.
 
 ## Genre table
