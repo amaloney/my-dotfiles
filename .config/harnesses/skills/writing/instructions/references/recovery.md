@@ -72,7 +72,7 @@ left.
 
 The contact on the last line is a blank the helper fills in. The helper doc's checklist includes filling it in.
 
-## Helper checklist (I24, [[reader-test]] R9)
+## Helper checklist (I24, [[writing/reader-test]] R9)
 
 In the helper doc, not the reader's:
 

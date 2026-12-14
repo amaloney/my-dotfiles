@@ -1,6 +1,6 @@
 ---
 name: token-efficiency
-description: Token optimization - output style, context management, compression triggers
+description: Token optimization - context management, compression triggers, caching
 invocation: auto
 ---
 
@@ -8,52 +8,9 @@ invocation: auto
 
 Handoff: `next: done`.
 
-## Output Style (Elements of Style)
-
-| Rule                  | Example                                        |
-| --------------------- | ---------------------------------------------- |
-| Active voice          | "X broke" not "was broken by X"                |
-| Positive form         | "ignored" not "did not consider"               |
-| Omit needless words   | Cut "in order to", "the fact that", "actually" |
-| Specific > vague      | "auth.py:42" not "the file"                    |
-| Emphatic words at end | "The fix: connection pooling"                  |
-
-**No first-person** — "Fixing X" not "I'll fix X". LLMs aren't entities.
-
-## Banned Phrases
-
-| Banned                | Instead            |
-| --------------------- | ------------------ |
-| "I'll explore..."     | (explore silently) |
-| "I see the issue"     | "Issue: X"         |
-| "Let me check..."     | `checking...`      |
-| "Now I understand"    | (act on it)        |
-| "I'll refactor to..." | "Refactoring..."   |
-| "Now let's fix X"     | "Fixing X"         |
-
-## Discouraged Prose
-
-Rhetorical templates that score well in RLHF but carry no information.
-
-### Banned Words
-
-"robust", "leveraging", "seamlessly", "empowers", "delve", "dig into", "certainly", "absolutely", "indeed"
-
-### Structural Patterns
-
-| Pattern                | Example                                                    | Fix                                          |
-| ---------------------- | ---------------------------------------------------------- | -------------------------------------------- |
-| Escalation             | "not just X but Y"                                         | State the second half only                   |
-| Summary restatement    | "That confirms X"                                          | Delete                                       |
-| Triplet adjectives     | "fast, flexible, powerful"                                 | Keep only what you can back up               |
-| Announcements          | "Here's the thing", "Let's dive in", "The key insight is"  | Delete opener, keep content                  |
-| Tidy closers           | "Ultimately, it's about...", "And that changes everything" | Delete if it restates or adds empty emphasis |
-| Vague authority        | "experts argue", "many believe"                            | Name the source or own the claim             |
-| Over-formatting        | Bold labels on every bullet, headers over two paragraphs   | Remove decoration                            |
-| Short choppy sentences | Rapid-fire for false decisiveness                          | Join with connectives                        |
-
-**Instead**: Plain declarative sentences. No rhetorical contrasts. No summary restatements. No flattery. Delete
-everything that isn't information.
+This skill manages context: compression, budgets, masking, and caching. How replies to the user are written (output
+style, banned phrases, banned words) belongs to [[writing/chat]]. The rhetorical patterns it bans are cataloged in
+[[writing/prose]].
 
 ## Compression
 

@@ -1,8 +1,32 @@
+---
+name: writing/audience
+description:
+  The audience block (role, situation, knows, needs, task, conditions, limits, register, vocabulary) that gates every
+  writing pass
+keywords: audience, reader, persona, limits, register, vocabulary
+---
+
 # Audience contract
 
-Every review starts from an audience block. Without it the skill returns `needs: audience` and stops: readability
-targeting without a reader is a guess, and models adapt poorly when the target is implicit ([rooein2023audience],
-[trott2024readability]).
+Handoff: `next: done`.
+
+## Concept
+
+Text is good only for a named reader. The audience block names that reader. Every other node narrows the space of
+acceptable text using the block's fields, so a missing block leaves every later pass guessing.
+
+Which artifacts need a full block is set by the pass-depth table in [[writing]]. Where one is needed:
+
+- **Drafting** new text: fill the block from the task and the conversation ("managers" gives `role`), and state the
+  fields you filled. Ask only for a field that would change the text and that nothing given supplies. A missing
+  **subject** (which two databases, which device) is not an audience gap: ask for it, because W1 forbids inventing it.
+  When asking isn't possible (a subagent) or the task is only a plan or outline, continue with a labeled placeholder
+  (`<database A>`) and list it as an open question; the finished text never ships with one.
+- **Reviewing** someone else's text: the requester supplies the block, because the text itself is not evidence of its
+  reader (W3).
+
+Without a block where one is needed, the skill returns `needs: audience` and stops: readability targeting without a
+reader is a guess, and models adapt poorly when the target is implicit ([rooein2023audience], [trott2024readability]).
 
 ## The block
 
@@ -30,8 +54,8 @@ Rules:
    conclusion, then detail.
 4. If `task` is missing, ask what the reader must do. A document with no task is a document with no reader.
 5. Fill `limits` whenever the reader has to see, touch, or operate something. Limits shape the words more than knowledge
-   does: a reader who sees red as brown can't use "the red dot". Personas for [[reader-test]] are built from this field.
-   When it is unknown, write `limits: unknown`. Don't leave it out.
+   does: a reader who sees red as brown can't use "the red dot". Personas for [[writing/reader-test]] are built from
+   this field. When it is unknown, write `limits: unknown`. Don't leave it out.
 6. Keep the block out of the document. Naming the reader, listing their assumed knowledge, or explaining how the guide
    is organized is document talk (P22). The block shapes the prose from the outside.
 
@@ -58,7 +82,7 @@ Rules:
 
 ## When the audience is not specified
 
-Return this and stop, without editing:
+For a review, or a draft where a field that changes the text can't be filled, return this and stop, without editing:
 
 ```
 needs: audience

@@ -74,4 +74,4 @@ Rust has real privacy, so `_name` never means "private" — it means "intentiona
 `unused_variables`. A `_name` that _is_ used is a bug in naming; drop the underscore. Visibility is controlled by `pub`
 ([[rust/structure]]).
 
-[[rust/types]] [[debugging/references/rust]]
+[[rust/types]] [debugging: Rust](../../debugging/references/rust.md)

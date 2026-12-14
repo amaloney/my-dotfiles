@@ -57,4 +57,4 @@ Elide wherever the compiler allows. A named lifetime needs a reason a reader can
 of them). Structs holding references (`struct Parser<'a>`) only when the borrow is short-lived and measured; otherwise
 own the data.
 
-[[rust/naming]] [[debugging/references/rust]]
+[[rust/naming]] [debugging: Rust](../../debugging/references/rust.md)

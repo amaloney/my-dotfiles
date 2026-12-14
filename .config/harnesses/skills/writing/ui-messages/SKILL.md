@@ -1,5 +1,5 @@
 ---
-name: ui-messages
+name: writing/ui-messages
 description:
   Text software shows a person - dialogs, error messages, CLI output, waiting screens, logs a person reads - so they
   know what happened, why, and what they can do
@@ -35,8 +35,8 @@ and decided (which device, which network, which address), and show the person th
 | M8 | A waiting screen gives a time bound and says what happens after it | "Still looking after 60 s…" plus the next step |
 <!-- prettier-ignore-end -->
 
-Prose rules for the words themselves (plain words, no blame, no labeled feelings): [[instructions]] concepts B and D.
-Secrets and isolation in prompts: [[trust-boundaries]].
+Prose rules for the words themselves (plain words, no blame, no labeled feelings): [[writing/instructions]] concepts B
+and D. Secrets and isolation in prompts: [[trust-boundaries]].
 
 ## Examples
 

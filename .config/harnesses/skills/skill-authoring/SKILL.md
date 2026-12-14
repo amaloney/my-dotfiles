@@ -34,7 +34,7 @@ rules conflict, the caller has nothing to settle the conflict with.
 | --- | --- | --- |
 | A2 | `readme` keeps how screenshots get from the user into `assets/` | `readme` keeps recovery rules that a printed card needs just as much |
 | A2 | `writing` reviews prose against an audience block | `writing` sets which dialog button should be the primary one |
-| A3 | `discouraged-patterns` says "a person reading an error is the caller: see [[ui-messages]]" | `discouraged-patterns` copies the eight message rules, which then drift from the owner's |
+| A3 | `discouraged-patterns` says "a person reading an error is the caller: see [[writing/ui-messages]]" | `discouraged-patterns` copies the eight message rules, which then drift from the owner's |
 | A1 | "Polars speed and memory rules, and when DuckDB is the better choice" (one job: fast tables) | "Prose review, task instructions, and network security" |
 <!-- prettier-ignore-end -->
 
@@ -101,7 +101,7 @@ to the parts.
 | A17 | When a part becomes complex, split it into simple parts before building on it. Never add a layer to manage complexity underneath | No wrapper, flag, or "meta" rule exists only to tame another part |
 | A18 | The whole can be explained by tracing its simple parts. If an explanation needs a part's internals, that part is too complex | Explain the result in terms of part names only |
 | A19 | Keep the wiring diagram as a map, and update it with every change: the ownership table in `.config/harnesses/README.md`, the routing table in `AGENTS.md`, and the dependency graph a split produces | Every `[[name]]` edge added or removed in the diff shows up in a map |
-| A20 | A part's failure stays local. A link is either a **use** (the part needs the other's rules to do its job) or a **pointer** (routing: "this job belongs to X"). Uses point one way, with no cycles. Pointers may point back | Following only the use links, no path returns to where it started; deleting a part needs edits only in its direct linkers |
+| A20 | A part's failure stays local. Skills form a **network, not necessarily a tree or a DAG**: cycles are allowed. Locality comes from links that target a stable node name or rule ID, never another part's internals, so a rename shows up as a broken link the checker reports | Every link names a node or a rule ID; deleting a part needs edits only in its direct linkers |
 <!-- prettier-ignore-end -->
 
 <!-- prettier-ignore-start -->
@@ -109,13 +109,44 @@ to the parts.
 | --- | --- | --- |
 | A14 | `instructions` rule I9: "replace a vague amount with a number plus what it looks like" | One reference file holding four rule sets and a test method, which had to be split |
 | A15 | A guide that recovers from mistakes emerges from about 25 one-line rules applied step by step | One "be kind to users" rule with a paragraph of exceptions |
-| A16 | `readme` links to [[instructions]] for recovery rules and copies none of them | `readme` copies the recovery list, then the two copies drift apart |
+| A16 | `readme` links to [[writing/instructions]] for recovery rules and copies none of them | `readme` copies the recovery list, then the two copies drift apart |
 | A17 | A function that grew a `mode=` flag is split into two functions | A wrapper adding a `strict=` flag on top of the `mode=` flag |
 | A18 | A cellular automaton: one local rule per cell, and complex global patterns (Mitchell 2006, §5) | A config system whose behavior can only be predicted by reading every plugin's source |
 | A19 | Adding `ui-messages` also adds its row to the ownership table and the `discouraged-patterns → ui-messages` edge | A new skill that other skills link to, appearing in no map |
-| A20 | `instructions` uses `readme` to build a README; `readme` only points to `instructions` ("step wording is owned by [[instructions]]") | `readme`'s checks required the `instructions` checks while `instructions` used `readme`: a change to either could break the other (fixed 2026-12-14) |
+| A20 | `writing/instructions` ↔ `writing/readme` link both ways, each to the other's node name: renaming either is caught by the checker | A link to "the third table in readme's SKILL.md", which silently points at the wrong table after an edit |
 | A20 | A power grid with spare capacity near each node absorbs one failure (Barabási ch. 1) | A grid whose neighbors are already at capacity: one failure cascades |
 | A14 | A numbered step that does one action (I21) | "Configure X and then, if Y, also Z, unless W" |
+<!-- prettier-ignore-end -->
+
+## Hierarchical skills
+
+**Concept.** A skill **is** a concept: the space of output it accepts. Its sub-skills **regularize** that space: each
+one narrows it for one artifact, pass, or setting, the way a regularizer narrows a model's solution space. Examples mark
+the edges, and each example records where its edge comes from. A sub-skill is either a node (it holds rules) or a router
+to finer sub-skills. The whole is a network: [[writing]] is the reference case, and [[python]] is an older router of the
+same shape.
+
+<!-- prettier-ignore-start -->
+| # | Rule | Check |
+| --- | --- | --- |
+| A21 | The concept skill states **axioms that bind every node**, a routing table, and a map of its nodes. It holds no node's rules | Every rule table in the concept is axioms; node rules live in nodes |
+| A22 | **A node narrows and never widens.** It may add constraints, never relax an axiom. A node that needs an exception means the axiom changes, with the user | No node contains "except" against a concept axiom |
+| A23 | **Matching nodes intersect.** When several apply, the output satisfies all of them | The routing table says "use every row that applies" |
+| A24 | **Sibling conflicts go to the node more specific to the artifact**, and the resolution is recorded as an example in both nodes | Each known conflict appears as an example in both nodes |
+| A25 | **Examples carry a source**: U (user preference), L (a limit of the space: reader, medium, device), E (evidence). A **hard cutoff** is an out example marked "never" | Every example row has a Source cell |
+| A26 | **Node or reference?** Content with its own rule set is a node (`<parent>/<name>/SKILL.md`, `name: <parent>/<name>`). Templates for someone else's rules are a reference | Each `references/*.md` defines no rule IDs |
+| A27 | **Only top-level skills reach the Skill tool**, so the concept's `keywords:` are the union of its nodes' keywords, and nodes load through `[[parent/name]]` links | A task phrased with a node's keyword loads the concept, which routes to it |
+| A28 | **Rule IDs are unique across the network** (prefixes: W, P, I, V, PR, M, T, R, RP, C, A) | The checker finds no ID defined twice |
+<!-- prettier-ignore-end -->
+
+<!-- prettier-ignore-start -->
+| Rule | In | Out | Source |
+| --- | --- | --- | --- |
+| A22 | `writing/chat` bans words that `writing/prose` only watches: narrower | A node that allows invented examples "for clarity" (widens W1) | U |
+| A24 | Chat vs prose on watch words: chat wins in a reply; recorded in both | The conflict resolved silently in one node, so the other still says the opposite | U |
+| A25 | "Never 'the red dot'" (L: a red/green color-blind reader can't tell the colors apart) | "Avoid color words" with no source, so nobody knows whether it is a preference or a limit | L |
+| A26 | `writing/instructions/visuals` (rules V1–V5) is a node; `instructions/references/recovery.md` (templates) is not | A references file defining rule IDs, invisible to routing | U |
+| A28 | Report rules renamed RP1–RP7 because R1–R9 belong to `reader-test` | Two "R3" rules, so a link to R3 is ambiguous | U |
 <!-- prettier-ignore-end -->
 
 ## Layout
@@ -134,7 +165,8 @@ skills do the work; orchestrators only route.
 
 ## Before done
 
-1. Run A1–A6 and A14–A20 on every skill the change touches, including the ones a split takes content from.
+1. Run A1–A6, A14–A20, and (for a concept with nodes) A21–A28 on every skill the change touches, including the ones a
+   split takes content from.
 2. Grep every rule ID that was moved: one definition, and links everywhere else.
 3. Check that every `[[name]]` resolves to `skills/<name>/SKILL.md`, and that every relative link to a file resolves.
 4. Update the ownership table in `.config/harnesses/README.md`, and the routing table in `AGENTS.md` if a skill was

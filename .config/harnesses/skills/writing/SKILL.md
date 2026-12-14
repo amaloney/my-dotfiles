@@ -1,117 +1,140 @@
 ---
 name: writing
 description:
-  Research-based prose review for subagents. Recommends edits that remove LLM tells, enforce an audience contract, and
-  keep every claim sourced.
-invocation: manual
-allowed-tools:
-  - Read
-  - Write
-  - Edit
-  - Grep
-  - Glob
-  - Bash
+  The writing concept - text a specific reader can use to act, with every claim intact. Routes to sub-skills that narrow
+  it per artifact (chat reply, README, printed guide, report, software message) and per pass (audience, structure,
+  prose, reader test)
+invocation: auto
+keywords:
+  [
+    "write",
+    "rewrite",
+    "draft",
+    "prose",
+    "deslop",
+    "review this text",
+    "audience",
+    "title",
+    "headings",
+    "how-to",
+    "step-by-step",
+    "instructions",
+    "walkthrough",
+    "setup steps",
+    "troubleshooting",
+    "guide",
+    "manual",
+    "readme",
+    "README.md",
+    "screenshot",
+    "error message",
+    "dialog",
+    "CLI output",
+    "user-facing",
+    "UX copy",
+    "log message",
+    "report",
+    "reader test",
+    "persona",
+  ]
 ---
 
-# Writing Skill
+# Writing
 
 Handoff: `next: done`.
 
-A subagent calls this skill to review a draft. The skill returns concrete recommendations for prose that reads like a
-person wrote it for a specific reader. Every claim stays, and nothing is invented. The research behind the rules sits in
-`~/Development/proserv/research/deslop-prose/research/topics/llm-prose-markers/` (corpus evidence), the neighboring
-`deslop-tools/` note (what existing tools converge on), and `audience-and-structure/` (reader and ordering evidence).
-The pattern catalog with citations is [references/patterns.md](references/patterns.md); worked before/after rewrites are
-in [references/examples.md](references/examples.md).
+**Concept.** Writing is text that a specific reader can use to act: it reaches them in their conditions and their
+limits, says what they need first, and keeps every fact the author had. The concept defines that space. Each sub-skill
+**narrows** it for one artifact or one pass, as a regularization narrows a model's space. Examples mark hard edges and
+say where each edge comes from. The structure follows [[skill-authoring]] ("Hierarchical skills").
 
-## Contract
+## Axioms: bind every node
 
-Inputs:
+A node may add constraints, never remove these. Source: **U** for a user preference, **L** for a limit of the space (the
+reader, the medium), **E** for evidence.
 
-1. `draft`: a file path or pasted text.
-2. `audience`: the block defined in [references/audience.md](references/audience.md). It names the reader, what they
-   already know, what they must decide, and the conditions they read in. When the block is missing, return
-   `needs: audience` and stop. Do not infer a reader from the text.
-3. `sources`: bib keys, file references, or `none`. A claim without a source stays in the text and is flagged
-   `[unsourced]`; we never delete a claim without the author's approval.
-4. `mode`: `review` returns recommendations; `draft` returns rewritten text plus a change log.
+| #   | Axiom                                                                                                | Source | Hard cutoff (never)                             |
+| --- | ---------------------------------------------------------------------------------------------------- | ------ | ----------------------------------------------- |
+| W1  | **No invented specifics**: no new names, numbers, dates, examples, or anecdotes                      | U      | A rewrite that adds a plausible detail          |
+| W2  | **Facts outrank style**: every number, negation, hedge, link, code span, and quotation survives      | U      | Dropping a negation to make a sentence flow     |
+| W3  | **The audience gates every choice**: no edit without a reader to justify it ([[writing/audience]])   | E      | Inferring a reader from the text                |
+| W4  | **No fake humanity**: no planted typos, random fragments, or manufactured hedging                    | U      | "Honestly, I kinda think…" added to sound human |
+| W5  | **No singular first person** in documents; voice is `we`, or none ([[writing/chat]] narrows further) | U      | "I believe" in a report                         |
+| W6  | **US English spelling**, prose and identifiers alike                                                 | U      | "colour", `normalise_input()`                   |
+| W7  | **No employer, customer, competitor, or vendor names** in skills or tracked files. Name the role     | U      | A named product in a skill's example            |
+| W8  | **Unsourced claims are flagged, not deleted**: `[unsourced]`, and the author decides                 | U      | Silently cutting a claim with no source         |
+| W9  | **Don't name the reader's feelings**: a moment is unfamiliar, not "scary"                            | U      | "Don't panic!"                                  |
 
-Output in review mode is a numbered findings table with one row per issue: location, pattern id, the problem, the
-replacement, and the evidence tier. After the table, report the before and after counts from the linter, the score
-table, and the judgment calls left open. We never rewrite silently in review mode; the caller decides what to apply.
+## Routing
 
-## Non-negotiables
+By artifact. Use every row that applies: the constraints of all the matching nodes **intersect**.
 
-1. No invented specifics. No new names, numbers, dates, examples, or anecdotes. A rewrite that adds a plausible detail
-   has failed.
-2. Facts outrank style. Every number, negation, hedge, link, code span, and quotation survives the review. Dropping one
-   is a defect, not a trade-off.
-3. The audience block gates every edit. A recommendation that cannot be justified against the block is not made. Block
-   fields, genre table, and the term, task, length, register, and readability checks:
-   [references/audience.md](references/audience.md).
-4. The conclusion comes first. The first paragraph states the finding about the subject, plus any consequence the reader
-   must act on; support and background follow. It never instructs the reader how to use the document, defines the
-   audience, or narrates the document. Advance organizers improve learning and retention, with a small but consistent
-   effect. Patterns P17 and P22: [references/patterns.md](references/patterns.md#no-document-talk).
-5. Voice is first-person plural, `we`, never the singular first person. When the caller supplies a writing sample, match
-   its rhythm and vocabulary.
-6. Headings are budgeted: a heading needs at least four lines of substance under it. No heading per paragraph, no
-   stacked levels, and no heading that repeats the sentence beneath it. Patterns P10 and P11:
-   [references/patterns.md](references/patterns.md).
-7. No fake humanity. No typos, no random fragments, no manufactured hedging. We fix the prose instead of disguising it.
-   Patterns P14 and P16: [references/patterns.md](references/patterns.md).
-8. Spelling follows US English: color, recognize, catalog, analyze, nominalization. The linter flags the British
-   variants, and the rule covers code identifiers and filenames as well as prose. Word list and status as a house
-   convention: [references/patterns.md](references/patterns.md#spelling-convention).
-9. The title names the subject or the finding. No audience, no genre suffix, no second person: not "for sales
-   engineers", not "a guide", not "what you need to know". Pattern P23 with a before/after:
-   [references/patterns.md](references/patterns.md#titles).
-10. This skill reviews prose. Other jobs have their own owners: steps a person follows by hand → [[instructions]]; text
-    shown by software → [[ui-messages]]; prompts that could cross an isolation boundary → [[trust-boundaries]]; testing
-    a draft with personas → [[reader-test]].
+| Writing…                                      | Nodes                                                                                         |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| An agent's reply to the user                  | [[writing/chat]]                                                                              |
+| Steps a person follows by hand (any medium)   | [[writing/instructions]] (→ [[writing/instructions/visuals]], [[writing/instructions/print]]) |
+| A README                                      | [[writing/readme]] + [[writing/instructions]] for any steps                                   |
+| A research or decision report                 | [[writing/report]]                                                                            |
+| Text software shows a person                  | [[writing/ui-messages]]                                                                       |
+| Any document, as a review or rewrite          | the passes below                                                                              |
+| A step that could cross an isolation boundary | [[trust-boundaries]] (outside this concept; linked)                                           |
+| A skill                                       | [[skill-authoring]] for structure, then the passes below                                      |
 
-## Workflow
+By pass, in this order:
 
-1. Read the draft in full and extract a claim inventory: numbers, names, dates, links, code, negations, hedges, and
-   quoted speech. Every later edit is checked against this inventory.
-2. Scan with `python3 <skill-folder>/scripts/lint_prose.py <file> --json`. The linter lists candidate hits with pattern
-   ids, line numbers, and counts. Candidates are not verdicts: most linguistic indicators are context-dependent.
-3. Run the audience pass. Check register, assumed knowledge, and vocabulary against the block, and flag anything the
-   reader cannot use.
-4. Run the structure pass. Conclusion first, one idea per paragraph, background after the point, headings within budget.
-5. Run the sentence pass. Apply [references/patterns.md](references/patterns.md) P01 to P23, preferring the smallest
-   edit that fixes the issue. One edit may clear several overlapping hits.
-6. Verify. Re-run the linter and diff the claim inventory against the revised text. A surviving tell or a dropped fact
-   sends the draft back to step 5. This step is the one that works: an unchecked single rewrite leaves most tells in
-   place, and a second unverified rewrite can make the text worse.
-7. Report. Findings table, before and after counts, score, residual risk, and open judgment calls. Format:
-   [references/examples.md](references/examples.md#review-output-example).
+1. [[writing/audience]]: the reader block, including `limits`.
+2. [[writing/structure]]: conclusion first, headings, titles, no document talk.
+3. [[writing/prose]]: sentence-level patterns, the linter, and scoring.
+4. [[writing/reader-test]]: personas who stop on confusion.
 
-## When to act
+How many passes run depends on what a mistake costs the reader. A short text that someone reads once, with the writer on
+hand, gets the node's own rules. A document someone acts on alone gets every pass.
 
-Act on what costs the reader; leave what careful writers do on purpose. One sighting is enough for P01 to P07, P09 to
-P11, P13, and P20 to P23; P08, P12, and P14 to P19 need a second signal in the same passage; quoted speech, code, legal
-or regulated wording, a documented house style, and text the author calls deliberate are never touched. Reasons and
-evidence for each group: [references/patterns.md](references/patterns.md#act-on-one-sighting).
+| Artifact                                 | Audience                                                   | Passes                                     |
+| ---------------------------------------- | ---------------------------------------------------------- | ------------------------------------------ |
+| Chat reply                               | The user in this conversation: no block needed             | The node's rules only (C1–C6)              |
+| Software message (dialog, error, CLI)    | From the task, or the product's users; a one-line block    | The node's rules (M1–M8), then prose       |
+| Document: guide, README, report, skill   | Full block; drafting fills it from the task (see audience) | All four; reader-test before handing over  |
+| Review or rewrite of someone else's text | Full block, given by the requester                         | All four; a missing block stops the review |
 
-## Scoring
+## Regularization
 
-Report 0 to 2 on each dimension, 10 total. Below 6, revise before returning.
+1. **A node narrows the space and never widens it.** A node that seems to need an exception to an axiom is a sign the
+   axiom is wrong: change the axiom here, with the user, not in the node.
+2. **Matching nodes intersect.** A README with steps satisfies `readme`, `instructions`, and `prose` at once.
+3. **A conflict between siblings goes to the node more specific to the artifact.** Record the resolution as an example
+   in both nodes. Example: `prose` watches overused words as a frequency signal, while `chat` bans them outright. In an
+   agent's reply, `chat` wins.
+4. **Examples carry their source** (U, L, E), and hard cutoffs are marked "never".
 
-| Dimension    | 0                                 | 1                | 2                              |
-| ------------ | --------------------------------- | ---------------- | ------------------------------ |
-| Directness   | announces, stages the point       | mixed            | states the point               |
-| Density      | cuttable sentences                | some padding     | every sentence carries weight  |
-| Rhythm       | metronomic                        | some variation   | varies with meaning            |
-| Evidence     | unsourced claims                  | partial sourcing | every claim sourced or flagged |
-| Audience fit | wrong register or knowledge level | close            | matches the block              |
+## Map
 
-The score is a judgment aid. The findings table is the deliverable, and the counts are the evidence that the pass
-happened.
+```mermaid
+flowchart LR
+    W[writing] --> AU[audience]
+    W --> ST[structure]
+    W --> PR[prose]
+    W --> RT[reader-test]
+    W --> CH[chat]
+    W --> RP[report]
+    W --> IN[instructions]
+    W --> RM[readme]
+    W --> UI[ui-messages]
+    IN --> VI[visuals]
+    IN --> PT[print]
+    IN --> RM
+    RM --> IN
+    RP --> AU
+    RT --> AU
+    UI --> TB[trust-boundaries]
+    TB --> UI
+    IN --> TB
+```
 
-## Boundaries
+The map is a network, not a tree: cycles are allowed (`instructions` ↔ `readme`). Every link targets a stable node name
+or rule ID, so a rename shows up as a broken link (`.harness/scripts/verify_skill_split.py`).
 
-We do not ban words wholesale; overused vocabulary is a signal in aggregate. We do not apply one voice across genres:
-methods sections keep passive voice, legal text keeps mandated phrasing, and chat keeps its register. We do not optimize
-for AI detectors, which flip on single characters and miss real improvements. We do not invent a persona, biography, or
-opinion the author never established.
+## Shared tool
+
+`scripts/lint_prose.py <file> --json` scans any draft and reports candidate pattern IDs. The concept owns the tool; each
+node owns the IDs it checks (`P` IDs: [[writing/prose]] and [[writing/structure]]).

@@ -57,4 +57,4 @@ README). The vendor app tried three times, each time in new wording, to move the
 <!-- prettier-ignore-end -->
 
 How software should design these prompts so the reader never faces this (the safe choice as the primary button, saying
-who receives a credential): [[ui-messages]] M2, M3, M7.
+who receives a credential): [[writing/ui-messages]] M2, M3, M7.

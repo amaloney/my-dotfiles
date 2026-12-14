@@ -153,33 +153,8 @@ snapshot) and log the failure in the search log.
 
 ## Reports
 
-Every report needs a declared audience before any writing starts. No audience, no report.
-
-Put an `Audience` block at the top of the report source (and in its frontmatter as `audience:`):
-
-- **Who**: role and employer (for example, sales engineer at the research sponsor).
-- **What they already know**: say what is NOT assumed (acronyms, products, security terms).
-- **What they must do with it**: the decision or conversation the report supports.
-- **Reading conditions**: time available, device, whether they read top to bottom.
-
-Writing rules that follow from the audience:
-
-- Define every acronym and product term at first use, or in a glossary the reader is pointed to in the first section.
-- Every claim about a product carries a source id that resolves to a URL in the Sources table. Mark vendor-authored and
-  secondary sources. Internal team statements are labeled "internal, not citable" and never decide a verdict.
-- A verdict ("which is superior") needs cited evidence on both sides. When one side has no public evidence, the verdict
-  is "not determinable" or is limited to what is documented. Never fill the gap with an assumption.
-- Final outputs are Markdown source plus PDF, both kept in `reports/`. Slide outputs are written as Markdown with
-  `<!-- slide -->` separators and rendered one landscape page per slide.
-
-### Reader test (required for audience-facing reports)
-
-Run [[reader-test]] with these research-specific settings:
-
-1. Personas: newcomer, senior, skeptic, rushed. Every persona is **easily confused by technical jargon**.
-2. Stops also include an unsupported claim, a contradiction, and a missing "so what".
-3. Done when no reader in a round stops, which is stricter than the reader-test default.
-4. Log the rounds in the technical report appendix.
+Research produces the evidence. Writing it up uses [[writing/report]] (RP1–RP7: audience block, sourcing, verdicts,
+Markdown plus PDF, reader test), which runs within the [[writing]] concept.
 
 ## Git Workflow
 

@@ -1,5 +1,5 @@
 ---
-name: instructions
+name: writing/instructions
 description:
   Steps a person follows by hand (README section, printed card, PDF, wiki page, chat reply) - so they finish the task
   and can recover from any mistake or misreading
@@ -18,18 +18,17 @@ reader, where every persona stop became a rule (chat provenance 2026-12-03, `ala
 setup in which the vendor app gave no reasons (2026-12-13). The same rules held for both readers.
 
 Rules use the concept → rule → example layout from [[skill-authoring]]. Templates (error table, symptom index, branch
-and return): [references/recovery.md](references/recovery.md). Pictures: [references/visuals.md](references/visuals.md).
-Printed output: [references/print.md](references/print.md).
+and return): [references/recovery.md](references/recovery.md). Pictures: [[writing/instructions/visuals]]. Printed
+output: [[writing/instructions/print]].
 
 ## Contract
 
 1. **Audience block**: a short description of the reader (who they are, what they know, the task, the conditions they
-   read in), in the format of [../writing/references/audience.md](../writing/references/audience.md), including `limits`
-   (eyesight, color vision, hands, tech comfort, tools they lack). Each of the five `limits` is known, or written as
-   `unknown`. Don't guess.
+   read in), in the format of [[writing/audience]], including `limits` (eyesight, color vision, hands, tech comfort,
+   tools they lack). Each of the five `limits` is known, or written as `unknown`. Don't guess.
 2. **The reader's goal and setup.** Their setup (an isolated network, an old device, no camera) is the requirement, not
    an obstacle.
-3. **Medium**: README ([[readme]]), printed or PDF ([references/print.md](references/print.md)), web page, or chat.
+3. **Medium**: README ([[writing/readme]]), printed or PDF ([[writing/instructions/print]]), web page, or chat.
 
 When an input is missing or a limit is `unknown`, ask the user. An agent that can't ask (a subagent) follows this table,
 then ends its report with the questions still open and every assumption it made.
@@ -39,7 +38,7 @@ then ends its report with the questions still open and every assumption it made.
 | --- | --- |
 | A limit | Assume the limit is present: low vision · color blind · stiff hands · new to the tool · no smartphone, camera, or admin rights |
 | Setup | The most constrained common setup (for software: Windows, no admin rights, no package manager; for a device: no access to the router's admin page, and possibly a separate network for devices, whose name goes in a blank for the helper to fill in), with a branch only where the steps differ (I15). Assume there may be custom settings the task could erase or bypass (an isolated network, firewall rules, changed passwords) |
-| Other audience fields (situation, knows, conditions) | At home, alone, no time pressure, knows nothing about the tool. Defaults fill only fields the brief leaves empty; a stated role ("junior developer") wins. While drafting, this table overrides the `needs: audience` stop in [[writing]]; that stop applies to prose review |
+| Other audience fields (situation, knows, conditions) | At home, alone, no time pressure, knows nothing about the tool. Defaults fill only fields the brief leaves empty; a stated role ("junior developer") wins. This table is how [[writing/audience]] fills a block while drafting steps, so drafting never stops on `needs: audience` |
 | Model, version, or product within a known kind | A generic stand-in, labeled as one (V5). Describe messages in general terms rather than quoting them. Example: "a password manager" with no product named |
 | Medium | Print |
 | Goal, or even what kind of thing it is | Stop and return `needs: goal`. There is nothing to draft against. Example: "write setup steps" with no device or software named |
@@ -193,9 +192,9 @@ anything meant for someone else goes in another document.
 
 ## E. Show: a picture beside every step
 
-Owned by [references/visuals.md](references/visuals.md) (V1–V5): each step has a visual, marks don't depend on color and
-never cover what they point to, the marks get a legend, images show states the same way the text names them, and images
-match the reader's exact model.
+Owned by [[writing/instructions/visuals]] (V1–V5): each step has a visual, marks don't depend on color and never cover
+what they point to, the marks get a legend, images show states the same way the text names them, and images match the
+reader's exact model.
 
 ## Workflow
 
@@ -207,12 +206,13 @@ match the reader's exact model.
 3. Draft the steps against A–D. Add a visual to each step (E).
 4. Recovery pass: walk each step and ask what goes wrong there. Add I13–I17 at the step and build the symptom index
    (I19) from [references/recovery.md](references/recovery.md).
-5. Build the medium (print: [references/print.md](references/print.md); README: [[readme]]; web page or chat: the same
+5. Build the medium (print: [[writing/instructions/print]]; README: [[writing/readme]]; web page or chat: the same
    markdown, with no page-based rules: cross-references use section links instead of page numbers).
-6. [[reader-test]] with personas built from `limits`, until 2 in a round finish.
-7. Prose review with [[writing]].
+6. Structure and prose passes: [[writing/structure]], [[writing/prose]].
+7. [[writing/reader-test]] with personas built from `limits`, until 2 in a round finish. It runs last, so no later edit
+   goes untested.
 8. With a real reader: the helper fills in the blanks (contacts, times), runs a test, and watches the reader try once in
-   silence ([[reader-test]] R9).
+   silence ([[writing/reader-test]] R9).
 
 ## Checks
 
@@ -220,4 +220,4 @@ match the reader's exact model.
 - No state word that depends on color or shade alone. No bare left or right without an orientation.
 - Every "go back to" has a "come back here"; every disable has a step that restores it.
 - The reader's copy has no helper material; every blank to fill in is listed in the helper doc.
-- [[reader-test]] log: at least 2 personas finished.
+- [[writing/reader-test]] log: at least 2 personas finished.

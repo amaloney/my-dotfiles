@@ -258,13 +258,19 @@ mkdir -p "$KILO_CONFIG_DIR"
 | Python repo bootstrap                         | `skills/python/repo-init`                                         |
 | Rust repo bootstrap                           | `skills/rust/repo-init`                                           |
 | Polars performance/memory rules, DuckDB gate  | `skills/polars`                                                   |
-| README screenshots, image links, form tables  | `skills/readme`                                                   |
-| Hands-on steps, recovery, step visuals, print | `skills/instructions`                                             |
-| Software messages (dialogs, errors, CLI)      | `skills/ui-messages`                                              |
+| Writing concept: axioms W1–W9, routing, map   | `skills/writing`                                                  |
+| Audience block (incl. `limits`)               | `skills/writing/audience`                                         |
+| Sentence patterns, linter, scoring            | `skills/writing/prose` (linter: `skills/writing/scripts/`)        |
+| Document shape: conclusion first, titles      | `skills/writing/structure`                                        |
+| Agent replies: output style, banned phrases   | `skills/writing/chat`                                             |
+| Reports: sourcing, verdicts, md + PDF         | `skills/writing/report`                                           |
+| Hands-on steps, recovery                      | `skills/writing/instructions` (+ `visuals`, `print`)              |
+| README screenshots, image links, form tables  | `skills/writing/readme`                                           |
+| Software messages (dialogs, errors, CLI)      | `skills/writing/ui-messages`                                      |
+| Persona reader tests                          | `skills/writing/reader-test`                                      |
 | Trust boundaries (secrets crossing isolation) | `skills/trust-boundaries`                                         |
-| Persona reader tests                          | `skills/reader-test`                                              |
-| Skill authoring, one-job rule, concept→rule   | `skills/skill-authoring`                                          |
-| Audience block (incl. `limits`)               | `skills/writing/references/audience.md`                           |
+| Skill authoring, hierarchy, concept → rule    | `skills/skill-authoring`                                          |
+| Context management, compression               | `skills/token-efficiency`                                         |
 
 ## Per-harness duplication
 

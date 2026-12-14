@@ -1,7 +1,17 @@
+---
+name: writing/instructions/visuals
+description:
+  Visuals beside every step - marks that survive color blindness and degraded copies, states drawn as the text names
+  them (V1-V5)
+keywords: screenshot, diagram, drawing, marks, arrow, svg, color blind
+---
+
 # Visuals beside every step
 
-Section E of [../SKILL.md](../SKILL.md). People take in a picture faster than a paragraph, and a rough picture beats
-none.
+Handoff: `next: done`.
+
+Node under [[writing/instructions]] (its section E). People take in a picture faster than a paragraph, and a rough
+picture beats none.
 
 ## Concept
 
@@ -45,11 +55,11 @@ drawn filled with a thick black outline.
 | An indicator with several states | one picture per state, side by side (I4)                                              |
 | No picture exists yet            | a rough sketch: mermaid, ASCII, or a stick figure. A rough one beats none             |
 
-Getting screenshots from the user into a repo, and asking for the ones still missing: [[readme]]. Mermaid style:
+Getting screenshots from the user into a repo, and asking for the ones still missing: [[writing/readme]]. Mermaid style:
 [[artifacts]]. Contrast ratios: [[accessibility]].
 
 ## Drawings generated from code
 
 When no screenshot fits, generate SVG line drawings from a script, so marks stay consistent and the drawings can be
-rebuilt. Worked example: `alarm-clock/make_drawings.py`. It has one function for each view of the device and parameters
-for the mark and arrow, and it writes `drawings/*.svg`.
+rebuilt. Worked example, at the root of the dotfiles repo: `alarm-clock/make_drawings.py`. It has one function for each
+view of the device and parameters for the mark and arrow, and it writes `drawings/*.svg`.

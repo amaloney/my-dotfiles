@@ -49,7 +49,7 @@ agents do not load it.
 - Delegate Python implementation to `python-implementer` agent; include relevant existing functions from code_index in
   the brief — extending existing code is preferred over creating new functions.
 
-Output style, banned phrases, abbreviation rules: `token-efficiency` skill.
+Output style, banned phrases: `writing/chat` (via `writing`). Abbreviation and compression rules: `token-efficiency`.
 
 ## Skill Routing
 
@@ -64,21 +64,17 @@ Legend: O = orchestrator, L = leaf, S = stage
 | Python analysis | `ast-check`               | L    | AST analysis; Rust via clippy        |
 | Debugging       | `debugging`               | L    | 6-phase; refs in references/         |
 | Writing code    | `test-driven-development` | L    | red-green-refactor                   |
-| Planning        | `writing-plans`           | L    | plans before code                    |
+| Planning        | `planning`                | L    | plans before code                    |
 | Bash            | `bash-shell`              | L    | tool search, scratch files           |
-| Output          | `token-efficiency`        | L    | style, compression                   |
+| Context         | `token-efficiency`        | L    | compression, budgets, caching        |
 | Artifacts       | `artifacts`               | L    | images, mermaid                      |
 | Markdown        | (hook: prettier)          | -    | auto-format on edit                  |
 | Code search     | `code-index`              | L    | semantic search; run before new code |
 | Data analysis   | `polars`                  | L    | speed/memory gates; DuckDB decision  |
 | Research        | `research`                | L    | papers, notes, sources               |
-| Writing         | `writing`                 | L    | prose, deslop, rewrite, audience     |
-| Instructions    | `instructions`            | L    | steps by hand, recovery, visuals     |
-| UI messages     | `ui-messages`             | L    | dialogs, errors, CLI output          |
+| Writing         | `writing`                 | O    | all text for people; nodes in skill  |
 | Trust bounds    | `trust-boundaries`        | L    | secrets/devices crossing isolation   |
-| Reader test     | `reader-test`             | L    | personas who stop when confused      |
 | Skill authoring | `skill-authoring`         | L    | one job; concept → rule → example    |
-| README          | `readme`                  | L    | screenshots, image links, forms      |
 | Accessibility   | `accessibility`           | L    | a11y                                 |
 | Verification    | `verify`                  | L    | verify claims                        |
 | Build failures  | `build-watch-fix`         | L    | build-fix loop                       |

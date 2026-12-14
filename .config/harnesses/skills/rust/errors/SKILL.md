@@ -74,4 +74,4 @@ log.
 - `panic!` / `unreachable!` for input validation.
 - `Box<dyn Error>` in a library's public API — use a concrete error type.
 
-[[debugging/references/rust]]
+[debugging: Rust](../../debugging/references/rust.md)

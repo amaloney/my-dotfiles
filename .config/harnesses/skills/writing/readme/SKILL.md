@@ -1,5 +1,5 @@
 ---
-name: readme
+name: writing/readme
 description:
   README mechanics - getting screenshots from the user into the repo, the screenshot request that ends every README
   change, image link checks, and form-field tables
@@ -13,8 +13,8 @@ Handoff: `next: done`.
 
 **Concept.** A README is often where the reader follows steps, and its pictures have to come from the user's own
 screens. This skill gets those pictures into the repo and keeps the links working. What the steps say, how the reader
-recovers, and which visual each step gets belong to [[instructions]]. Prompts that could cross a trust boundary:
-[[trust-boundaries]]. Prose: [[writing]]. Mermaid style: [[artifacts]].
+recovers, and which visual each step gets belong to [[writing/instructions]]. Prompts that could cross a trust boundary:
+[[trust-boundaries]]. Prose: [[writing/prose]]. Mermaid style: [[artifacts]].
 
 ## Form-field tables
 
@@ -67,4 +67,4 @@ needs no list.
 - Steps that moved: diagrams and cross-references ("step 6") updated too.
 - No placeholder images or TODO captions left in the file.
 - This list doesn't cover step wording, recovery, or the choice of visual. Those are checked by whoever writes the
-  steps, following [[instructions]].
+  steps, following [[writing/instructions]].

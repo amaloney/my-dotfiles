@@ -29,15 +29,17 @@ Rules for multi-agent pipelines. The main agent is an orchestrator only.
 
 Handoff edges (`next:`) form a DAG. Reference links (`[[...]]`) transfer no control and are unconstrained.
 
-| Rank | Stage         | Skills                                                                                                                                                                                                                                                                                                                                    |
-| ---- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0    | route         | `python`, `rust`, `windows`, `conda`                                                                                                                                                                                                                                                                                                      |
-| 1    | diagnose/plan | `debugging`, `writing-plans`, `research`, `code-index`, `python/repo-init`, `python/pixi-migration-reference`, `python/modern-tooling`, `rust/recon`, `rust/repo-init`, `rust/tooling`                                                                                                                                    |
-| 2    | create        | `python/naming`, `python/structure`, `python/security`, `rust/style`, `rust/types`, `rust/naming`, `rust/structure`, `rust/errors`, `rust/org`, `rust/security`, `test-driven-development`, `bash-shell`, `artifacts`, `accessibility`, `windows/*`, `conda/*` |
-| 3    | audit         | `bug`, `ast-check`                                                                                                                                                                                                                                                                                                                        |
-| 4    | hygiene       | `code-hygiene`, `discouraged-patterns`, `rust/violations`                                                                                                                                                                                                                                                                                 |
-| 5    | test          | `python/testing`, `python/test-gen`, `python/conftest`, `python/mocking`, `python/property-testing`, `python/async-testing`, `rust/testing`, `rust/test-gen`, `rust/property-testing`, `windows/dotnet-testing`, `build-watch-fix`                                                                                          |
-| 6    | verify/ship   | `verify`, `git-commit`                                                                                                                                                                                                                                                                                                                    |
+<!-- prettier-ignore-start -->
+| Rank | Stage | Skills |
+| --- | --- | --- |
+| 0 | route | `python`, `rust`, `windows`, `conda` |
+| 1 | diagnose/plan | `debugging`, `planning`, `research`, `code-index`, `python/repo-init`, `python/pixi-migration-reference`, `python/modern-tooling`, `rust/recon`, `rust/repo-init`, `rust/tooling` |
+| 2 | create | `python/naming`, `python/structure`, `python/security`, `rust/style`, `rust/types`, `rust/naming`, `rust/structure`, `rust/errors`, `rust/org`, `rust/security`, `test-driven-development`, `bash-shell`, `artifacts`, `accessibility`, `windows/*`, `conda/*` |
+| 3 | audit | `bug`, `ast-check` |
+| 4 | hygiene | `code-hygiene`, `discouraged-patterns`, `rust/violations` |
+| 5 | test | `python/testing`, `python/test-gen`, `python/conftest`, `python/mocking`, `python/property-testing`, `python/async-testing`, `rust/testing`, `rust/test-gen`, `rust/property-testing`, `windows/dotnet-testing`, `build-watch-fix` |
+| 6 | verify/ship | `verify`, `git-commit` |
+<!-- prettier-ignore-end -->
 
 Rules:
 

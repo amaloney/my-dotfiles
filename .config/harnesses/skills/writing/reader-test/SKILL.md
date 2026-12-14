@@ -1,5 +1,5 @@
 ---
-name: reader-test
+name: writing/reader-test
 description:
   Test any text written for people (a guide, report, README, dialog copy) with subagent personas who stop at the first
   confusion - a stop is the text's failure
@@ -20,7 +20,7 @@ adds nothing and hides where the confusion was: a persona may grumble, but what 
 <!-- prettier-ignore-start -->
 | # | Rule | Check |
 | --- | --- | --- |
-| R1 | Build each persona from the audience block's `limits` and `knows` ([[writing]] `references/audience.md`): age, eyesight, color vision, hands, tech comfort, tools they lack | Each persona's brief names at least two real limits |
+| R1 | Build each persona from the audience block's `limits` and `knows` ([[writing/audience]]): age, eyesight, color vision, hands, tech comfort, tools they lack | Each persona's brief names at least two real limits |
 | R2 | Vary the personas (newcomer, skeptic, rushed, and someone with each sensory or motor limit the audience has) | No two personas in a round share the same set of limits |
 | R3 | Give each persona only the artifact as the reader gets it (the PDF, the rendered page) and the persona brief. No coaching on the content | The prompt holds a path and a persona, nothing about what the text says |
 | R4 | Read in order, in small chunks; **stop at the first point of confusion**: an undefined word, an unclear step, a picture that doesn't match its text, a dead end | The report names one stopping point |

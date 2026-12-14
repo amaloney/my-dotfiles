@@ -10,28 +10,26 @@ short; the topic notes carry the exact claims.
 | --- | --- | --- | --- | --- |
 | P01 | Binary contrast (negative parallelism) | "It's not just a feature, it's a new way to work." / "This isn't about speed. It's about trust." | "Shared drafts are out today." | C: wikipedia-ai-writing; A context: reinhart2024style |
 | P02 | Staged run-up, throat clearing | "Here's the thing." / "It's worth noting that..." / "Let's dive in." | Start with the claim | C: wikipedia-ai-writing, humanizer |
-| P03 | Reflexive transitions and section summaries | "In conclusion," / "The key takeaway is" / "That said," at every paragraph head | Delete; let order carry the logic | C: wikipedia-ai-writing; B: herbold2023essays |
+| P03 | Reflexive transitions and section summaries | "In conclusion," / "The key takeaway is" / "That confirms X" / "That said," at every paragraph head | Delete; let order carry the logic | C: wikipedia-ai-writing; B: herbold2023essays |
 | P04 | Forced triads, rule of three | "faster, cleaner, and more reliable" where two items carry the point | Use the count the content needs | C: wikipedia-ai-writing ("LLMs overuse the rule of three") |
 | P05 | Inflated significance, trailing analysis | "marking a pivotal moment", "highlighting the importance of X" | Keep the fact, drop the significance clause | C: wikipedia-ai-writing, humanizer |
 | P06 | Vague attribution | "Experts agree", "studies show", "industry reports suggest" | Name the source, or flag `[unsourced]` | C: wikipedia-ai-writing; A: ji2023hallucination |
 | P07 | Overused vocabulary | delve, intricate, underscore, pivotal, robust, leverage, seamless, tapestry, landscape, testament | The plain word, or delete the sentence | A: kobak2024excess, juzek2024delve; caution A: elattar2026features |
 | P08 | Nominalization, noun piles | "the implementation of the optimization of throughput" | "we optimized throughput" | B: reinhart2024style, herbold2023essays |
 | P09 | Em dash pile-up | "the plan—which we revised—failed" on every other line | Comma, colon, period, parentheses | A: freeburg2026markdown, czuma2026medrxiv, czuma2026congress |
-| P10 | Markdown residue in prose | Bold scatter, bullets for a single sentence, inline-header lists, Title Case headings | Plain sentences; lists only for parallel items | A: freeburg2026markdown; C: wikipedia-ai-writing |
-| P11 | Heading overuse, outline shape | H2 for every paragraph; "Challenges and Future Directions" endings | One heading per two or more paragraphs of substance; delete decorative headings | C: wikipedia-ai-writing, humanizer; A context: freeburg2026markdown |
 | P12 | Sentence-length monotony | Four sentences in a row of 14-16 words | Split long ones, merge short ones where meaning allows | B: munoz2023contrasting |
 | P13 | Sycophancy and chatbot residue | "Great question!", "You're absolutely right", "I hope this helps" | Delete the wrapper | A: sharma2023sycophancy, cheng2025elephant |
 | P14 | Stacked hedges | "could potentially possibly be argued" | Keep the one hedge the evidence supports | C: humanizer |
 | P15 | False ranges | "from onboarding to advocacy" with no real scale | List the items or name the span | C: humanizer |
-| P16 | Dramatic fragments, one-line closers | "Let that sink in." / "Speed. That's the tradeoff." | Merge into the claim or cut | C: wikipedia-ai-writing, stop-slop |
-| P17 | Writing about the document | "This section will explore...", "The table below compares..." | State the content directly | C: humanizer |
+| P16 | Dramatic fragments, one-line closers | "Let that sink in." / "Speed. That's the tradeoff." / "Ultimately, it's about trust." / "And that changes everything." / rapid-fire short sentences for false decisiveness | Merge into the claim or cut | C: wikipedia-ai-writing, stop-slop |
 | P18 | Re-explaining what the reader knows | Restating the question; defining terms the audience block says they know | Cut to what the audience lacks | C: humanizer; A: rooein2023audience |
 | P19 | Character residue | Curly quotes, stray markdown, emoji bullets, non-breaking spaces | Normalize to the document's convention | C: humanizer (weak alone) |
 | P20 | Buried command | "Before a customer call, learn the verdict on each difference and the line to say for each." | "Learn each verdict before a customer call. Have the line to say for each ready." | H: house rule; S: iso24495 |
 | P21 | Compound-complex sentence | One sentence with a fronted clause, two coordinated actions, and a trailing relative clause | Split into two or three sentences, one action each | H: house rule; S: iso24495 |
-| P22 | Document talk and audience definition | "This guide is for new sales engineers. We assume you know what Python is. Before a call, learn the verdict..." | Open with the finding about the subject; delete the reader definitions and usage instructions | H: house rule |
-| P23 | Audience or genre in the title | "Backup tool A vs tool B for restoring lost files: a support engineer guide" | Name the subject or the finding: "Backup tool A leads tool B on public proof for file restores" | H: house rule |
 <!-- prettier-ignore-end -->
+
+Document-level patterns P10, P11, P17, P22, and P23 are defined in [[writing/structure]]. The linter reports them
+alongside these.
 
 ## Commands and sentence shape
 
@@ -53,50 +51,11 @@ gives the team time to prepare" becomes "We scheduled the migration for January.
 time to prepare." [iso24495] covers short sentences and one idea per sentence at the guideline level; the
 compound-complex ceiling itself is our convention, reported with tier H.
 
-## No document talk
-
-A report exists to say something about its subject. The first paragraph carries the finding; it never explains the
-document, defines the reader, or tells the audience how to prepare. The audience block is an input to the writing, never
-content inside it.
-
-Before (opening of a comparison report):
-
-> Backup tool A is ahead of tool B on public proof, and tool B claims faster restores that no public source yet backs.
-> Before a support call, learn the verdict on each of the 11 differences (section 2) and the line to say for each
-> (section 3). Where our sources are silent or conflict, use the holding line ("let me confirm with our product team")
-> instead of improvising.
-
-> This guide is for new support engineers who will hear about tool A in conversations. Tool A is a backup service that
-> publishes its restore tests. We assume you know what a backup is and that rsync copies files. We explain each storage
-> term in plain words where it first appears and again in the glossary (section 8). Section 2 also lists the terms its
-> tables use. Sections 4 to 7 hold the evidence, for when someone asks how we know.
-
-After:
-
-> Backup tool A is ahead of tool B on public proof, and tool B claims faster restores that no public source yet backs.
-> The comparison below grades every claim by what a reader can check.
-
-The first paragraph answers the report's question. The reading instructions and the reader assumptions are gone; if the
-author needs them, they belong in a separate note the reader can open, not in the report.
-
-## Titles
-
-A title names the subject or the finding. It never names the audience, the genre, or the reader's relationship to the
-text: no "for sales engineers", no "a guide", no "what you need to know". The audience block already decided who reads
-it; repeating that decision in the title pushes the subject aside.
-
-Before: "Backup tool A vs tool B for restoring lost files: a support engineer guide"
-
-After: "Backup tool A leads tool B on public proof for file restores"
-
-When the finding is contested, use the subject: "Backup tool A vs tool B: public proof for file restores". Both answer
-what the report is about; neither addresses the reader.
-
 ## Act on one sighting
 
-P01-P07, P09-P11, P13, P20-P23. These either damage comprehension (P01, P03, P06), mislead or waste the reader's time
-(P05, P06, P13, P22, P23), carry corpus-level evidence of model default (P07, P09, P10), or are mechanical conventions
-with a single correct outcome (P20, P21).
+P01-P07, P09, P13, P20, P21 here, and P10, P11, P22, P23 in [[writing/structure]]. These either damage comprehension
+(P01, P03, P06), mislead or waste the reader's time (P05, P06, P13, P22, P23), carry corpus-level evidence of model
+default (P07, P09, P10), or are mechanical conventions with a single correct outcome (P20, P21).
 
 ## Act only with a second signal in the same passage
 
@@ -112,10 +71,11 @@ deliberate. Preserve any em dash, heading, or three-item list the author explici
 
 Use as a frequency signal, not a ban: delve, intricate, underscore, pivotal, robust, leverage, seamless, tapestry,
 landscape, testament, showcase, foster, navigate, meticulous, multifaceted, holistic, crucial, realm, nuanced,
-paramount, embark, journey, testament. [kobak2024excess] measures abrupt post-ChatGPT frequency jumps for such style
-words in 15M PubMed abstracts (13.5% lower bound for 2024 abstracts, up to 40% in some subcorpora); [juzek2024delve]
-isolates 21 focal words and finds model tests consistent with RLHF as a cause. The list dates: treat it as evidence
-about the past, not a permanent ban list.
+paramount, embark, journey, empowers, dig into, certainly, absolutely, indeed. In an agent's chat reply these words are
+banned outright ([[writing/chat]]). [kobak2024excess] measures abrupt post-ChatGPT frequency jumps for such style words
+in 15M PubMed abstracts (13.5% lower bound for 2024 abstracts, up to 40% in some subcorpora); [juzek2024delve] isolates
+21 focal words and finds model tests consistent with RLHF as a cause. The list dates: treat it as evidence about the
+past, not a permanent ban list.
 
 ## Rules with catalog-only evidence
 

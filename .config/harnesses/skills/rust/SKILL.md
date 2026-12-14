@@ -85,7 +85,7 @@ Clippy is the checker. Mapping: [[ast-check]] (`references/rust-clippy.md`).
 **Orchestration**: "orchestrate"/"fan-out" OR plan ≥3 tasks → subagent-per-task with reviewers. <3 tasks or trivial →
 native (state reason).
 
-**Plan precondition**: verify tasks have pipeline stage annotations ([[writing-plans]]). Missing → annotate or return.
+**Plan precondition**: verify tasks have pipeline stage annotations ([[planning]]). Missing → annotate or return.
 
 **Reviewers**: disprove-first. Prompt: "Assume wrong. Hunt [[rust/structure]], [[rust/naming]], [[rust/types]],
 [[rust/errors]]. Report file:line." No findings → show why.

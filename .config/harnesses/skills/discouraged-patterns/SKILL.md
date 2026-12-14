@@ -49,7 +49,7 @@ docstrings) even where they do nothing.
 **Rule**: Ask how it could fail and what the caller sees when it does.
 
 When the caller is a person (dialog, error message, CLI output), the message is part of the failure path: apply
-[[ui-messages]] M1–M8.
+[[writing/ui-messages]] M1–M8.
 
 ## Duplication
 

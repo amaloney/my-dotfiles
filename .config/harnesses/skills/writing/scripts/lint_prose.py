@@ -3,7 +3,7 @@
 Usage: python3 lint_prose.py PATH [--json] [--strict] [--max-dash-density N]
 
 Findings are candidates for a human or calling agent to judge, not verdicts.
-Pattern ids refer to references/patterns.md. Exit status is 0 unless --strict is
+Pattern ids refer to ../prose/references/patterns.md and ../structure/SKILL.md. Exit status is 0 unless --strict is
 given and a high-tier pattern fires.
 """
 
@@ -240,6 +240,14 @@ class Result(TypedDict):
 
 
 def is_heading(line: str) -> bool:
+    """Treat short numbered lines as headings too, since plain-text reports number sections without ``#``.
+
+    Args:
+        line: One line of the document.
+
+    Returns:
+        True when the line is a markdown heading or a short numbered title without trailing punctuation.
+    """
     stripped = line.strip()
     if not stripped:
         return False
@@ -254,6 +262,14 @@ def is_heading(line: str) -> bool:
 
 
 def sentences(text: str) -> list[str]:
+    """Split on terminal punctuation, masking common abbreviations so "e.g." does not end a sentence.
+
+    Args:
+        text: Prose to split.
+
+    Returns:
+        Non-empty, stripped sentences in document order.
+    """
     protected = text
     for index, abbreviation in enumerate(ABBREVIATIONS):
         protected = protected.replace(abbreviation, f"\x00{index}\x00")
@@ -267,21 +283,46 @@ def sentences(text: str) -> list[str]:
     return restored
 
 
-def line_of(text: str, position: int) -> int:
-    return text.count("\n", 0, position) + 1
-
-
 def excerpt(text: str, start: int, end: int, width: int = 100) -> str:
+    """Return a whitespace-collapsed snippet around a match so findings fit on one report line.
+
+    Args:
+        text: Full document text.
+        start: Match start offset.
+        end: Match end offset.
+        width: Maximum snippet length in characters.
+
+    Returns:
+        The single-line snippet, truncated to ``width``.
+    """
     snippet = text[max(0, start - 20) : min(len(text), end + 40)].replace("\n", " ")
     return re.sub(r"\s+", " ", snippet).strip()[:width]
 
 
 def without_code(text: str) -> str:
+    """Drop fenced and inline code so identifiers like ``my_var`` or ``colour`` do not count as prose.
+
+    Args:
+        text: Markdown document text.
+
+    Returns:
+        The text with fenced blocks and inline code spans removed.
+    """
     fenced = re.sub(r"(?s)^```.*?^```", "", text, flags=re.M)
     return re.sub(r"`[^`\n]*`", "", fenced)
 
 
 def title_span(text: str) -> tuple[str, int, int, int]:
+    """Locate the title so it can be checked for audience framing and excluded from sentence metrics.
+
+    Skips YAML front matter. A short unpunctuated first line is assumed to wrap onto the next line.
+
+    Args:
+        text: Full document text.
+
+    Returns:
+        The title text, its 1-based line number, and its start and end character offsets.
+    """
     lines = text.split("\n")
     offsets: list[int] = []
     running = 0
@@ -303,6 +344,9 @@ def title_span(text: str) -> tuple[str, int, int, int]:
         return lines[index].lstrip("#").strip(), index + 1, start, start + len(lines[index])
     first_line = index + 1
     first = lines[index].strip()
+    # A first line ending in sentence punctuation is prose (a one-line message), not a title.
+    if first.endswith((".", "?", "!")):
+        return "", first_line, start, start
     collected = [first]
     end = offsets[index] + len(lines[index])
     index += 1
@@ -314,19 +358,36 @@ def title_span(text: str) -> tuple[str, int, int, int]:
 
 
 def title_findings(title: str, line: int) -> list[Finding]:
+    """Flag titles that name the audience or the document genre instead of the subject.
+
+    Args:
+        title: Title text from ``title_span``.
+        line: 1-based line number of the title.
+
+    Returns:
+        A single P23 finding, or an empty list.
+    """
     if title and TITLE_AUDIENCE.search(title):
         return [{"id": "P23", "line": line, "excerpt": title[:100]}]
     return []
 
 
 def spelling_findings(text: str) -> list[Finding]:
+    """Flag British spellings because the house style is American English.
+
+    Args:
+        text: Document text with code already removed.
+
+    Returns:
+        One SPELL finding per occurrence, each suggesting the American form.
+    """
     findings: list[Finding] = []
     for british, american in BRITISH_SPELLINGS.items():
         for match in re.finditer(rf"\b{british}\b", text, re.I):
             findings.append(
                 {
                     "id": "SPELL",
-                    "line": line_of(text, match.start()),
+                    "line": text.count("\n", 0, match.start()) + 1,
                     "excerpt": f"{match.group(0)} -> {american}",
                 }
             )
@@ -334,6 +395,15 @@ def spelling_findings(text: str) -> list[Finding]:
 
 
 def phrase_findings(text: str, per_pattern_cap: int = 10) -> list[Finding]:
+    """Match stock phrases per pattern id, capping hits so one noisy pattern cannot bury the rest.
+
+    Args:
+        text: Full document text.
+        per_pattern_cap: Maximum line-level findings kept per pattern id; the remainder collapse into one summary.
+
+    Returns:
+        Findings ordered by pattern id, then line.
+    """
     findings: list[Finding] = []
     for pattern_id, patterns in PHRASES.items():
         hits: list[Finding] = []
@@ -342,7 +412,7 @@ def phrase_findings(text: str, per_pattern_cap: int = 10) -> list[Finding]:
                 hits.append(
                     {
                         "id": pattern_id,
-                        "line": line_of(text, match.start()),
+                        "line": text.count("\n", 0, match.start()) + 1,
                         "excerpt": excerpt(text, match.start(), match.end()),
                     }
                 )
@@ -356,6 +426,14 @@ def phrase_findings(text: str, per_pattern_cap: int = 10) -> list[Finding]:
 
 
 def watch_word_findings(text: str) -> tuple[dict[str, int], list[Finding]]:
+    """Count watch words; a single use is normal, so only repeats (or the strongest tells) are flagged.
+
+    Args:
+        text: Full document text.
+
+    Returns:
+        Per-word counts for metrics, and P07 findings for flagged words sorted by count.
+    """
     counts: dict[str, int] = {}
     for word in WATCH_WORDS:
         found = re.findall(rf"\b{word}\b", text, re.I)
@@ -372,6 +450,14 @@ def watch_word_findings(text: str) -> tuple[dict[str, int], list[Finding]]:
 
 
 def structure_findings(text: str) -> tuple[list[Finding], int]:
+    """Flag thin sections (over-headed documents) and bold inline-header bullets.
+
+    Args:
+        text: Full document text.
+
+    Returns:
+        P11 and P10 findings, and the total heading count for metrics.
+    """
     findings: list[Finding] = []
     lines = text.split("\n")
     headings = [(number, line) for number, line in enumerate(lines, 1) if is_heading(line)]
@@ -405,6 +491,14 @@ def structure_findings(text: str) -> tuple[list[Finding], int]:
 
 
 def em_dash_metrics(text: str) -> tuple[int, float]:
+    """Count em dashes, ignoring markdown table rules whose ``---`` would otherwise inflate the count.
+
+    Args:
+        text: Full document text.
+
+    Returns:
+        The em dash count and the density per 1000 words.
+    """
     prose = "\n".join(line for line in text.split("\n") if not TABLE_RULE.match(line))
     count = len(re.findall(r"—|\s---\s", prose))
     words = max(len(re.findall(r"\b[\w'-]+\b", text)), 1)
@@ -412,6 +506,14 @@ def em_dash_metrics(text: str) -> tuple[int, float]:
 
 
 def monotony(sentence_list: list[str]) -> int:
+    """Count sliding windows of four sentences whose lengths sit within 20% (or two words) of each other.
+
+    Args:
+        sentence_list: Sentences in document order.
+
+    Returns:
+        The number of similar-length windows; overlapping windows each count.
+    """
     lengths = [len(re.findall(r"\b[\w'-]+\b", sentence)) for sentence in sentence_list]
     runs = 0
     for start in range(len(lengths) - 3):
@@ -423,6 +525,16 @@ def monotony(sentence_list: list[str]) -> int:
 
 
 def compound_complex(sentence: str) -> bool:
+    """Judge whether a sentence stacks enough clauses to be hard to parse.
+
+    Table rows and column-aligned text are skipped because the sentence splitter merges them into long pseudo-sentences.
+
+    Args:
+        sentence: One sentence.
+
+    Returns:
+        True when the sentence is very long or stacks subordinate and coordinate clauses.
+    """
     if "|" in sentence or len(re.findall(r" {3,}", sentence)) >= 2:
         return False
     words = len(re.findall(r"\b[\w'-]+\b", sentence))
@@ -434,6 +546,14 @@ def compound_complex(sentence: str) -> bool:
 
 
 def shape_findings(sentence_list: list[str]) -> list[Finding]:
+    """Report compound-complex sentences, capped at ten to keep the report readable.
+
+    Args:
+        sentence_list: Sentences in document order.
+
+    Returns:
+        Up to ten P21 findings.
+    """
     findings: list[Finding] = []
     for sentence in sentence_list:
         if compound_complex(sentence):
@@ -443,6 +563,15 @@ def shape_findings(sentence_list: list[str]) -> list[Finding]:
 
 
 def lint(path: Path, max_dash_density: float) -> Result:
+    """Run every check on one file; the title is excluded from sentence metrics so it does not skew lengths.
+
+    Args:
+        path: Prose file to scan.
+        max_dash_density: Em dashes per 1000 words above which P09 fires.
+
+    Returns:
+        The file path, document metrics, and findings sorted with line-level findings first.
+    """
     text = path.read_text(encoding="utf-8", errors="replace")
     title, title_line, title_start, title_end = title_span(text)
     body = text[:title_start] + "\n" + text[title_end:]
@@ -502,6 +631,7 @@ def lint(path: Path, max_dash_density: float) -> Result:
 
 
 def main() -> None:
+    """Command-line entry point; exits 1 under ``--strict`` when an act-now finding fires."""
     parser = argparse.ArgumentParser(description="Scan prose for candidate LLM tells.")
     parser.add_argument("path", type=Path)
     parser.add_argument("--json", action="store_true")

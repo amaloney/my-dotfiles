@@ -76,4 +76,4 @@ rg -n 'format!\(\s*"(SELECT|INSERT|UPDATE|DELETE)' --type rust
 rg -n '\bas (u8|u16|u32|i32|usize)\b' --type rust            # truncating casts to review
 ```
 
-[[rust/errors]] [[debugging/references/rust]]
+[[rust/errors]] [debugging: Rust](../../debugging/references/rust.md)
