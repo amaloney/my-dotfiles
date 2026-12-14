@@ -4,6 +4,7 @@ dependencies:
   - pip>=26
 
   # harnesses
+  - kilo
   - nltk
   - sentence-transformers
   - pip:

@@ -1,0 +1,45 @@
+channels:
+  - defaults
+default_channels:
+  - https://repo.anaconda.com/pkgs/main
+
+# Basic Conda Configuration
+pkgs_dirs:
+  - ./.conda/pkgs
+
+# Network Configuration
+local_repodata_ttl: 1
+
+# Solver Configuration
+solver: rattler
+auto_update_conda: false
+
+# Package Linking and Install-time Configuration
+always_copy: true
+
+# Conda-build Configuration
+anaconda_upload: false
+
+# Output, Prompt, and Flow Control Configuration
+always_yes: true
+auto_activate: false
+changeps1: false
+notify_outdated_conda: false
+report_errors: false
+show_channel_urls: true
+number_channel_notices: 0
+
+# Plugin Configuration
+plugins:
+  anaconda_channel_guide: true
+  anaconda_telemetry: false
+  auto_accept_tos: true
+  conda_pypi_pip_warning: false
+  self_permanent_packages: []
+
+# Telemetry
+anaconda_anon_usage: false
+anaconda_heartbeat: false
+
+# CLI
+update_modifier: freeze_installed

@@ -84,7 +84,7 @@ vim.opt.ruler = true
 vim.opt.number = true
 vim.opt.numberwidth = 4
 vim.opt.signcolumn = "yes"
-vim.opt.colorcolumn = { 121 }
+vim.opt.colorcolumn = "121"
 vim.opt.showmatch = true
 vim.opt.showtabline = 2
 
