@@ -273,7 +273,7 @@ if ($name.Contains('needle')) { }
 if ($name -match '^prefix') { }
 ```
 
-## Docker Testing
+## Container Testing
 
 Test scripts on PowerShell without a Windows machine:
 

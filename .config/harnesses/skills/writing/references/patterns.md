@@ -30,7 +30,7 @@ short; the topic notes carry the exact claims.
 | P20 | Buried command | "Before a customer call, learn the verdict on each difference and the line to say for each." | "Learn each verdict before a customer call. Have the line to say for each ready." | H: house rule; S: iso24495 |
 | P21 | Compound-complex sentence | One sentence with a fronted clause, two coordinated actions, and a trailing relative clause | Split into two or three sentences, one action each | H: house rule; S: iso24495 |
 | P22 | Document talk and audience definition | "This guide is for new sales engineers. We assume you know what Python is. Before a call, learn the verdict..." | Open with the finding about the subject; delete the reader definitions and usage instructions | H: house rule |
-| P23 | Audience or genre in the title | "Chainguard vs Anaconda for fixing vulnerable Python packages: a sales engineer guide" | Name the subject or the finding: "Chainguard leads Anaconda on public proof for vulnerable Python fixes" | H: house rule |
+| P23 | Audience or genre in the title | "Backup tool A vs tool B for restoring lost files: a support engineer guide" | Name the subject or the finding: "Backup tool A leads tool B on public proof for file restores" | H: house rule |
 <!-- prettier-ignore-end -->
 
 ## Commands and sentence shape
@@ -39,9 +39,9 @@ A command earns its force from the first word. Two rules follow from that, and b
 
 1. Lead with the verb. Move conditions, timing, and audience qualifiers after the action, or cut them. The reader who
    stops after the first clause still has the instruction.
-2. One action per sentence. Coordination joins actions of equal weight; subordination carries one dependency. A
-   sentence that stacks a fronted clause, two coordinated actions, and a relative clause makes the reader hold three
-   things before acting. It reads as description, not instruction.
+2. One action per sentence. Coordination joins actions of equal weight; subordination carries one dependency. A sentence
+   that stacks a fronted clause, two coordinated actions, and a relative clause makes the reader hold three things
+   before acting. It reads as description, not instruction.
 
 Before: "Before a customer call, learn the verdict on each of the 11 differences (section 2) and the line to say for
 each (section 3)."
@@ -61,21 +61,20 @@ content inside it.
 
 Before (opening of a comparison report):
 
-> Chainguard is ahead of Anaconda on public proof, and Anaconda claims a wider reach that no public source yet backs.
-> Before a customer call, learn the verdict on each of the 11 differences (section 2) and the line to say for each
+> Backup tool A is ahead of tool B on public proof, and tool B claims faster restores that no public source yet backs.
+> Before a support call, learn the verdict on each of the 11 differences (section 2) and the line to say for each
 > (section 3). Where our sources are silent or conflict, use the holding line ("let me confirm with our product team")
 > instead of improvising.
 
-> This guide is for new Anaconda sales engineers who will meet Chainguard in customer conversations. Chainguard is a
-> competitor that sells fixed, security-patched Python packages. We assume you know what Python is and that pip and
-> conda install Python packages. We explain each security term in plain words where it first appears and again in the
-> glossary (section 8). Section 2 also lists the terms its tables use. Sections 4 to 7 hold the evidence, for when
-> someone asks how we know.
+> This guide is for new support engineers who will hear about tool A in conversations. Tool A is a backup service that
+> publishes its restore tests. We assume you know what a backup is and that rsync copies files. We explain each storage
+> term in plain words where it first appears and again in the glossary (section 8). Section 2 also lists the terms its
+> tables use. Sections 4 to 7 hold the evidence, for when someone asks how we know.
 
 After:
 
-> Chainguard is ahead of Anaconda on public proof, and Anaconda claims a wider reach that no public source yet backs.
-> The comparison below grades every claim by what a customer can check.
+> Backup tool A is ahead of tool B on public proof, and tool B claims faster restores that no public source yet backs.
+> The comparison below grades every claim by what a reader can check.
 
 The first paragraph answers the report's question. The reading instructions and the reader assumptions are gone; if the
 author needs them, they belong in a separate note the reader can open, not in the report.
@@ -86,18 +85,18 @@ A title names the subject or the finding. It never names the audience, the genre
 text: no "for sales engineers", no "a guide", no "what you need to know". The audience block already decided who reads
 it; repeating that decision in the title pushes the subject aside.
 
-Before: "Chainguard vs Anaconda for fixing vulnerable Python packages: a sales engineer guide"
+Before: "Backup tool A vs tool B for restoring lost files: a support engineer guide"
 
-After: "Chainguard leads Anaconda on public proof for vulnerable Python fixes"
+After: "Backup tool A leads tool B on public proof for file restores"
 
-When the finding is contested, use the subject: "Chainguard vs Anaconda: public proof for vulnerable Python fixes". Both
-answer what the report is about; neither addresses the reader.
+When the finding is contested, use the subject: "Backup tool A vs tool B: public proof for file restores". Both answer
+what the report is about; neither addresses the reader.
 
 ## Act on one sighting
 
-P01-P07, P09-P11, P13, P20-P23. These either damage comprehension (P01, P03, P06, P08), mislead or waste the reader's
-time (P05, P06, P13, P22, P23), carry corpus-level evidence of model default (P07, P09, P10), or are mechanical
-conventions with a single correct outcome (P20, P21).
+P01-P07, P09-P11, P13, P20-P23. These either damage comprehension (P01, P03, P06), mislead or waste the reader's time
+(P05, P06, P13, P22, P23), carry corpus-level evidence of model default (P07, P09, P10), or are mechanical conventions
+with a single correct outcome (P20, P21).
 
 ## Act only with a second signal in the same passage
 
@@ -120,13 +119,13 @@ about the past, not a permanent ban list.
 
 ## Rules with catalog-only evidence
 
-P01, P04, P11 and parts of P02, P05, P06 appear in practitioner catalogs ([wikipedia-ai-writing], humanizer,
-stop-slop) with no controlled measurement in our search. Use them, but in the findings table mark the evidence tier as
-C. The same caution applies in reverse: absence of a citation is not absence of a problem.
+P01, P04, P11 and parts of P02, P05, P06 appear in practitioner catalogs ([wikipedia-ai-writing], humanizer, stop-slop)
+with no controlled measurement in our search. Use them, but in the findings table mark the evidence tier as C. The same
+caution applies in reverse: absence of a citation is not absence of a problem.
 
 ## Spelling convention
 
-US English is a house rule, not an AI tell: color, recognize, catalog, analyze, nominalization, center, license,
-toward, modeled, labeled. The linter reports British variants as `SPELL` findings, and the rule reaches code
-identifiers and filenames because mixed spellings read as carelessness even when every sentence is clean. No research
-source backs this row; report it as a house convention, not as evidence.
+US English is a house rule, not an AI tell: color, recognize, catalog, analyze, nominalization, center, license, toward,
+modeled, labeled. The linter reports British variants as `SPELL` findings, and the rule reaches code identifiers and
+filenames because mixed spellings read as carelessness even when every sentence is clean. No research source backs this
+row; report it as a house convention, not as evidence.

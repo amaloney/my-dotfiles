@@ -89,45 +89,44 @@ After:
 
 > Learn the verdict of each difference before a customer call. Have the line to say for each ready.
 
-Edits: the condition moves behind the action; the second action becomes its own sentence; the section numbers go
-because the reader is already in the document. A reader who stops after the first clause still has the instruction.
+Edits: the condition moves behind the action; the second action becomes its own sentence; the section numbers go because
+the reader is already in the document. A reader who stops after the first clause still has the instruction.
 
 ## 6. Opening that addresses the reader instead of the subject (P22, P20, P17)
 
 Before:
 
-> Chainguard is ahead of Anaconda on public proof, and Anaconda claims a wider reach that no public source yet backs.
-> Before a customer call, learn the verdict on each of the 11 differences (section 2) and the line to say for each
+> Backup tool A is ahead of tool B on public proof, and tool B claims faster restores that no public source yet backs.
+> Before a support call, learn the verdict on each of the 11 differences (section 2) and the line to say for each
 > (section 3). Where our sources are silent or conflict, use the holding line ("let me confirm with our product team")
 > instead of improvising.
 >
-> This guide is for new Anaconda sales engineers who will meet Chainguard in customer conversations. Chainguard is a
-> competitor that sells fixed, security-patched Python packages. We assume you know what Python is and that pip and
-> conda install Python packages. We explain each security term in plain words where it first appears and again in the
-> glossary (section 8). Section 2 also lists the terms its tables use. Sections 4 to 7 hold the evidence, for when
-> someone asks how we know.
+> This guide is for new support engineers who will hear about tool A in conversations. Tool A is a backup service that
+> publishes its restore tests. We assume you know what a backup is and that rsync copies files. We explain each storage
+> term in plain words where it first appears and again in the glossary (section 8). Section 2 also lists the terms its
+> tables use. Sections 4 to 7 hold the evidence, for when someone asks how we know.
 
 After:
 
-> Chainguard is ahead of Anaconda on public proof, and Anaconda claims a wider reach that no public source yet backs.
-> Chainguard publishes a process article, documentation, and a way to check how each file was built; Anaconda publishes
+> Backup tool A is ahead of tool B on public proof, and tool B claims faster restores that no public source yet backs.
+> Tool A publishes a restore-test report, documentation, and a way to verify each backup's checksums; tool B publishes
 > one product page and one press release. Where the sources are silent or conflict, the comparison marks the claim as
 > stated only, never as documented.
 
 Edits: the first sentence already carried the finding, so it stays and the reader instructions leave (P22, P20). The
 second paragraph defined the audience and narrated the document; it is deleted (P22, P17). The evidence grading stays
 because it is a property of the comparison, not an instruction. The audience block still shaped the wording: plain
-definitions at first use, no security jargon.
+definitions at first use, no storage jargon.
 
 ## 7. Title addressed to the reader (P23)
 
 Before:
 
-> Chainguard vs Anaconda for fixing vulnerable Python packages: a sales engineer guide
+> Backup tool A vs tool B for restoring lost files: a support engineer guide
 
 After:
 
-> Chainguard leads Anaconda on public proof for vulnerable Python fixes
+> Backup tool A leads tool B on public proof for file restores
 
 Edits: the audience leaves the title and the finding takes its place; the genre suffix goes with it. A filename may stay
 descriptive, but the H1 and the document title name the subject or the finding, never the reader.

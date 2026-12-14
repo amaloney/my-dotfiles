@@ -10,8 +10,13 @@ if [[ -z "$cmd" ]]; then
     exit 0
 fi
 
-# Only check commands that invoke python
-if ! echo "$cmd" | grep -qE '(^|[[:space:]/])python[0-9.]*([[:space:]]|$)'; then
+readonly PYTHON_WORD='(^|[[:space:]/])python[0-9.]*([[:space:]]|$)'
+
+# crun runs its arguments in conda, so `crun python …` is the sanctioned route; strip those so only a bare python
+# elsewhere in the command (e.g. `crun ls; python x.py`) still gets checked.
+unwrapped=$(echo "$cmd" | sed -E 's#(^|[[:space:];&|(])([^[:space:];&|()]*/)?crun[[:space:]]+([^[:space:];&|()]*/)?python[0-9.]*([[:space:]]|$)#\1crun-python\4#g')
+
+if ! echo "$unwrapped" | grep -qE "$PYTHON_WORD"; then
     exit 0
 fi
 
@@ -25,11 +30,11 @@ fi
 # Resolve symlinks
 real_python=$(realpath "$python_path" 2>/dev/null || readlink -f "$python_path" 2>/dev/null || echo "$python_path")
 
-# Check if it's a conda-managed Python
+# Installers name their prefix with a version suffix (miniconda3, miniforge3, anaconda3).
 if [[ "$real_python" == *"/conda/"* ]] || \
-   [[ "$real_python" == *"/miniforge/"* ]] || \
-   [[ "$real_python" == *"/anaconda/"* ]] || \
-   [[ "$real_python" == *"/miniconda/"* ]] || \
+   [[ "$real_python" == *"/miniforge"*"/"* ]] || \
+   [[ "$real_python" == *"/anaconda"*"/"* ]] || \
+   [[ "$real_python" == *"/miniconda"*"/"* ]] || \
    [[ "$real_python" == *"/.conda/"* ]]; then
     exit 0
 fi
@@ -41,6 +46,5 @@ fi
 
 # System Python detected
 echo "BLOCKED: System Python detected at $real_python" >&2
-echo "Use 'scripts/crun' or activate a conda environment first." >&2
-echo "Run: conda activate <env> OR use scripts/crun <command>" >&2
+echo "Run it through crun: ~/.config/harnesses/scripts/crun python <args> (or the repo's scripts/crun)." >&2
 exit 2

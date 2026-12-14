@@ -258,6 +258,7 @@ mkdir -p "$KILO_CONFIG_DIR"
 | Python repo bootstrap                         | `skills/python/repo-init`                                         |
 | Rust repo bootstrap                           | `skills/rust/repo-init`                                           |
 | Polars performance/memory rules, DuckDB gate  | `skills/polars`                                                   |
+| README visuals, screenshot requests           | `skills/readme`                                                   |
 
 ## Per-harness duplication
 

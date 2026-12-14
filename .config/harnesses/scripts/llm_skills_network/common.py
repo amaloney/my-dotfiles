@@ -20,7 +20,7 @@ SKILLS_DIR = HARNESS_DIR / "skills"
 VECTORS_DIR = HARNESS_DIR / "vectors"
 AGENTS_MD = HARNESS_DIR / "AGENTS.md"
 CONTRACT_MD = HARNESS_DIR / "handoff-contract.md"
-# Claude's skill sync writes Anthropic skills here; not part of the harness graph
+# Claude's skill sync writes vendor-provided skills here; not part of the harness graph
 SKILLS_SYNCED_DIRNAME = "synced"
 
 LINK_RE = re.compile(r"\[\[([a-z][a-z0-9/_-]*)\]\]")

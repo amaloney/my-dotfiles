@@ -13,6 +13,7 @@ Patterns that score well in RLHF but degrade code quality. Models add the _look_
 docstrings) even where they do nothing.
 
 **Enforcement:**
+
 - **Hook-enforced:** redundant comments (`comment_rule`), redundant docstrings (`docstring_rule`)
 - **Documentation-only:** single-use abstractions, error handling patterns, cross-file duplication
 
@@ -46,6 +47,12 @@ docstrings) even where they do nothing.
 | Catch-and-log without re-raise                      | Re-raise or justify                     |
 
 **Rule**: Ask how it could fail and what the caller sees when it does.
+
+When the caller is a person (dialog, error message, CLI output), what they see must say what happened, why, and what to
+do, with a safe way out, and never steer them across a trust boundary. Don't hard-code an assumed workflow (one flat
+network, one device, one path): log what the code observed and decided, surface likely failures before they happen, and
+let the person choose. Rules S1–S8 with the speaker-app counter-examples: [[writing]]
+`references/guiding-humans.md#software-messages`.
 
 ## Duplication
 
