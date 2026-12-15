@@ -1,14 +1,19 @@
 # ruff: noqa: S101  # pytest asserts are the test idiom
 from __future__ import annotations
 
+import base64
 import json
+import re
+import shutil
 from collections import defaultdict
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
 from llm_skills_network import concept_map
 from llm_skills_network.cli import main
 from llm_skills_network.common import SKILLS_DIR
+from llm_skills_network.concept_map import dot_run, mmdc_render
 
 PLACEHOLDER = "/*__CONCEPT_DATA__*/null"
 
@@ -55,6 +60,39 @@ Details: [the recipe](references/recipe.md).
 """
 
 RECIPE = "# Recipe\n\nSee AL2 for the order.\n"
+
+MERMAID_SOURCE = "graph LR\n  widget --> gadget"
+MERMAID_RECIPE = f"# Recipe\n\n```mermaid \n{MERMAID_SOURCE}\n```\n\n```text\nnot a diagram\n```\n"
+
+
+@dataclass
+class FakeRenderer:
+    """Records each call and returns a recognizable SVG per theme and source."""
+
+    calls: list[tuple[list[str], str]] = field(default_factory=list)
+
+    def __call__(self, sources: list[str], theme: str) -> dict[str, str]:
+        """Stand in for `mmdc_render`.
+
+        Args:
+            sources: Mermaid sources to draw.
+            theme: mmdc theme name.
+
+        Returns:
+            Source to fake SVG text.
+        """
+        self.calls.append((list(sources), theme))
+        return {source: f"<svg>{theme}:{source}</svg>" for source in sources}
+
+
+@pytest.fixture(autouse=True)
+def fake_renderer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FakeRenderer:
+    """Keep every test, including CLI and real-tree smoke tests, off mmdc, dot, and the user's cache."""
+    renderer = FakeRenderer()
+    monkeypatch.setattr(concept_map, "mmdc_render", renderer)
+    monkeypatch.setattr(concept_map, "dot_run", lambda _sources: [])
+    monkeypatch.setattr(concept_map, "MERMAID_CACHE_DIR", tmp_path / "mermaid-cache")
+    return renderer
 
 
 @pytest.fixture
@@ -239,3 +277,202 @@ def test_cli_concept_map(skills_dir: Path, template: Path, tmp_path: Path, monke
     output = tmp_path / "cli.html"
     assert main(["build", "--concept-map", "conda", "--output", str(output)]) == 0
     assert output.is_file()
+
+
+def page_diagrams(page: Path) -> dict:
+    """Pull the inlined diagrams back out of a written page.
+
+    Args:
+        page: Output of `concept_map.render`.
+
+    Returns:
+        The page data's `diagrams` mapping.
+    """
+    payload = page.read_text(encoding="utf-8").split("const data =\n", 1)[1].split("\n;</script>", 1)[0]
+    return json.loads(payload)["diagrams"]
+
+
+def decoded(uri: str) -> str:
+    """Read back an SVG data URI so assertions compare SVG text.
+
+    Args:
+        uri: `data:image/svg+xml;base64,...` URI.
+
+    Returns:
+        The SVG text.
+    """
+    prefix = "data:image/svg+xml;base64,"
+    assert uri.startswith(prefix)
+    return base64.b64decode(uri.removeprefix(prefix)).decode()
+
+
+def test_mermaid_sources_match_template_split() -> None:
+    """Only mermaid openers count; the body is the inner lines, unterminated fences run to the end."""
+    text = "```mermaid\na\nb\n```\n```python\nx\n```\n```mermaid\nlast"
+    assert concept_map.mermaid_sources(text) == ["a\nb", "last"]
+    assert concept_map.mermaid_sources("```mermaidx\na\n```") == []
+
+
+def test_render_embeds_diagrams(skills_dir: Path, template: Path, tmp_path: Path, fake_renderer: FakeRenderer) -> None:
+    """Each theme is one batched renderer call; the page carries both data URIs per source."""
+    (skills_dir / "alpha/one/references/recipe.md").write_text(MERMAID_RECIPE, encoding="utf-8")
+    output = tmp_path / "alpha.html"
+    assert concept_map.render("alpha", output, skills_dir, template, fake_renderer) == 0
+    assert fake_renderer.calls == [([MERMAID_SOURCE], "default"), ([MERMAID_SOURCE], "dark")]
+    diagrams = page_diagrams(output)
+    assert set(diagrams) == {MERMAID_SOURCE}
+    assert decoded(diagrams[MERMAID_SOURCE]["light"]) == f"<svg>default:{MERMAID_SOURCE}</svg>"
+    assert decoded(diagrams[MERMAID_SOURCE]["dark"]) == f"<svg>dark:{MERMAID_SOURCE}</svg>"
+
+
+def test_cache_hit_skips_renderer(
+    skills_dir: Path, template: Path, tmp_path: Path, fake_renderer: FakeRenderer
+) -> None:
+    """A second build reads cached SVGs instead of drawing again."""
+    (skills_dir / "alpha/one/references/recipe.md").write_text(MERMAID_RECIPE, encoding="utf-8")
+    assert concept_map.render("alpha", tmp_path / "first.html", skills_dir, template, fake_renderer) == 0
+    cached = sorted((tmp_path / "mermaid-cache").glob("*.svg"))
+    assert len(cached) == 2
+    fake_renderer.calls.clear()
+    assert concept_map.render("alpha", tmp_path / "second.html", skills_dir, template, fake_renderer) == 0
+    assert fake_renderer.calls == []
+    assert page_diagrams(tmp_path / "second.html") == page_diagrams(tmp_path / "first.html") != {}
+
+
+def test_partial_render_omits_diagram(tmp_path: Path) -> None:
+    """A source drawn in only one theme is left out, so the page falls back to its code block."""
+
+    def light_only(sources: list[str], theme: str) -> dict[str, str]:
+        """Draw only the light theme.
+
+        Args:
+            sources: Mermaid sources to draw.
+            theme: mmdc theme name.
+
+        Returns:
+            Source to SVG text for `default`, nothing for `dark`.
+        """
+        return {source: "<svg/>" for source in sources} if theme == "default" else {}
+
+    data = {"nodes": [{"body": f"```mermaid\n{MERMAID_SOURCE}\n```"}]}
+    assert concept_map.diagram_uris(data, light_only, tmp_path / "cache") == {}
+
+
+def test_missing_mmdc_warns(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    """No mmdc on PATH names the cause and draws nothing."""
+    monkeypatch.setattr(concept_map.shutil, "which", lambda _name: None)
+    assert mmdc_render([MERMAID_SOURCE], "default") == {}
+    assert "mmdc not found" in capsys.readouterr().err
+
+
+DOT_NODE_RE = re.compile(r"^\s*(n\d+) \[width=([\d.]+),")
+DOT_EDGE_RE = re.compile(r'^\s*n\d+ -> n\d+ \[comment="(\d+)"\]')
+
+
+def fake_dot(sources: list[str]) -> list[dict]:
+    """Stand in for `dot_run`: every node on one row, every edge the same short spline.
+
+    Args:
+        sources: DOT texts from `concept_map.dot_source`.
+
+    Returns:
+        Minimal `dot -Tjson` graphs echoing each source's nodes and edges.
+    """
+    graphs = []
+    for source in sources:
+        node_matches = [match for line in source.splitlines() if (match := DOT_NODE_RE.match(line))]
+        edge_matches = [match for line in source.splitlines() if (match := DOT_EDGE_RE.match(line))]
+        objects = [
+            {"name": match[1], "pos": f"{100 * index},50", "width": match[2]}
+            for index, match in enumerate(node_matches)
+        ]
+        edges = [{"comment": match[1], "pos": "e,9,10 1,2 3,4 5,6 7,8"} for match in edge_matches]
+        graphs.append({"objects": objects, "edges": edges})
+    return graphs
+
+
+def test_layout_depths_add_kinds(skills_dir: Path) -> None:
+    """Each depth adds its kinds; edges appear only once both ends are shown."""
+    data = concept_map.extract("alpha", skills_dir)
+    layouts = concept_map.graph_layouts(data, fake_dot)
+    assert set(layouts) == {"1", "2", "3"}
+    for depth, layout in layouts.items():
+        expected = {node["id"] for node in data["nodes"] if concept_map.KIND_DEPTH[node["kind"]] <= int(depth)}
+        assert set(layout["nodes"]) == expected
+        for edge_key in layout["edges"]:
+            source, target, _kind = edge_key.split("\t")
+            assert {source, target} <= expected
+    assert set(layouts["1"]["nodes"]) == {"alpha", "alpha/one", "ext:beta"}
+    assert "example:AL1:0" in layouts["3"]["nodes"]
+    assert "example:AL1:0" not in layouts["2"]["nodes"]
+
+
+def test_layout_edge_keys(skills_dir: Path) -> None:
+    """Keys are source, target, kind joined by tabs, so parallel edges of different kinds stay apart."""
+    layouts = concept_map.graph_layouts(concept_map.extract("alpha", skills_dir), fake_dot)
+    assert "alpha\talpha/one\troutes" in layouts["1"]["edges"]
+    assert "alpha\trule:AL1\tdefines" in layouts["2"]["edges"]
+    assert "example:AL1:0\trule:AL1\tillustrates" in layouts["3"]["edges"]
+
+
+def test_layout_flips_y_and_offsets_to_circle() -> None:
+    """Node x is the circle center at the box's left end; every y is negated; the arrow end point comes last."""
+    nodes = [{"id": "a:b/c", "kind": "rule"}, {"id": "d", "kind": "concept"}]
+    edges = [{"source": "a:b/c", "target": "d", "kind": "cites"}]
+    dot_json = {
+        "objects": [
+            {"name": "n0", "pos": "100,40", "width": "1"},
+            {"name": "n1", "pos": "300,80", "width": "2"},
+        ],
+        "edges": [{"comment": "0", "pos": "s,1,1 e,250,-80 110,40 150,50 200,70 240,80"}],
+    }
+    layout = concept_map.layout_from_dot(dot_json, nodes, edges)
+    assert layout["nodes"] == {"a:b/c": [100 - 36 + 9, -40], "d": [300 - 72 + 22, -80]}
+    assert layout["edges"] == {"a:b/c\td\tcites": [[110, -40], [150, -50], [200, -70], [240, -80], [250, 80]]}
+
+
+def test_dot_source_sizes_boxes_for_labels() -> None:
+    """Box width covers circle, gap, and label text, so dot spaces nodes as the page draws them."""
+    node = {"id": "rule:AL1", "kind": "rule", "short": "x" * 50}
+    label = concept_map.layout_label(node)
+    assert label == "AL1  " + "x" * 33 + "…"
+    width_inches = (2 * 9 + 6 + len(label) * 7.5) / 72
+    assert f"n0 [width={width_inches:.4f}, height={20 / 72:.4f}];" in concept_map.dot_source([node], [])
+
+
+def test_render_omits_layouts_without_dot(skills_dir: Path, template: Path, tmp_path: Path) -> None:
+    """No layouts key means the page hides its Layered button; a working runner fills it."""
+    output = tmp_path / "alpha.html"
+
+    def page_data() -> dict:
+        """Read the inlined map data back from the page.
+
+        Returns:
+            The data object the template receives.
+        """
+        page = output.read_text(encoding="utf-8")
+        return json.loads(page.split("const data =\n", 1)[1].split("\n;</script>", 1)[0])
+
+    assert concept_map.render("alpha", output, skills_dir, template, layout_runner=lambda _sources: []) == 0
+    assert "layouts" not in page_data()
+    assert concept_map.render("alpha", output, skills_dir, template, layout_runner=fake_dot) == 0
+    assert set(page_data()["layouts"]) == {"1", "2", "3"}
+
+
+def test_missing_dot_warns(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    """No dot on PATH names the cause once and lays out nothing."""
+    monkeypatch.setattr(concept_map.shutil, "which", lambda _name: None)
+    assert dot_run(["digraph { a }", "digraph { b }"]) == []
+    assert capsys.readouterr().err.count("dot not found") == 1
+
+
+@pytest.mark.skipif(shutil.which("dot") is None, reason="Graphviz dot not installed")
+def test_real_dot_lays_out_every_node(skills_dir: Path) -> None:
+    """Real dot output parses into a position for every node and a route for every edge."""
+    data = concept_map.extract("alpha", skills_dir)
+    layouts = concept_map.graph_layouts(data, dot_run)
+    deepest = layouts["3"]
+    assert set(deepest["nodes"]) == {node["id"] for node in data["nodes"]}
+    assert len(deepest["edges"]) == len(data["edges"])
+    assert all(len(points) >= 4 for points in deepest["edges"].values())
+    assert all(node_y <= 0 for _node_x, node_y in deepest["nodes"].values())

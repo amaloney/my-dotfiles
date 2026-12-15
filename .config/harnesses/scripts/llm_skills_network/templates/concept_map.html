@@ -109,6 +109,16 @@ aside h3 { font-size: 13px; margin: 16px 0 6px; color: var(--text-secondary); te
 #offerings .hint { color: var(--text-secondary); font-size: 12px; margin-left: 4px; }
 .body { overflow-wrap: break-word; }
 .body pre { background: var(--surface-2); padding: 8px; border-radius: 6px; overflow: auto; font-size: 12px; }
+.body figure.diagram { margin: 8px 0; }
+.body figure.diagram img { display: block; max-width: 100%; height: auto; }
+.body figure.diagram .diagram-dark { display: none; }
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .body figure.diagram .diagram-light { display: none; }
+  :root:where(:not([data-theme="light"])) .body figure.diagram .diagram-dark { display: block; }
+}
+:root[data-theme="dark"] .body figure.diagram .diagram-light { display: none; }
+:root[data-theme="dark"] .body figure.diagram .diagram-dark { display: block; }
+.body figure.diagram summary { cursor: pointer; color: var(--text-secondary); font-size: 12px; }
 .body code { font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; font-size: 12.5px; }
 /* Tables: accessibility skill TB1-TB6. The table keeps display:table (TB3); its wrapper scrolls (TB2). */
 .table-scroll { overflow-x: auto; margin: 6px 0; }
@@ -178,6 +188,7 @@ dl.cells dd { margin: 0; }
     <legend>View</legend>
     <button type="button" id="view-network" aria-pressed="true">Network</button>
     <button type="button" id="view-outline" aria-pressed="false">Outline</button>
+    <button type="button" id="layered" aria-pressed="false" title="Graphviz layered layout, built with the page (L)" hidden>Layered</button>
     <button type="button" id="fit" title="Fit everything in view (F)">Fit</button>
     <button type="button" id="theme" title="Switch light and dark">Theme</button>
   </fieldset>
@@ -251,6 +262,7 @@ const state = {
   selected: null,
   search: "",
   highlight: new Set(),     // ids lit by an offering (path, citers)
+  layered: false,           // positions from the build-time Graphviz layout instead of the force simulation
 };
 
 function isVisible(n) {
@@ -282,6 +294,40 @@ function simNode(n) {
     sim.nodes.set(n.id, s);
   }
   return s;
+}
+
+// ---------- layout: Graphviz layered positions, computed at build time per depth ----------
+const edgeKey = e => `${e.source}\t${e.target}\t${e.kind}`;
+function currentLayout() {
+  return state.layered && data.layouts ? data.layouts[String(Math.min(3, state.depth))] || null : null;
+}
+// Layout nodes are pinned; items outside the depth's layout (expanded, pinned by an offering) stay free.
+function applyLayout() {
+  const layout = currentLayout();
+  for (const [id, s] of sim.nodes) {
+    const pos = layout && layout.nodes[id];
+    if (pos) { s.x = pos[0]; s.y = pos[1]; s.vx = 0; s.vy = 0; s.fixed = true; s.layoutPos = pos; }
+    else if (s.layoutPos) { s.fixed = false; s.layoutPos = null; }
+  }
+}
+// Graphviz splines only fit while both ends sit where Graphviz put them; a dragged end falls back to a line.
+function layoutEdgePath(e, a, b) {
+  const layout = currentLayout(), points = layout && layout.edges[edgeKey(e)];
+  const atLayout = s => s.layoutPos && s.x === s.layoutPos[0] && s.y === s.layoutPos[1];
+  if (!points || !atLayout(a) || !atLayout(b)) return null;
+  const fmt = p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`;
+  let path = "M" + fmt(points[0]), i = 1;
+  for (; i + 3 <= points.length; i += 3) path += `C${fmt(points[i])} ${fmt(points[i + 1])} ${fmt(points[i + 2])}`;
+  for (; i < points.length; i++) path += "L" + fmt(points[i]);
+  return path;
+}
+function setLayered(on) {
+  state.layered = on && Boolean(data.layouts);
+  document.getElementById("layered").setAttribute("aria-pressed", String(state.layered));
+  for (const s of sim.nodes.values()) if (!state.layered && s.layoutPos) { s.fixed = false; s.layoutPos = null; }
+  rebuild();
+  setTimeout(() => fit(), 50);
+  announce(state.layered ? "Layered layout" : "Force layout");
 }
 
 function step(visibleNodes, visibleEdges) {
@@ -391,6 +437,8 @@ function rebuild() {
   visibleEdges = edges.filter(e => ids.has(e.source) && ids.has(e.target) && !state.hiddenEdgeKinds.has(e.kind));
   for (const [id, d] of drawn) if (!ids.has(id)) { d.g.remove(); drawn.delete(id); }
   for (const n of visibleNodes) if (!drawn.has(n.id)) drawNode(n);
+  for (const n of visibleNodes) simNode(n);
+  if (state.layered) applyLayout();
   edgeLayer.replaceChildren();
   for (const e of visibleEdges) drawEdge(e);
   // Tab order follows the outline order: concept, nodes, then their children.
@@ -453,6 +501,8 @@ function render() {
   for (const g of edgeLayer.children) {
     const e = g._edge, a = sim.nodes.get(e.source), b = sim.nodes.get(e.target);
     if (!a || !b) continue;
+    const splined = state.layered && layoutEdgePath(e, a, b);
+    if (splined) { g._line.setAttribute("d", splined); g._hit.setAttribute("d", splined); continue; }
     const rb = kindInfo(byId.get(e.target)).r + degreeBoost(byId.get(e.target)) + 3;
     const dx = b.x - a.x, dy = b.y - a.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
     const ex = b.x - dx / d * rb, ey = b.y - dy / d * rb;
@@ -511,7 +561,7 @@ function startNodeDrag(ev, id) {
     sim.alpha = Math.max(sim.alpha, 0.3); kick();
   }, moved => {
     // A dragged item stays where the reader put it; a plain click selects it and releases any pin.
-    if (!moved) { s.fixed = false; select(id); }
+    if (!moved) { s.fixed = Boolean(s.layoutPos); select(id); }
   });
 }
 svg.addEventListener("pointerdown", ev => {
@@ -829,10 +879,12 @@ function mdBlock(text) {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     if (/^```/.test(line)) {
+      const isMermaid = /^```mermaid\s*$/.test(line);
       const buf = []; i++;
       while (i < lines.length && !/^```/.test(lines[i])) buf.push(lines[i++]);
-      const pre = document.createElement("pre"), code = document.createElement("code");
-      code.textContent = buf.join("\n"); pre.append(code); root.append(pre); continue;
+      const source = buf.join("\n");
+      const diagram = isMermaid && data.diagrams && Object.hasOwn(data.diagrams, source) && data.diagrams[source];
+      root.append(diagram ? mermaidFigure(source, diagram, lastHeading) : codeBlock(source)); continue;
     }
     if (/^<!--.*-->$/.test(line.trim())) continue;
     const heading = line.match(/^(#{1,6})\s+(.*)$/);
@@ -864,6 +916,25 @@ function mdBlock(text) {
     group.forEach((region, index) => region.setAttribute("aria-label", label.replace(", scrolls", `, table ${index + 1} of ${group.length}, scrolls`)));
   }
   return root;
+}
+function codeBlock(source) {
+  const pre = document.createElement("pre"), code = document.createElement("code");
+  code.textContent = source; pre.append(code); return pre;
+}
+// SVGs are pre-rendered at build time (page stays offline); one per theme, CSS shows the matching one.
+// The hidden twin is display:none, so screen readers meet one image plus the source.
+function mermaidFigure(source, diagram, heading) {
+  const figure = document.createElement("figure"); figure.className = "diagram";
+  for (const theme of ["light", "dark"]) {
+    const img = document.createElement("img");
+    img.className = "diagram-" + theme; img.src = diagram[theme];
+    img.alt = (heading ? heading + ": " : "") + "diagram; its mermaid source follows";
+    figure.append(img);
+  }
+  const details = document.createElement("details"), summary = document.createElement("summary");
+  summary.textContent = "Mermaid source"; details.append(summary, codeBlock(source));
+  figure.append(details);
+  return figure;
 }
 // Short code cells (IDs, source letters) never wrap; long text wraps at spaces only (TB1).
 const SHORT_CELL = 8;
@@ -1051,6 +1122,8 @@ function setView(which) {
   if (!outline) setTimeout(() => fit(), 50);
 }
 document.getElementById("fit").addEventListener("click", () => fit());
+document.getElementById("layered").hidden = !data.layouts;
+document.getElementById("layered").addEventListener("click", () => setLayered(!state.layered));
 document.getElementById("theme").addEventListener("click", () => {
   const root = document.documentElement;
   const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
@@ -1061,6 +1134,7 @@ document.addEventListener("keydown", ev => {
   if (ev.key === "/") { ev.preventDefault(); searchBox.focus(); }
   else if (ev.key === "Escape") { state.focus = null; state.pinnedVisible.clear(); clearSelection(); rebuild(); }
   else if (ev.key === "f" || ev.key === "F") fit();
+  else if (ev.key === "l" || ev.key === "L") setLayered(!state.layered);
   else if (["1", "2", "3"].includes(ev.key)) { state.depth = Number(ev.key); syncDepth(); rebuild(); }
 });
 
