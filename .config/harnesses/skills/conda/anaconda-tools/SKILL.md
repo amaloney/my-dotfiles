@@ -1,5 +1,5 @@
 ---
-name: conda-anaconda-tools
+name: conda/anaconda-tools
 description: Anaconda enterprise tooling - auth, client, audit, linter, menuinst, constructor, aggregate, PBP
 invocation: auto
 ---
@@ -8,7 +8,14 @@ invocation: auto
 
 Handoff: `next: done`.
 
+> **Held for review** (todo.md, "Company names: held decisions"). Moved unchanged from `conda-anaconda-tools`. Each
+> section carries a flag for the user to decide on. Flags: **[N]** names a company (axiom CO7), **[I]** may describe
+> non-public infrastructure, **[P]** a public open-source tool, likely safe to keep under a neutral name. Until decided,
+> no new content goes in this node.
+
 ## anaconda-auth (Login/Tokens)
+
+**Flag: [N] [P]**
 
 | Variable                                | Description                      |
 | --------------------------------------- | -------------------------------- |
@@ -26,6 +33,8 @@ anaconda whoami --at anaconda.com # REQUIRED --at flag in scripts (no --json fla
 
 ## anaconda-client (Upload/Packages)
 
+**Flag: [N] [P]**
+
 | Variable             | Description         |
 | -------------------- | ------------------- |
 | `ANACONDA_API_TOKEN` | API token for auth  |
@@ -37,6 +46,8 @@ anaconda search pandas
 ```
 
 ## anaconda-anon-usage (Telemetry)
+
+**Flag: [N] [P]**
 
 | Variable                    | Values             | Description         |
 | --------------------------- | ------------------ | ------------------- |
@@ -52,6 +63,8 @@ SET "CONDA_ANACONDA_HEARTBEAT=false"
 
 ## anaconda-audit (CVE Scanning)
 
+**Flag: [N] [I]** (verify the tool is public; the PSM site variable points at a self-hosted product)
+
 ```bash
 anaconda audit scan                    # Current env
 anaconda audit scan --name myenv       # Specific env
@@ -60,6 +73,8 @@ ANACONDA_AUDIT_API_SITE='site' anaconda audit scan  # Use PSM
 ```
 
 ## conda-repo-cli (PSM)
+
+**Flag: [N] [I]** (self-hosted product; the domain below is a placeholder)
 
 ```bash
 conda repo login / logout / whoami
@@ -79,6 +94,8 @@ domain = "psm.company.com"
 
 ## anaconda-linter (Recipe Validation)
 
+**Flag: [N] [P]** (the `AGGREGATE_ROOT` path assumes the aggregate checkout below)
+
 ```bash
 cd ${AGGREGATE_ROOT:-~/recipes/aggregate} # Need conda_build_config.yaml
 conda-lint -v ../feedstock-name        # Lint recipe
@@ -95,6 +112,8 @@ extra:
 
 ## menuinst (Shortcuts)
 
+**Flag: [P]**
+
 ```python
 import menuinst
 menuinst.install(r'C:\path\menu.json', prefix=r'C:\Anaconda')
@@ -105,9 +124,13 @@ Template vars: `{{ PREFIX }}` `{{ MENU_DIR }}` `{{ PYTHON }}` `{{ BIN_DIR }}`
 
 ## constructor (Installer Building)
 
+**Flag: [P]**
+
 **extra_files gotcha:** copy to PREFIX root (not final location), then move in post-install.bat (after packages).
 
 ## Environment Logging
+
+**Flag: [N] [I]** (verify the env-log plugin is public)
 
 | Variable                  | Values                                      | Description     |
 | ------------------------- | ------------------------------------------- | --------------- |
@@ -120,6 +143,8 @@ conda env-log compliance --name myenv --json  # Check policy
 
 ## Cloud Storage (FSSpec)
 
+**Flag: [N] [I]** (verify the `anaconda://` fsspec backend is public)
+
 ```python
 import pandas as pd
 df = pd.read_csv('anaconda://owner/project/data.csv')
@@ -129,6 +154,8 @@ URI: `anaconda://<owner>/<project>[#checkpoint]/path[#revision]`
 
 ## Aggregate Repository
 
+**Flag: [N] [I]** (the repo may be public; how the company uses it is internal practice)
+
 Anaconda maintains `aggregate` repo:
 
 - Global `conda_build_config.yaml` with standard pins
@@ -136,6 +163,8 @@ Anaconda maintains `aggregate` repo:
 - Run `conda build` from aggregate root to use global cbc
 
 ## Feedstock Structure
+
+**Flag: [P]** (generic conda layout; could move to [[conda/packaging]])
 
 ```
 <package>-feedstock/
@@ -150,6 +179,8 @@ Anaconda maintains `aggregate` repo:
 
 ## Package Build Platform (PBP)
 
+**Flag: [N] [I]** (internal CI/CD: workers, release API, staging; strongest candidate to remove)
+
 Internal CI/CD:
 
 - Taskcluster workers for linux-64, linux-aarch64, osx-arm64, win-64
@@ -159,8 +190,12 @@ Internal CI/CD:
 
 ## AnacondaRecipes
 
+**Flag: [N] [I]** (the GitHub org is public; the fork-and-repin practice is internal)
+
 GitHub org hosting feedstocks. Often forked from conda-forge with:
 
 - Different pinnings
 - Build number alignment
 - Recipe modifications for defaults channel
+
+[[conda]]

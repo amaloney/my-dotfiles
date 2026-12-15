@@ -33,11 +33,12 @@ agents do not load it.
 - Verification (reviews, tests, plans): assume wrong, hunt; approval is failure. Not for research/generation.
 - Code for humans — meaningful names, "why" comments, intentional structure
 - Descriptive loop variables (`for contact in contacts`), not single letters or cryptic abbreviations
-- For Python environments, dependency management, and Python task execution, use `scripts/crun <cmd>` (e.g.,
-  `scripts/crun pytest`). Never use `conda run -n ...`, `conda activate`, or the global conda — a PreToolUse guard
-  blocks these. If a project has `.conda/dev`, `crun` uses it; otherwise it falls back to global base. Do not use `pip`,
-  `pixi`, `uv`, or another Python environment/dependency manager directly. For PyPI packages unavailable from Conda
-  channels, use `conda pypi install <pkg>` (or `conda pypi install --editable .` for editable installs).
+- For Python environments, dependency management, and Python task execution, use
+  `~/.config/harnesses/scripts/crun <cmd>` (e.g., `~/.config/harnesses/scripts/crun pytest`). Never use
+  `conda run -n ...`, `conda activate`, or the global conda — a PreToolUse guard blocks these. If a project has
+  `.conda/dev`, `crun` uses it; otherwise it falls back to global base. Do not use `pip`, `pixi`, `uv`, or another
+  Python environment/dependency manager directly. For PyPI packages unavailable from Conda channels, use
+  `conda pypi install <pkg>` (or `conda pypi install --editable .` for editable installs).
 - Subagent Task prompts contain only file paths and a concise spec, at most 50 words; omit narration and request
   restatements.
 - Use the read-only `scout` agent for file-finding; fan out only for independent subtasks, and use one agent for
@@ -60,7 +61,7 @@ Legend: O = orchestrator, L = leaf, S = stage
 | Python          | `python`                  | O    | registry in skill                    |
 | Rust            | `rust`                    | O    | registry in skill                    |
 | Windows         | `windows`                 | O    | powershell, batch, dotnet-testing    |
-| Conda           | `conda`                   | O    | packaging, internal, anaconda-tools  |
+| Conda           | `conda`                   | O    | envs, project-init, packaging, tools |
 | Python analysis | `ast-check`               | L    | AST analysis; Rust via clippy        |
 | Debugging       | `debugging`               | L    | 6-phase; refs in references/         |
 | Writing code    | `test-driven-development` | L    | red-green-refactor                   |

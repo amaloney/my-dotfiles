@@ -8,6 +8,23 @@ Rules for multi-agent pipelines. The main agent is an orchestrator only.
 - Every delegation is a Task call whose prompt contains ONLY: artifact path(s) + stage spec.
 - Routes strictly by stage verdicts (`next: <stage>`).
 
+## Skill priming and briefs
+
+Spend few tokens finding the area, more on deciding, and the most on checking the result.
+
+1. Prime: run `llm-skills-network prime "<user's ask>"`. It prints the matching concepts with one line per node, and no
+   `SKILL.md` is read. On `no match` (exit 1), fall back to the skill list.
+2. Decide: interpret the ask against those node lines and pick the node or nodes each subagent needs. Read a concept's
+   `SKILL.md` only when the node lines can't settle the choice.
+3. Brief: run `mkdir -p .harness/briefs && llm-skills-network brief <node>... > .harness/briefs/<task>.md` once per
+   subagent. The prompt passes that path, which keeps it within the 50-word limit: the file holds the node paths, the
+   concept's axioms with their hard cutoffs, and the node rule IDs.
+4. Verify: check the returned artifact against every axiom and node rule ID in the brief file, on top of what the
+   post-tool hooks enforce. A rule that failed sends the artifact back to the subagent with the rule ID.
+
+A brief with no axioms or node rules means the skill lacks `#`-headed rule tables (`skill-authoring` A30). Brief from
+its node paths alone and report the gap.
+
 ## Subagents
 
 - Do one thing, then hand off.

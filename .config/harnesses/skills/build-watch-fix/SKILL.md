@@ -36,4 +36,4 @@ No table match → full [[debugging]] methodology (hypothesise first, don't gues
 "orchestrate" → one agent per unique error signature; coordinator aggregates. Each agent owns its signature's full debug
 cycle.
 
-[[python]] [[conda-packaging]]
+[[python]] [[conda/packaging]]

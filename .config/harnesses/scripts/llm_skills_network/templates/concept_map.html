@@ -1,0 +1,1145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Concept map</title>
+<style>
+/* Palette: dataviz reference slots 1-3 (validated all-pairs in both modes) plus a neutral for outside skills.
+   Kind is carried by shape and label first; color only groups skills, rules, and evidence. */
+:root {
+  color-scheme: light;
+  --surface-1: #ffffff;
+  --surface-2: #f4f4f4;
+  --border: #d0d0d0;
+  --text-primary: #191919;
+  --text-secondary: #595959;
+  --skill: #257de0;
+  --rule: #f47230;
+  --evidence: #00b894;
+  --outside: #8a8a8a;
+  --edge: #8f8f8f;
+  --focus: #6a4ce2;
+  --highlight: #191919;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --surface-1: #191919;
+    --surface-2: #232323;
+    --border: #3a3a3a;
+    --text-primary: #efefef;
+    --text-secondary: #a8a8a8;
+    --skill: #338ced;
+    --rule: #e76624;
+    --evidence: #00a888;
+    --outside: #7a7a7a;
+    --edge: #7c7c7c;
+    --focus: #9887ef;
+    --highlight: #efefef;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface-1: #191919;
+  --surface-2: #232323;
+  --border: #3a3a3a;
+  --text-primary: #efefef;
+  --text-secondary: #a8a8a8;
+  --skill: #338ced;
+  --rule: #e76624;
+  --evidence: #00a888;
+  --outside: #7a7a7a;
+  --edge: #7c7c7c;
+  --focus: #9887ef;
+  --highlight: #efefef;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--surface-1);
+  color: var(--text-primary);
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  grid-template-columns: 1fr minmax(320px, 34%);
+  grid-template-areas: "head head" "tools tools" "main side";
+}
+header { grid-area: head; padding: 10px 16px 4px; }
+header h1 { margin: 0; font-size: 20px; }
+header p { margin: 2px 0 0; color: var(--text-secondary); max-width: 110ch; }
+#summary { font-size: 13px; }
+nav#tools {
+  grid-area: tools;
+  display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center;
+  padding: 8px 16px; border-bottom: 1px solid var(--border);
+}
+fieldset { border: 0; margin: 0; padding: 0; display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+legend { float: left; margin-right: 6px; color: var(--text-secondary); font-size: 12px; }
+button, input[type="search"] {
+  font: inherit; color: inherit; background: var(--surface-2);
+  border: 1px solid var(--border); border-radius: 6px; padding: 4px 10px;
+}
+button { cursor: pointer; }
+button[aria-pressed="true"] { border-color: var(--text-primary); font-weight: 600; }
+button:focus-visible, input:focus-visible, [tabindex]:focus-visible, a:focus-visible {
+  outline: 3px solid var(--focus); outline-offset: 2px;
+}
+input[type="search"] { width: 220px; }
+.kind-toggle { display: inline-flex; align-items: center; gap: 4px; }
+.kind-toggle svg { width: 16px; height: 16px; }
+main { grid-area: main; position: relative; overflow: hidden; min-height: 0; }
+#graph { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+#graph.dragging { cursor: grabbing; }
+#outline { position: absolute; inset: 0; overflow: auto; padding: 12px 20px; background: var(--surface-1); }
+#outline[hidden], #graph[hidden] { display: none; }
+#outline ul { list-style: none; padding-left: 18px; margin: 2px 0; }
+#outline > ul { padding-left: 0; }
+#outline button { background: none; border: 0; padding: 1px 4px; text-align: left; }
+#outline button:hover { text-decoration: underline; }
+#outline .count { color: var(--text-secondary); font-size: 12px; }
+aside {
+  grid-area: side; border-left: 1px solid var(--border); overflow: auto; padding: 12px 16px 40px; min-height: 0;
+}
+aside h2 { margin: 0 0 2px; font-size: 17px; overflow-wrap: break-word; }
+aside .kind { color: var(--text-secondary); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+aside h3 { font-size: 13px; margin: 16px 0 6px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .04em; }
+#offerings { display: flex; flex-direction: column; gap: 4px; }
+#offerings button { text-align: left; }
+#offerings .hint { color: var(--text-secondary); font-size: 12px; margin-left: 4px; }
+.body { overflow-wrap: break-word; }
+.body pre { background: var(--surface-2); padding: 8px; border-radius: 6px; overflow: auto; font-size: 12px; }
+.body code { font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; font-size: 12.5px; }
+/* Tables: accessibility skill TB1-TB6. The table keeps display:table (TB3); its wrapper scrolls (TB2). */
+.table-scroll { overflow-x: auto; margin: 6px 0; }
+.table-scroll:focus-visible { outline: 2px solid var(--accent, #257de0); outline-offset: 2px; }
+.body table { border-collapse: collapse; font-size: 12.5px; }
+.body th, .body td { border: 1px solid var(--border); padding: 4px 8px; vertical-align: top; text-align: left; }
+.body thead th { background: var(--surface-2); }
+.body th[scope=row] { font-weight: 600; }
+.body .nowrap { white-space: nowrap; }
+.body td:not(.nowrap) { min-width: 16ch; }
+.body tbody tr:nth-child(even) td, .body tbody tr:nth-child(even) th { background: color-mix(in srgb, var(--surface-2) 50%, transparent); }
+.body abbr { text-decoration: underline dotted; cursor: help; }
+.table-key { font-size: 12px; color: var(--text-secondary); margin: 2px 0 8px; }
+.body h1, .body h2, .body h3, .body h4 { font-size: 14px; margin: 14px 0 4px; text-transform: none; color: var(--text-primary); letter-spacing: 0; }
+.chip {
+  display: inline; border: 1px solid var(--border); background: var(--surface-2); border-radius: 4px;
+  padding: 0 4px; font: inherit; font-size: 12.5px; cursor: pointer;
+}
+dl.cells { display: grid; grid-template-columns: max-content 1fr; gap: 4px 10px; margin: 0; }
+dl.cells dt { color: var(--text-secondary); }
+dl.cells dd { margin: 0; }
+#tooltip {
+  position: fixed; pointer-events: none; background: var(--surface-1); color: var(--text-primary);
+  border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; font-size: 12.5px; max-width: 360px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.18); z-index: 5;
+}
+#tooltip[hidden] { display: none; }
+.node-label .rest { display: none; }
+#graph.zoomed .node-label .rest, .node.lit .node-label .rest, .node:hover .node-label .rest, .node:focus .node-label .rest { display: inline; }
+.node-label { font-size: 11.5px; fill: var(--text-primary); paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; pointer-events: none; }
+.node { cursor: pointer; }
+.node .mark { stroke: var(--surface-1); stroke-width: 2px; }
+.mark.ring, .node .mark.ring { stroke: var(--outside); stroke-width: 2.5px; }
+.node.selected .mark { stroke: var(--highlight); stroke-width: 3px; }
+.node.match .mark { stroke: var(--focus); stroke-width: 3px; }
+.dim { opacity: .14; }
+.edge { fill: none; stroke: var(--edge); stroke-width: 1.4px; }
+.edge.hot { stroke: var(--highlight); stroke-width: 2.4px; opacity: 1; }
+.edge-hit { fill: none; stroke: transparent; stroke-width: 12px; cursor: pointer; }
+#status { position: absolute; left: 12px; bottom: 10px; font-size: 12px; color: var(--text-secondary); background: var(--surface-1); padding: 2px 6px; border-radius: 4px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 900px) {
+  body { grid-template-columns: 1fr; grid-template-rows: auto auto 60vh auto; grid-template-areas: "head" "tools" "main" "side"; }
+  aside { border-left: 0; border-top: 1px solid var(--border); }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Concept map</h1>
+  <p id="description"></p>
+  <p id="summary"></p>
+</header>
+
+<nav id="tools" aria-label="Map controls">
+  <label class="sr-only" for="search">Search the concept</label>
+  <input id="search" type="search" placeholder="Search names, rules, text  ( / )" autocomplete="off">
+  <fieldset id="depth">
+    <legend>Depth</legend>
+    <button type="button" data-depth="1" aria-pressed="false" title="Concept, its nodes, and outside skills">1 Skills</button>
+    <button type="button" data-depth="2" aria-pressed="false" title="Adds rules, references, and files">2 + Rules</button>
+    <button type="button" data-depth="3" aria-pressed="false" title="Adds every in/out example">3 + Examples</button>
+  </fieldset>
+  <fieldset id="kinds"><legend>Show</legend></fieldset>
+  <fieldset id="edgekinds"><legend>Edges</legend></fieldset>
+  <fieldset>
+    <legend>View</legend>
+    <button type="button" id="view-network" aria-pressed="true">Network</button>
+    <button type="button" id="view-outline" aria-pressed="false">Outline</button>
+    <button type="button" id="fit" title="Fit everything in view (F)">Fit</button>
+    <button type="button" id="theme" title="Switch light and dark">Theme</button>
+  </fieldset>
+</nav>
+
+<main>
+  <svg id="graph" role="group" aria-label="Concept network. Tab moves between items; Enter selects; Escape clears."></svg>
+  <div id="outline" hidden></div>
+  <div id="status" aria-hidden="true"></div>
+</main>
+
+<aside aria-labelledby="sel-name">
+  <div class="kind" id="sel-kind"></div>
+  <h2 id="sel-name">Nothing selected</h2>
+  <div id="sel-meta"></div>
+  <h3>What you can do here</h3>
+  <div id="offerings"></div>
+  <div id="sel-body" class="body"></div>
+</aside>
+
+<div id="tooltip" role="tooltip" hidden></div>
+<div id="announce" class="sr-only" aria-live="polite"></div>
+
+<script>
+"use strict";
+const DATA =
+/*__CONCEPT_DATA__*/null
+;
+
+// ---------- model ----------
+const KINDS = {
+  concept:   { name: "Concept",       group: "skill",    depth: 1, shape: "hexagon",  r: 22 },
+  node:      { name: "Node",          group: "skill",    depth: 1, shape: "circle",   r: 15 },
+  external:  { name: "Outside skill", group: "outside",  depth: 1, shape: "ring",     r: 11 },
+  rule:      { name: "Rule",          group: "rule",     depth: 2, shape: "square",   r: 9 },
+  reference: { name: "Reference",     group: "evidence", depth: 2, shape: "document", r: 9 },
+  file:      { name: "File",          group: "evidence", depth: 2, shape: "diamond",  r: 8 },
+  example:   { name: "Example",       group: "evidence", depth: 3, shape: "triangle", r: 7 },
+};
+const EDGE_KINDS = {
+  routes:      { name: "routes to",    dash: "",        width: 2.4, verb: "routes to" },
+  links:       { name: "links",        dash: "",        width: 1.4, verb: "links to" },
+  defines:     { name: "defines",      dash: "",        width: 1,   verb: "defines" },
+  cites:       { name: "cites",        dash: "6 4",     width: 1.4, verb: "cites" },
+  illustrates: { name: "illustrates",  dash: "2 3",     width: 1.2, verb: "illustrates" },
+  references:  { name: "references",   dash: "8 3 2 3", width: 1.2, verb: "references" },
+  external:    { name: "outside link", dash: "10 5",    width: 1.2, verb: "links outside to" },
+};
+const GROUP_VAR = { skill: "--skill", rule: "--rule", evidence: "--evidence", outside: "--outside" };
+
+const data = DATA || { concept: "(no data)", nodes: [], edges: [] };
+const byId = new Map(data.nodes.map(n => [n.id, n]));
+const edges = data.edges.filter(e => byId.has(e.source) && byId.has(e.target));
+const outEdges = new Map(), inEdges = new Map();
+for (const n of data.nodes) { outEdges.set(n.id, []); inEdges.set(n.id, []); }
+for (const e of edges) { outEdges.get(e.source).push(e); inEdges.get(e.target).push(e); }
+const childrenOf = id => data.nodes.filter(n => n.parent === id);
+const out = (id, kind) => outEdges.get(id).filter(e => !kind || e.kind === kind).map(e => byId.get(e.target));
+const inc = (id, kind) => inEdges.get(id).filter(e => !kind || e.kind === kind).map(e => byId.get(e.source));
+const kindInfo = n => KINDS[n.kind] || KINDS.file;
+const conceptNode = data.nodes.find(n => n.kind === "concept");
+
+// ---------- view state ----------
+const state = {
+  depth: 1,
+  hiddenKinds: new Set(),
+  hiddenEdgeKinds: new Set(),
+  expanded: new Set(),      // ids whose children are shown regardless of depth
+  pinnedVisible: new Set(), // ids made visible by an offering
+  focus: null,              // id: show only its neighborhood
+  selected: null,
+  search: "",
+  highlight: new Set(),     // ids lit by an offering (path, citers)
+};
+
+function isVisible(n) {
+  if (state.hiddenKinds.has(n.kind)) return false;
+  if (state.focus) {
+    if (n.id === state.focus) return true;
+    const near = new Set([...out(state.focus), ...inc(state.focus)].map(x => x.id));
+    for (const c of childrenOf(state.focus)) near.add(c.id);
+    return near.has(n.id) || state.pinnedVisible.has(n.id);
+  }
+  if (kindInfo(n).depth <= state.depth) return true;
+  if (state.pinnedVisible.has(n.id)) return true;
+  return n.parent != null && state.expanded.has(n.parent);
+}
+
+// ---------- layout: a small force simulation ----------
+const sim = { nodes: new Map(), alpha: 1 };
+const RING = { concept: 0, node: 170, external: 300, rule: 270, reference: 300, file: 330, example: 360 };
+
+function simNode(n) {
+  let s = sim.nodes.get(n.id);
+  if (!s) {
+    // A new item starts at its parent, so expanding keeps the picture the reader already has.
+    const anchor = (n.parent && sim.nodes.get(n.parent)) || (conceptNode && sim.nodes.get(conceptNode.id));
+    const angle = Math.random() * Math.PI * 2;
+    const spread = anchor ? 30 : RING[n.kind] || 200;
+    s = { x: (anchor ? anchor.x : 0) + Math.cos(angle) * spread, y: (anchor ? anchor.y : 0) + Math.sin(angle) * spread,
+          vx: 0, vy: 0, fixed: false };
+    sim.nodes.set(n.id, s);
+  }
+  return s;
+}
+
+function step(visibleNodes, visibleEdges) {
+  const alpha = sim.alpha;
+  const list = visibleNodes.map(n => [n, simNode(n)]);
+  for (let i = 0; i < list.length; i++) {
+    const [na, a] = list[i];
+    for (let j = i + 1; j < list.length; j++) {
+      const [nb, b] = list[j];
+      let dx = b.x - a.x, dy = b.y - a.y;
+      let d2 = dx * dx + dy * dy || 0.01;
+      const min = kindInfo(na).r + kindInfo(nb).r + 26;
+      const force = (min * min * 2.2) / d2 * alpha;
+      const d = Math.sqrt(d2);
+      dx /= d; dy /= d;
+      a.vx -= dx * force; a.vy -= dy * force;
+      b.vx += dx * force; b.vy += dy * force;
+    }
+  }
+  for (const e of visibleEdges) {
+    const a = sim.nodes.get(e.source), b = sim.nodes.get(e.target);
+    const dx = b.x - a.x, dy = b.y - a.y, d = Math.sqrt(dx * dx + dy * dy) || 0.01;
+    const want = e.kind === "illustrates" || e.kind === "defines" ? 60 : e.kind === "cites" ? 150 : 110;
+    const pull = (d - want) / d * 0.05 * alpha * (e.kind === "cites" ? 0.3 : 1);
+    a.vx += dx * pull; a.vy += dy * pull; b.vx -= dx * pull; b.vy -= dy * pull;
+  }
+  for (const [n, s] of list) {
+    // Skills ring the concept; rules, examples, and files instead stay by their parent through its spring, so each
+    // node's rules read as one cluster.
+    if (n.kind === "node" || n.kind === "external") {
+      const ring = RING[n.kind], d = Math.sqrt(s.x * s.x + s.y * s.y) || 0.01;
+      const toRing = (ring - d) / d * 0.02 * alpha;
+      s.vx += s.x * toRing; s.vy += s.y * toRing;
+    }
+    if (n.kind === "concept") { s.vx -= s.x * 0.1; s.vy -= s.y * 0.1; }
+    if (s.fixed) { s.vx = 0; s.vy = 0; continue; }
+    s.vx *= 0.6; s.vy *= 0.6;
+    s.x += Math.max(-30, Math.min(30, s.vx));
+    s.y += Math.max(-30, Math.min(30, s.vy));
+  }
+  sim.alpha *= 0.985;
+}
+
+// ---------- svg drawing ----------
+const svgNS = "http://www.w3.org/2000/svg";
+const svg = document.getElementById("graph");
+const viewport = el("g", { id: "viewport" });
+const edgeLayer = el("g"), nodeLayer = el("g");
+const defs = el("defs");
+svg.append(defs, viewport);
+viewport.append(edgeLayer, nodeLayer);
+defs.append(arrowMarker("arrow", "var(--edge)"), arrowMarker("arrow-hot", "var(--highlight)"));
+const view = { x: 0, y: 0, k: 1 };
+
+function el(tag, attrs = {}) {
+  const node = document.createElementNS(svgNS, tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  return node;
+}
+function arrowMarker(id, color) {
+  const m = el("marker", { id, viewBox: "0 0 10 10", refX: "10", refY: "5", markerWidth: "7", markerHeight: "7", orient: "auto-start-reverse" });
+  m.append(el("path", { d: "M0,0 L10,5 L0,10 z", fill: color }));
+  return m;
+}
+function shapePath(shape, r) {
+  switch (shape) {
+    case "hexagon": {
+      const pts = [...Array(6)].map((_, i) => { const a = Math.PI / 3 * i + Math.PI / 6; return `${(r * Math.cos(a)).toFixed(1)},${(r * Math.sin(a)).toFixed(1)}`; });
+      return `M${pts.join("L")}Z`;
+    }
+    case "square": return `M${-r},${-r + 3}q0,-3 3,-3h${2 * r - 6}q3,0 3,3v${2 * r - 6}q0,3 -3,3h${-2 * r + 6}q-3,0 -3,-3z`;
+    case "diamond": return `M0,${-r * 1.25}L${r * 1.25},0L0,${r * 1.25}L${-r * 1.25},0Z`;
+    case "triangle": return `M0,${-r * 1.3}L${r * 1.2},${r * 0.9}L${-r * 1.2},${r * 0.9}Z`;
+    case "document": return `M${-r * 0.8},${-r * 1.1}h${r * 1.1}l${r * 0.5},${r * 0.5}v${r * 1.7}h${-r * 1.6}z`;
+    default: return `M${-r},0a${r},${r} 0 1,0 ${2 * r},0a${r},${r} 0 1,0 ${-2 * r},0`;
+  }
+}
+function markFor(n) {
+  const info = kindInfo(n), color = `var(${GROUP_VAR[info.group]})`;
+  if (info.shape === "ring") {
+    return el("path", { class: "mark ring", d: shapePath("circle", info.r), fill: "var(--surface-1)", "stroke-dasharray": "4 3" });
+  }
+  return el("path", { class: "mark", d: shapePath(info.shape, info.r + degreeBoost(n)), fill: color });
+}
+function degreeBoost(n) {
+  if ((n.kind !== "node" && n.kind !== "rule") || !inEdges.has(n.id)) return 0;
+  return Math.min(6, Math.sqrt(inEdges.get(n.id).length + outEdges.get(n.id).length));
+}
+function labelParts(n) {
+  if (n.kind === "rule") return [n.id.replace(/^rule:/, ""), n.short ? "  " + truncate(n.short, 34) : ""];
+  if (n.kind === "example") { const name = plainName(n); return [name.split(" ")[0], name.slice(name.indexOf(" "))]; }
+  return [labelFor(n), ""];
+}
+function labelFor(n) {
+  if (n.kind === "rule") return n.id.replace(/^rule:/, "") + (n.short ? "  " + truncate(n.short, 34) : "");
+  if (n.kind === "example") return plainName(n);
+  return truncate(n.label || n.id, 40);
+}
+function truncate(text, max) { return text.length > max ? text.slice(0, max - 1) + "…" : text; }
+
+const drawn = new Map(); // id -> { g, label }
+let visibleNodes = [], visibleEdges = [];
+
+function rebuild() {
+  visibleNodes = data.nodes.filter(isVisible);
+  const ids = new Set(visibleNodes.map(n => n.id));
+  visibleEdges = edges.filter(e => ids.has(e.source) && ids.has(e.target) && !state.hiddenEdgeKinds.has(e.kind));
+  for (const [id, d] of drawn) if (!ids.has(id)) { d.g.remove(); drawn.delete(id); }
+  for (const n of visibleNodes) if (!drawn.has(n.id)) drawNode(n);
+  edgeLayer.replaceChildren();
+  for (const e of visibleEdges) drawEdge(e);
+  // Tab order follows the outline order: concept, nodes, then their children.
+  for (const n of outlineOrder()) { const d = drawn.get(n.id); if (d) nodeLayer.append(d.g); }
+  sim.alpha = Math.max(sim.alpha, 0.6);
+  applyHighlight();
+  updateStatus();
+  kick();
+}
+
+function drawNode(n) {
+  const info = kindInfo(n);
+  const g = el("g", { class: "node", tabindex: "0", role: "button", "data-id": n.id });
+  g.setAttribute("aria-label", `${info.name}: ${plainName(n)}. Enter selects.`);
+  const label = el("text", { class: "node-label", x: String(info.r + 6), y: "4" });
+  // Rules and examples show only their ID until zoomed, hovered, or lit: dozens of full labels are unreadable.
+  const [head, rest] = labelParts(n);
+  const headSpan = el("tspan"); headSpan.textContent = head;
+  const restSpan = el("tspan", { class: "rest" }); restSpan.textContent = rest;
+  label.append(headSpan, restSpan);
+  g.append(markFor(n), label);
+  g.addEventListener("dblclick", ev => { ev.stopPropagation(); toggleExpand(n.id); });
+  g.addEventListener("keydown", ev => {
+    if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); select(n.id); }
+    if (ev.key === "+" || ev.key === "=") toggleExpand(n.id);
+  });
+  g.addEventListener("pointerenter", ev => { hoverNode(n.id, true); showTip(ev, tipForNode(n)); });
+  g.addEventListener("pointermove", moveTip);
+  g.addEventListener("pointerleave", () => { hoverNode(n.id, false); hideTip(); });
+  g.addEventListener("pointerdown", ev => startNodeDrag(ev, n.id));
+  nodeLayer.append(g);
+  drawn.set(n.id, { g, label });
+}
+
+function drawEdge(e) {
+  const info = EDGE_KINDS[e.kind] || EDGE_KINDS.links;
+  const g = el("g", { "data-source": e.source, "data-target": e.target });
+  const line = el("path", { class: "edge", "stroke-width": String(info.width), "marker-end": "url(#arrow)" });
+  if (info.dash) line.setAttribute("stroke-dasharray", info.dash);
+  const hit = el("path", { class: "edge-hit" });
+  hit.addEventListener("pointerenter", ev => { line.classList.add("hot"); line.setAttribute("marker-end", "url(#arrow-hot)"); showTip(ev, tipForEdge(e)); });
+  hit.addEventListener("pointermove", moveTip);
+  hit.addEventListener("pointerleave", () => { if (!isHotEdge(e)) { line.classList.remove("hot"); line.setAttribute("marker-end", "url(#arrow)"); } hideTip(); });
+  // The edge stops the press so the canvas doesn't read it as a click on empty space and clear the selection.
+  hit.addEventListener("pointerdown", ev => {
+    if (ev.button !== 0) return;
+    ev.stopPropagation();
+    trackPointer(ev, () => {}, moved => { if (!moved) selectEdge(e); });
+  });
+  g.append(line, hit);
+  g._edge = e; g._line = line; g._hit = hit;
+  edgeLayer.append(g);
+}
+
+function render() {
+  for (const n of visibleNodes) {
+    const s = sim.nodes.get(n.id), d = drawn.get(n.id);
+    if (s && d) d.g.setAttribute("transform", `translate(${s.x.toFixed(1)},${s.y.toFixed(1)})`);
+  }
+  for (const g of edgeLayer.children) {
+    const e = g._edge, a = sim.nodes.get(e.source), b = sim.nodes.get(e.target);
+    if (!a || !b) continue;
+    const rb = kindInfo(byId.get(e.target)).r + degreeBoost(byId.get(e.target)) + 3;
+    const dx = b.x - a.x, dy = b.y - a.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
+    const ex = b.x - dx / d * rb, ey = b.y - dy / d * rb;
+    // Cites arcs bend so they read as a different relation from structural straight lines.
+    const bend = e.kind === "cites" ? 0.18 : 0;
+    const mx = (a.x + ex) / 2 - dy * bend, my = (a.y + ey) / 2 + dx * bend;
+    const dPath = `M${a.x.toFixed(1)},${a.y.toFixed(1)}Q${mx.toFixed(1)},${my.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}`;
+    g._line.setAttribute("d", dPath);
+    g._hit.setAttribute("d", dPath);
+  }
+  viewport.setAttribute("transform", `translate(${view.x},${view.y}) scale(${view.k})`);
+  svg.classList.toggle("zoomed", view.k >= 1.3 || visibleNodes.length <= 45);
+}
+
+let running = false;
+function kick() {
+  if (running) return;
+  running = true;
+  const frame = () => {
+    for (let i = 0; i < 2; i++) step(visibleNodes, visibleEdges);
+    render();
+    if (sim.alpha > 0.02) requestAnimationFrame(frame);
+    else { running = false; onSettle(); }
+  };
+  requestAnimationFrame(frame);
+}
+
+// ---------- pan, zoom, drag ----------
+function svgPoint(ev) {
+  const rect = svg.getBoundingClientRect();
+  return { x: (ev.clientX - rect.left - view.x) / view.k, y: (ev.clientY - rect.top - view.y) / view.k };
+}
+// Drags listen on window without pointer capture: capture retargets the release and the click to the <svg>, which
+// made every item unclickable. A press that moves less than CLICK_SLOP pixels is a click.
+const CLICK_SLOP = 4;
+function trackPointer(ev, onMove, onRelease) {
+  const sx = ev.clientX, sy = ev.clientY;
+  let moved = false;
+  const move = mv => {
+    if (!moved && Math.abs(mv.clientX - sx) + Math.abs(mv.clientY - sy) < CLICK_SLOP) return;
+    moved = true; onMove(mv);
+  };
+  const up = () => {
+    window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up);
+    onRelease(moved);
+  };
+  window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
+}
+function startNodeDrag(ev, id) {
+  if (ev.button !== 0) return;
+  ev.stopPropagation();
+  const s = sim.nodes.get(id), start = svgPoint(ev), ox = s.x, oy = s.y;
+  trackPointer(ev, mv => {
+    const p = svgPoint(mv);
+    s.x = ox + p.x - start.x; s.y = oy + p.y - start.y; s.fixed = true;
+    sim.alpha = Math.max(sim.alpha, 0.3); kick();
+  }, moved => {
+    // A dragged item stays where the reader put it; a plain click selects it and releases any pin.
+    if (!moved) { s.fixed = false; select(id); }
+  });
+}
+svg.addEventListener("pointerdown", ev => {
+  if (ev.button !== 0) return;
+  const ox = view.x, oy = view.y, sx = ev.clientX, sy = ev.clientY;
+  svg.classList.add("dragging");
+  trackPointer(ev, mv => { view.x = ox + mv.clientX - sx; view.y = oy + mv.clientY - sy; render(); }, moved => {
+    svg.classList.remove("dragging");
+    if (!moved) clearSelection();
+  });
+});
+svg.addEventListener("wheel", ev => {
+  ev.preventDefault();
+  const rect = svg.getBoundingClientRect();
+  const mx = ev.clientX - rect.left, my = ev.clientY - rect.top;
+  const k = Math.max(0.2, Math.min(4, view.k * Math.exp(-ev.deltaY * 0.0015)));
+  view.x = mx - (mx - view.x) * (k / view.k); view.y = my - (my - view.y) * (k / view.k); view.k = k;
+  render();
+}, { passive: false });
+
+function fit(ids) {
+  const points = (ids ? [...ids] : visibleNodes.map(n => n.id)).map(id => sim.nodes.get(id)).filter(Boolean);
+  if (!points.length) return;
+  const rect = svg.getBoundingClientRect();
+  const xs = points.map(p => p.x), ys = points.map(p => p.y);
+  const minX = Math.min(...xs) - 60, maxX = Math.max(...xs) + 220, minY = Math.min(...ys) - 60, maxY = Math.max(...ys) + 60;
+  const k = Math.max(0.2, Math.min(1.6, Math.min(rect.width / (maxX - minX), rect.height / (maxY - minY))));
+  view.k = k; view.x = rect.width / 2 - (minX + maxX) / 2 * k; view.y = rect.height / 2 - (minY + maxY) / 2 * k;
+  render();
+}
+
+// ---------- hover, tooltip, highlight ----------
+const tip = document.getElementById("tooltip");
+function showTip(ev, lines) {
+  tip.replaceChildren(...lines.map((line, i) => { const d = document.createElement("div"); d.textContent = line; if (i === 0) d.style.fontWeight = "600"; return d; }));
+  tip.hidden = false; moveTip(ev);
+}
+function moveTip(ev) {
+  const pad = 14, w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = Math.min(window.innerWidth - w - 8, ev.clientX + pad) + "px";
+  tip.style.top = Math.min(window.innerHeight - h - 8, ev.clientY + pad) + "px";
+}
+function hideTip() { tip.hidden = true; }
+function tipForNode(n) {
+  const lines = [`${kindInfo(n).name}: ${plainName(n)}`];
+  if (n.description) lines.push(n.description);
+  if (n.kind === "rule") { lines.push(n.text ? stripMd(n.text) : ""); if (n.cutoff) lines.push("Never: " + stripMd(n.cutoff)); }
+  if (n.kind === "example") for (const [h, v] of n.cells || []) lines.push(`${h}: ${stripMd(v)}`);
+  const offers = offeringsFor(n).length;
+  lines.push(`Click for ${offers} things to do. Double-click to expand.`);
+  return lines.filter(Boolean);
+}
+function tipForEdge(e) {
+  const info = EDGE_KINDS[e.kind] || { verb: e.kind };
+  return [`${plainName(byId.get(e.source))} ${info.verb} ${plainName(byId.get(e.target))}`, "Click for what this connection offers."];
+}
+function hoverNode(id, on) {
+  if (state.selected || state.highlight.size) return;
+  const near = new Set([id, ...out(id).map(n => n.id), ...inc(id).map(n => n.id)]);
+  for (const [nid, d] of drawn) d.g.classList.toggle("dim", on && !near.has(nid));
+  for (const g of edgeLayer.children) {
+    const touches = g._edge.source === id || g._edge.target === id;
+    g.classList.toggle("dim", on && !touches);
+    g._line.classList.toggle("hot", on && touches);
+  }
+}
+function isHotEdge(e) {
+  return state.selected && (e.source === state.selected || e.target === state.selected);
+}
+function applyHighlight() {
+  const lit = new Set(state.highlight);
+  if (state.selected) {
+    lit.add(state.selected);
+    for (const n of out(state.selected)) lit.add(n.id);
+    for (const n of inc(state.selected)) lit.add(n.id);
+  }
+  const matches = searchMatches();
+  for (const [id, d] of drawn) {
+    d.g.classList.toggle("dim", lit.size > 0 && !lit.has(id) && !matches.has(id));
+    d.g.classList.toggle("selected", id === state.selected);
+    d.g.classList.toggle("lit", lit.has(id) || matches.has(id));
+    d.g.classList.toggle("match", matches.has(id));
+  }
+  for (const g of edgeLayer.children) {
+    const e = g._edge;
+    const hot = (state.selected && (e.source === state.selected || e.target === state.selected)) ||
+                (state.highlight.has(e.source) && state.highlight.has(e.target));
+    g.classList.toggle("dim", lit.size > 0 && !hot);
+    g._line.classList.toggle("hot", !!hot);
+    g._line.setAttribute("marker-end", hot ? "url(#arrow-hot)" : "url(#arrow)");
+  }
+}
+
+// ---------- search ----------
+function searchMatches() {
+  const q = state.search.trim().toLowerCase();
+  if (!q) return new Set();
+  return new Set(data.nodes.filter(n => searchText(n).includes(q)).map(n => n.id));
+}
+function searchText(n) {
+  return [n.id, n.label, n.description, n.text, n.short, n.cutoff, n.body, ...(n.cells || []).flat()].filter(Boolean).join(" ").toLowerCase();
+}
+const searchBox = document.getElementById("search");
+searchBox.addEventListener("input", () => {
+  state.search = searchBox.value;
+  // Matches deeper than the current depth are pulled into view, so search never finds something invisible.
+  state.pinnedVisible = searchMatches();
+  rebuild();
+  announce(`${state.pinnedVisible.size} matches`);
+});
+
+// ---------- selection and the side panel ----------
+const panel = {
+  kind: document.getElementById("sel-kind"), name: document.getElementById("sel-name"),
+  meta: document.getElementById("sel-meta"), offers: document.getElementById("offerings"),
+  body: document.getElementById("sel-body"),
+};
+
+function select(id) {
+  const n = byId.get(id);
+  if (!n) return;
+  if (!isVisible(n)) { state.pinnedVisible.add(id); rebuild(); }
+  state.selected = id;
+  state.highlight.clear();
+  applyHighlight();
+  renderPanel(n);
+  announce(`Selected ${kindInfo(n).name} ${plainName(n)}`);
+  history.replaceState(null, "", location.search + "#" + encodeURIComponent(id));
+  centerIfOffscreen(id);
+}
+function clearSelection() {
+  state.selected = null; state.highlight.clear(); applyHighlight(); renderPanel(conceptNode);
+  history.replaceState(null, "", "#");
+}
+
+function renderPanel(n) {
+  if (!n) { panel.name.textContent = "Nothing selected"; return; }
+  panel.kind.textContent = kindInfo(n).name;
+  // A rule whose short form is its whole text would print twice; the heading then carries only the ID.
+  const ruleId = n.kind === "rule" ? n.id.replace(/^rule:/, "") : "";
+  const repeatsText = n.kind === "rule" && stripMd(n.text || "").startsWith(stripMd(n.short || "").replace(/ \.\.\.$/, ""));
+  panel.name.textContent = repeatsText ? ruleId : plainName(n);
+  panel.meta.replaceChildren();
+  if (n.description) panel.meta.append(para(n.description));
+  if (n.path) {
+    const p = document.createElement("p");
+    const a = document.createElement("a");
+    // Break a path only after a slash, never inside a name (TB1).
+    n.path.split("/").forEach((part, index, parts) => {
+      a.append(part + (index < parts.length - 1 ? "/" : ""));
+      if (index < parts.length - 1) a.append(document.createElement("wbr"));
+    });
+    if (n.href && /^file:/.test(n.href)) a.href = n.href;
+    p.append("File: ", a);
+    panel.meta.append(p);
+  }
+  if (n.kind === "rule") {
+    panel.meta.append(mdBlock(n.text || ""));
+    const dl = document.createElement("dl"); dl.className = "cells";
+    if (n.source) addCell(dl, "Source", sourceName(n.source));
+    if (n.cutoff) addCell(dl, "Never", n.cutoff);
+    const definer = n.parent && byId.get(n.parent);
+    if (definer) addCell(dl, "Defined in", definer.label || definer.id);
+    panel.meta.append(dl);
+  }
+  if (n.kind === "example") {
+    const dl = document.createElement("dl"); dl.className = "cells";
+    for (const [h, v] of n.cells || []) addCell(dl, h, h.toLowerCase() === "source" ? sourceName(v) : v);
+    panel.meta.append(dl);
+  }
+  renderOfferings(n);
+  panel.body.replaceChildren();
+  if (n.body) {
+    const h = document.createElement("h3"); h.textContent = n.kind === "reference" ? "Contents" : "Full text";
+    panel.body.append(h, mdBlock(stripFrontmatter(n.body)));
+  }
+}
+function addCell(dl, term, value) {
+  const dt = document.createElement("dt"); dt.textContent = term;
+  const dd = document.createElement("dd"); dd.append(mdInline(String(value)));
+  dl.append(dt, dd);
+}
+function sourceName(code) {
+  return { U: "U: user preference", L: "L: limit of the space", E: "E: evidence" }[String(code).trim()] || code;
+}
+function para(text) { const p = document.createElement("p"); p.textContent = text; return p; }
+
+function selectEdge(e) {
+  const info = EDGE_KINDS[e.kind] || { name: e.kind, verb: e.kind };
+  const a = byId.get(e.source), b = byId.get(e.target);
+  state.selected = null;
+  state.highlight = new Set([e.source, e.target]);
+  applyHighlight();
+  panel.kind.textContent = "Connection";
+  panel.name.textContent = `${plainName(a)} ${info.verb} ${plainName(b)}`;
+  panel.meta.replaceChildren(para(edgeMeaning(e.kind)));
+  const same = edges.filter(x => x.kind === e.kind);
+  renderOfferList([
+    { label: `Go to ${plainName(a)}`, run: () => select(a.id) },
+    { label: `Go to ${plainName(b)}`, run: () => select(b.id) },
+    { label: `Light up every "${info.name}" connection`, hint: `${same.length}`, run: () => lightEdges(e.kind) },
+    { label: state.hiddenEdgeKinds.has(e.kind) ? `Show "${info.name}" connections` : `Hide "${info.name}" connections`, run: () => toggleEdgeKind(e.kind) },
+  ]);
+  panel.body.replaceChildren();
+}
+function edgeMeaning(kind) {
+  return {
+    routes: "The concept's routing table sends this kind of task to the node.",
+    links: "One skill links to the other with [[name]]; an agent follows it by reading the target.",
+    defines: "The skill holds this rule in a #-headed rule table.",
+    cites: "The text names this rule ID, so the rule constrains or explains it.",
+    illustrates: "An in/out example that marks the edge of the rule.",
+    references: "A file the skill points to; read only when the task needs it.",
+    external: "A link that leaves this concept for another skill.",
+  }[kind] || "";
+}
+function lightEdges(kind) {
+  const set = new Set();
+  for (const e of edges) if (e.kind === kind) { set.add(e.source); set.add(e.target); }
+  for (const id of set) if (!isVisible(byId.get(id))) state.pinnedVisible.add(id);
+  rebuild();
+  state.selected = null; state.highlight = set; applyHighlight();
+  announce(`${set.size} items joined by ${kind}`);
+}
+
+// ---------- offerings: only what this item's data supports ----------
+function offeringsFor(n) {
+  const offers = [];
+  const add = (label, items, run, hint) => { if (items === true || (items && items.length)) offers.push({ label, run, hint: hint ?? (items === true ? "" : String(items.length)) }); };
+  const rules = out(n.id, "defines");
+  const examples = n.kind === "rule" ? inc(n.id, "illustrates") : [];
+  const refs = out(n.id, "references");
+  const citesOut = out(n.id, "cites");
+  const citedBy = inc(n.id, "cites");
+  const linksOut = [...out(n.id, "links"), ...out(n.id, "routes"), ...out(n.id, "external")];
+  const linksIn = [...inc(n.id, "links"), ...inc(n.id, "routes")];
+
+  if (n.kind === "concept") {
+    const nodes = out(n.id, "routes");
+    add("Show every node's rules", nodes.flatMap(x => out(x.id, "defines")), () => { state.depth = Math.max(state.depth, 2); syncDepth(); rebuild(); });
+    add("Which nodes cite which axiom", rules.flatMap(r => inc(r.id, "cites")), () => { const citers = rules.flatMap(r => inc(r.id, "cites")); reveal([...rules, ...citers]); light([...rules, ...citers]); });
+  }
+  add("Show its rules", rules, () => { expand(n.id); reveal(rules); light([n, ...rules]); });
+  add("Show its examples", examples, () => { expand(n.id); reveal(examples); light([n, ...examples]); });
+  add("Show its references and files", refs, () => { expand(n.id); reveal(refs); light([n, ...refs]); });
+  add("Rules this text cites", citesOut, () => { reveal(citesOut); light([n, ...citesOut]); });
+  add("Who cites this", citedBy, () => { reveal(citedBy); light([n, ...citedBy]); });
+  add("Where it leads", linksOut, () => { reveal(linksOut); light([n, ...linksOut]); });
+  add("What leads here", linksIn, () => { reveal(linksIn); light([n, ...linksIn]); });
+  if (n.parent && byId.has(n.parent)) add(`Go to ${plainName(byId.get(n.parent))}`, true, () => select(n.parent), "");
+  if (conceptNode && n.id !== conceptNode.id && n.kind !== "external") {
+    const path = pathToConcept(n.id);
+    if (path.length > 1) add("Path back to the concept", path, () => { reveal(path); light(path); }, `${path.length - 1} ${path.length === 2 ? "step" : "steps"}`);
+  }
+  add(state.focus === n.id ? "Leave focus" : "Focus on this neighborhood", true,
+      () => { state.focus = state.focus === n.id ? null : n.id; rebuild(); setTimeout(() => fit(), 400); }, "");
+  if (n.kind === "concept" || n.kind === "node") {
+    add("Copy subagent brief command", true, () => copy(`llm-skills-network brief ${n.id}`), "");
+  }
+  if (n.kind === "rule") add("Copy rule ID", true, () => copy(n.id.replace(/^rule:/, "")), "");
+  if (n.kind === "external") add("Copy command to map its concept", true, () => copy(`llm-skills-network build --concept-map ${n.id.replace(/^ext:/, "").split("/")[0]}`), "");
+  return offers;
+}
+function renderOfferings(n) { renderOfferList(offeringsFor(n)); }
+function renderOfferList(list) {
+  panel.offers.replaceChildren(...list.map(o => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = o.label;
+    if (o.hint) { const s = document.createElement("span"); s.className = "hint"; s.textContent = `(${o.hint})`; b.append(s); }
+    b.addEventListener("click", o.run);
+    return b;
+  }));
+  if (!list.length) panel.offers.append(para("Nothing further is linked from here."));
+}
+function reveal(nodes) { for (const x of nodes) if (x && !isVisible(x)) state.pinnedVisible.add(x.id); rebuild(); }
+function expand(id) { state.expanded.add(id); rebuild(); }
+function toggleExpand(id) {
+  if (state.expanded.has(id)) state.expanded.delete(id); else state.expanded.add(id);
+  rebuild();
+  announce(state.expanded.has(id) ? "Expanded" : "Collapsed");
+}
+function light(nodes) {
+  state.highlight = new Set(nodes.filter(Boolean).map(x => x.id));
+  const keep = state.selected; state.selected = null; applyHighlight(); state.selected = keep;
+}
+function pathToConcept(id) {
+  // Breadth-first over reversed structural edges: the shortest way an agent would walk back to the axioms.
+  const structural = new Set(["routes", "links", "defines", "illustrates", "references"]);
+  const prev = new Map([[id, null]]), queue = [id];
+  while (queue.length) {
+    const cur = queue.shift();
+    if (cur === conceptNode.id) break;
+    for (const e of inEdges.get(cur)) {
+      if (!structural.has(e.kind) || prev.has(e.source)) continue;
+      prev.set(e.source, cur); queue.push(e.source);
+    }
+  }
+  if (!prev.has(conceptNode.id)) return [];
+  const path = []; let cur = conceptNode.id;
+  while (cur) { path.push(byId.get(cur)); cur = prev.get(cur); }
+  return path;
+}
+function copy(text) {
+  navigator.clipboard?.writeText(text).then(() => announce(`Copied: ${text}`), () => announce(text));
+  showStatus(`Copied: ${text}`);
+}
+
+// ---------- tiny, safe markdown: DOM nodes only, never innerHTML ----------
+function stripFrontmatter(text) { return text.replace(/^---\n[\s\S]*?\n---\n/, ""); }
+function stripMd(text) { return String(text).replace(/\*\*|`|\[\[|\]\]/g, ""); }
+function mdBlock(text) {
+  const root = document.createElement("div");
+  const lines = String(text).split("\n");
+  let lastHeading = "";
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^```/.test(line)) {
+      const buf = []; i++;
+      while (i < lines.length && !/^```/.test(lines[i])) buf.push(lines[i++]);
+      const pre = document.createElement("pre"), code = document.createElement("code");
+      code.textContent = buf.join("\n"); pre.append(code); root.append(pre); continue;
+    }
+    if (/^<!--.*-->$/.test(line.trim())) continue;
+    const heading = line.match(/^(#{1,6})\s+(.*)$/);
+    if (heading) { lastHeading = stripMd(heading[2]); const h = document.createElement("h4"); h.append(mdInline(heading[2])); root.append(h); continue; }
+    if (/^\s*\|/.test(line)) {
+      const rows = [];
+      while (i < lines.length && /^\s*\|/.test(lines[i])) rows.push(lines[i++]);
+      i--; root.append(mdTable(rows, lastHeading)); continue;
+    }
+    if (/^\s*([-*]|\d+\.)\s+/.test(line)) {
+      const ordered = /^\s*\d+\./.test(line), list = document.createElement(ordered ? "ol" : "ul");
+      while (i < lines.length && /^\s*([-*]|\d+\.)\s+/.test(lines[i])) {
+        let item = lines[i++].replace(/^\s*([-*]|\d+\.)\s+/, "");
+        while (i < lines.length && /^\s{2,}\S/.test(lines[i]) && !/^\s*([-*]|\d+\.)\s+/.test(lines[i])) item += " " + lines[i++].trim();
+        const li = document.createElement("li"); li.append(mdInline(item)); list.append(li);
+      }
+      i--; root.append(list); continue;
+    }
+    if (!line.trim()) continue;
+    let paraText = line;
+    while (i + 1 < lines.length && lines[i + 1].trim() && !/^(```|#|\s*\||\s*([-*]|\d+\.)\s)/.test(lines[i + 1])) paraText += " " + lines[++i].trim();
+    const p = document.createElement("p"); p.append(mdInline(paraText)); root.append(p);
+  }
+  // Named regions must have unique names: number tables that share a heading.
+  const regions = [...root.querySelectorAll(".table-scroll")];
+  const byLabel = Map.groupBy(regions, region => region.getAttribute("aria-label"));
+  for (const [label, group] of byLabel) {
+    if (group.length < 2) continue;
+    group.forEach((region, index) => region.setAttribute("aria-label", label.replace(", scrolls", `, table ${index + 1} of ${group.length}, scrolls`)));
+  }
+  return root;
+}
+// Short code cells (IDs, source letters) never wrap; long text wraps at spaces only (TB1).
+const SHORT_CELL = 8;
+const SOURCE_CODES = { U: "user preference", L: "limit of the space", E: "evidence" };
+function mdTable(rows, heading) {
+  const cells = r => r.trim().replace(/^\||\|$/g, "").split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, "|"));
+  const [header, ...body] = rows.filter(r => !/^\s*\|[\s:|-]+\|\s*$/.test(r)).map(cells);
+  const sourceCol = header.findIndex(h => /^source$/i.test(stripMd(h)));
+  const isExamples = /^rule$/i.test(stripMd(header[0] || ""));
+  const table = document.createElement("table"), thead = document.createElement("thead"), tbody = document.createElement("tbody");
+  const headRow = document.createElement("tr");
+  header.forEach(text => {
+    const th = document.createElement("th"); th.scope = "col"; th.append(mdInline(text));
+    if (stripMd(text).length <= SHORT_CELL) th.classList.add("nowrap");
+    headRow.append(th);
+  });
+  thead.append(headRow);
+  let usedCodes = new Set();
+  for (const row of body) {
+    const tr = document.createElement("tr");
+    row.forEach((text, col) => {
+      const cell = document.createElement(col === 0 ? "th" : "td");
+      if (col === 0) cell.scope = "row";
+      const plain = stripMd(text);
+      if (plain.length <= SHORT_CELL) cell.classList.add("nowrap");
+      if (col === sourceCol && SOURCE_CODES[plain]) {
+        const abbr = document.createElement("abbr"); abbr.title = SOURCE_CODES[plain]; abbr.textContent = plain;
+        cell.append(abbr); usedCodes.add(plain);
+      } else cell.append(mdInline(text));
+      tr.append(cell);
+    });
+    tbody.append(tr);
+  }
+  table.append(thead, tbody);
+  // Scrolls in its own named, focusable region instead of squeezing columns (TB2, TB4).
+  const region = document.createElement("div");
+  region.className = "table-scroll"; region.setAttribute("role", "region"); region.tabIndex = 0;
+  const name = (heading || "Table") + (isExamples ? ": examples" : "");
+  region.setAttribute("aria-label", name + ", scrolls sideways when wide");
+  region.append(table);
+  if (!usedCodes.size) return region;
+  const wrap = document.createDocumentFragment(), key = document.createElement("p");
+  key.className = "table-key";
+  key.textContent = "Source: " + [...usedCodes].sort().map(code => code + " = " + SOURCE_CODES[code]).join("; ");
+  wrap.append(region, key);
+  return wrap;
+}
+const ruleIds = new Set(data.nodes.filter(n => n.kind === "rule").map(n => n.id.replace(/^rule:/, "")));
+function mdInline(text) {
+  const frag = document.createDocumentFragment();
+  const re = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\[\[[^\]]+\]\])|(\[[^\]]+\]\([^)]+\))|\b([A-Z]{1,2}\d+)\b/g;
+  let last = 0, m;
+  while ((m = re.exec(text))) {
+    if (m.index > last) frag.append(text.slice(last, m.index));
+    if (m[1]) { const c = document.createElement("code"); c.textContent = m[1].slice(1, -1); frag.append(c); }
+    else if (m[2]) { const b = document.createElement("strong"); b.textContent = m[2].slice(2, -2); frag.append(b); }
+    else if (m[3]) {
+      const name = m[3].slice(2, -2), target = byId.get(name) || byId.get("ext:" + name);
+      frag.append(target ? chip(name, () => select(target.id)) : name);
+    } else if (m[4]) {
+      const lm = m[4].match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+      const ref = data.nodes.find(n => n.kind === "reference" && n.path && n.path.endsWith(lm[2].replace(/#.*/, "")));
+      if (ref) frag.append(chip(lm[1], () => select(ref.id)));
+      else if (/^https?:/.test(lm[2])) { const a = document.createElement("a"); a.href = lm[2]; a.textContent = lm[1]; a.rel = "noreferrer"; frag.append(a); }
+      else frag.append(lm[1]);
+    } else if (m[5]) {
+      frag.append(ruleIds.has(m[5]) ? chip(m[5], () => select("rule:" + m[5])) : m[5]);
+    }
+    last = re.lastIndex;
+  }
+  if (last < text.length) frag.append(text.slice(last));
+  return frag;
+}
+function chip(text, run) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "chip"; b.textContent = text;
+  b.addEventListener("click", run);
+  return b;
+}
+
+// ---------- outline view: the same content as a keyboard-friendly tree (the table view) ----------
+const outlineEl = document.getElementById("outline");
+function outlineOrder() {
+  const order = [], seen = new Set();
+  const walk = n => {
+    if (!n || seen.has(n.id)) return;
+    seen.add(n.id); order.push(n);
+    for (const c of childrenOf(n.id)) walk(c);
+  };
+  walk(conceptNode);
+  for (const n of out(conceptNode?.id || "", "routes")) walk(n);
+  for (const n of data.nodes) walk(n);
+  return order;
+}
+function buildOutline() {
+  const list = document.createElement("ul");
+  const item = n => {
+    const li = document.createElement("li");
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = `${kindInfo(n).name}: ${plainName(n)}`;
+    b.addEventListener("click", () => { select(n.id); });
+    li.append(b);
+    const kids = childrenOf(n.id);
+    if (kids.length) {
+      const span = document.createElement("span"); span.className = "count"; span.textContent = ` ${kids.length} inside`;
+      li.append(span);
+      const ul = document.createElement("ul");
+      for (const k of kids) ul.append(item(k));
+      li.append(ul);
+    }
+    return li;
+  };
+  if (conceptNode) list.append(item(conceptNode));
+  const orphans = data.nodes.filter(n => n !== conceptNode && (!n.parent || !byId.has(n.parent)));
+  for (const n of orphans) list.append(item(n));
+  outlineEl.replaceChildren(list);
+}
+
+// ---------- controls ----------
+function syncDepth() {
+  for (const b of document.querySelectorAll("#depth button")) b.setAttribute("aria-pressed", String(Number(b.dataset.depth) === state.depth));
+}
+for (const b of document.querySelectorAll("#depth button")) {
+  b.addEventListener("click", () => { state.depth = Number(b.dataset.depth); state.expanded.clear(); syncDepth(); rebuild(); setTimeout(() => fit(), 500); });
+}
+function legendIcon(kind) {
+  const s = document.createElementNS(svgNS, "svg");
+  s.setAttribute("viewBox", "-12 -12 24 24"); s.setAttribute("aria-hidden", "true");
+  s.append(markFor({ id: "", kind }));
+  return s;
+}
+function buildKindToggles() {
+  const box = document.getElementById("kinds");
+  for (const [kind, info] of Object.entries(KINDS)) {
+    const count = data.nodes.filter(n => n.kind === kind).length;
+    if (!count) continue;
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "kind-toggle"; b.setAttribute("aria-pressed", "true");
+    b.append(legendIcon(kind), `${info.name} ${count}`);
+    b.title = `Show or hide every ${info.name.toLowerCase()}`;
+    b.addEventListener("click", () => {
+      if (state.hiddenKinds.has(kind)) state.hiddenKinds.delete(kind); else state.hiddenKinds.add(kind);
+      b.setAttribute("aria-pressed", String(!state.hiddenKinds.has(kind)));
+      rebuild();
+    });
+    box.append(b);
+  }
+}
+function edgeIcon(kind) {
+  const info = EDGE_KINDS[kind];
+  const s = document.createElementNS(svgNS, "svg");
+  s.setAttribute("viewBox", "0 0 24 10"); s.setAttribute("aria-hidden", "true"); s.style.width = "24px"; s.style.height = "10px";
+  const line = el("line", { x1: "1", y1: "5", x2: "23", y2: "5", stroke: "currentColor", "stroke-width": String(Math.max(1.4, info.width)) });
+  if (info.dash) line.setAttribute("stroke-dasharray", info.dash);
+  s.append(line);
+  return s;
+}
+function toggleEdgeKind(kind) {
+  if (state.hiddenEdgeKinds.has(kind)) state.hiddenEdgeKinds.delete(kind); else state.hiddenEdgeKinds.add(kind);
+  const b = document.querySelector(`#edgekinds button[data-kind="${kind}"]`);
+  if (b) b.setAttribute("aria-pressed", String(!state.hiddenEdgeKinds.has(kind)));
+  rebuild();
+}
+function buildEdgeToggles() {
+  const box = document.getElementById("edgekinds");
+  for (const [kind, info] of Object.entries(EDGE_KINDS)) {
+    const count = edges.filter(e => e.kind === kind).length;
+    if (!count) continue;
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "kind-toggle"; b.dataset.kind = kind; b.setAttribute("aria-pressed", "true");
+    b.append(edgeIcon(kind), `${info.name} ${count}`);
+    b.title = edgeMeaning(kind);
+    b.addEventListener("click", () => toggleEdgeKind(kind));
+    box.append(b);
+  }
+}
+document.getElementById("view-network").addEventListener("click", () => setView("network"));
+document.getElementById("view-outline").addEventListener("click", () => setView("outline"));
+function setView(which) {
+  const outline = which === "outline";
+  outlineEl.hidden = !outline; svg.hidden = outline;
+  document.getElementById("view-network").setAttribute("aria-pressed", String(!outline));
+  document.getElementById("view-outline").setAttribute("aria-pressed", String(outline));
+  if (!outline) setTimeout(() => fit(), 50);
+}
+document.getElementById("fit").addEventListener("click", () => fit());
+document.getElementById("theme").addEventListener("click", () => {
+  const root = document.documentElement;
+  const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  root.dataset.theme = dark ? "light" : "dark";
+});
+document.addEventListener("keydown", ev => {
+  if (ev.target.matches("input")) { if (ev.key === "Escape") { searchBox.value = ""; searchBox.dispatchEvent(new Event("input")); searchBox.blur(); } return; }
+  if (ev.key === "/") { ev.preventDefault(); searchBox.focus(); }
+  else if (ev.key === "Escape") { state.focus = null; state.pinnedVisible.clear(); clearSelection(); rebuild(); }
+  else if (ev.key === "f" || ev.key === "F") fit();
+  else if (["1", "2", "3"].includes(ev.key)) { state.depth = Number(ev.key); syncDepth(); rebuild(); }
+});
+
+// ---------- text helpers ----------
+function plainName(n) {
+  if (!n) return "";
+  if (n.kind === "rule") return n.id.replace(/^rule:/, "") + (n.short ? " " + stripMd(n.short) : "");
+  if (n.kind === "example") {
+    const rule = n.rule || (n.parent || "").replace(/^rule:/, "");
+    const index = Number(String(n.id).split(":").pop()) + 1;
+    return `${rule} example ${Number.isFinite(index) ? index : ""}`.trim();
+  }
+  return n.label || n.id.replace(/^(ext|ref|file):/, "");
+}
+let statusTimer;
+function showStatus(text) {
+  const s = document.getElementById("status");
+  s.textContent = text; clearTimeout(statusTimer);
+  statusTimer = setTimeout(updateStatus, 2500);
+}
+function updateStatus() {
+  const hidden = data.nodes.length - visibleNodes.length;
+  document.getElementById("status").textContent =
+    `Showing ${visibleNodes.length} of ${data.nodes.length}` + (hidden ? ` · ${hidden} deeper: press 2 or 3, or double-click an item` : "") +
+    (state.focus ? " · focus mode: Esc to leave" : "");
+}
+function announce(text) { document.getElementById("announce").textContent = text; }
+
+// ---------- start ----------
+function summaryText() {
+  const count = k => data.nodes.filter(n => n.kind === k).length;
+  const parts = [
+    [count("node"), "nodes"], [count("rule"), "rules"], [count("example"), "examples"],
+    [count("reference"), "references"], [count("file"), "files"], [count("external"), "links to outside skills"],
+  ].filter(([c]) => c).map(([c, w]) => `${c} ${w}`);
+  const cites = edges.filter(e => e.kind === "cites").length;
+  return `${parts.join(", ")}; ${cites} places where one text cites a rule.` +
+    (data.generated ? ` Built ${data.generated} from the live skill files.` : "");
+}
+document.title = `${data.concept}: concept map`;
+document.getElementById("title").textContent = `${data.concept}: concept map`;
+document.getElementById("description").textContent = conceptNode?.description || "";
+document.getElementById("summary").textContent = summaryText();
+buildKindToggles();
+buildEdgeToggles();
+buildOutline();
+// ?depth=3 in the URL opens at that depth, so a view can be shared as a link.
+const startDepth = Number(new URLSearchParams(location.search).get("depth"));
+if ([1, 2, 3].includes(startDepth)) state.depth = startDepth;
+if (new URLSearchParams(location.search).get("view") === "outline") setView("outline");
+syncDepth();
+rebuild();
+settleNow();
+renderPanel(conceptNode);
+// The first view is laid out to rest before it is shown; later changes animate so the reader keeps the picture.
+function settleNow() {
+  sim.alpha = 1;
+  for (let i = 0; i < 600 && sim.alpha > 0.02; i++) step(visibleNodes, visibleEdges);
+  render();
+  fit();
+}
+let settledOnce = true;
+function onSettle() {
+  if (settledOnce) return;
+  settledOnce = true;
+  fit();
+  if (state.selected) centerIfOffscreen(state.selected);
+}
+function centerIfOffscreen(id) {
+  const s = sim.nodes.get(id);
+  if (!s || svg.hidden) return;
+  const rect = svg.getBoundingClientRect();
+  const sx = s.x * view.k + view.x, sy = s.y * view.k + view.y;
+  if (sx > 40 && sx < rect.width - 200 && sy > 40 && sy < rect.height - 40) return;
+  view.x = rect.width / 2 - s.x * view.k; view.y = rect.height / 2 - s.y * view.k;
+  render();
+}
+const initial = decodeURIComponent(location.hash.slice(1));
+if (initial && byId.has(initial)) select(initial);
+</script>
+</body>
+</html>

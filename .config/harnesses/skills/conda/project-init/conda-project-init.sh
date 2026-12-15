@@ -17,6 +17,17 @@ find_templates_dir() {
 
 TEMPLATES_DIR="${TEMPLATES_DIR:-$(find_templates_dir || echo "")}"
 
+# BSD sed (macOS) needs an empty backup suffix after -i; GNU sed (Linux, and Git Bash/MSYS2/Cygwin on Windows) rejects it.
+case "$(uname -s)" in
+    Darwin*) sed_in_place() { sed -i '' "$@"; } ;;
+    Linux*|MINGW*|MSYS*|CYGWIN*) sed_in_place() { sed -i "$@"; } ;;
+    *)
+        echo "Error: unsupported OS '$(uname -s)'" >&2
+        echo "       Supported: macOS, Linux, Windows (Git Bash, MSYS2, or Cygwin)" >&2
+        exit 1
+        ;;
+esac
+
 usage() {
     cat << 'EOF'
 Usage: conda-project-init.sh [name] [options]
@@ -112,7 +123,7 @@ mkdir -p .conda
 echo '**/*' > .conda/.gitignore
 
 # Replace PROJECT_NAME placeholder with actual name
-sed -i '' "s/PROJECT_NAME/$name/g" environment.yaml pyproject.toml
+sed_in_place "s/PROJECT_NAME/$name/g" environment.yaml pyproject.toml
 
 # Create src-layout structure
 mkdir -p "src/$name"
@@ -167,14 +178,14 @@ EOF
 
 # Apply XDG isolation if requested
 if $full_xdg; then
-    sed -i '' 's/^#export XDG_CONFIG_HOME/export XDG_CONFIG_HOME/' .envrc
-    sed -i '' 's/^#export XDG_DATA_HOME/export XDG_DATA_HOME/' .envrc
-    sed -i '' 's/^#export XDG_STATE_HOME/export XDG_STATE_HOME/' .envrc
-    sed -i '' 's/^#export XDG_CACHE_HOME/export XDG_CACHE_HOME/' .envrc
-    sed -i '' 's/^#mkdir -p "\$XDG_CONFIG_HOME/mkdir -p "$XDG_CONFIG_HOME/' .envrc
+    sed_in_place 's/^#export XDG_CONFIG_HOME/export XDG_CONFIG_HOME/' .envrc
+    sed_in_place 's/^#export XDG_DATA_HOME/export XDG_DATA_HOME/' .envrc
+    sed_in_place 's/^#export XDG_STATE_HOME/export XDG_STATE_HOME/' .envrc
+    sed_in_place 's/^#export XDG_CACHE_HOME/export XDG_CACHE_HOME/' .envrc
+    sed_in_place 's/^#mkdir -p "\$XDG_CONFIG_HOME/mkdir -p "$XDG_CONFIG_HOME/' .envrc
 elif $kilo_isolated; then
-    sed -i '' 's/^#export KILO_CONFIG_DIR/export KILO_CONFIG_DIR/' .envrc
-    sed -i '' 's/^#mkdir -p "\$KILO_CONFIG_DIR/mkdir -p "$KILO_CONFIG_DIR/' .envrc
+    sed_in_place 's/^#export KILO_CONFIG_DIR/export KILO_CONFIG_DIR/' .envrc
+    sed_in_place 's/^#mkdir -p "\$KILO_CONFIG_DIR/mkdir -p "$KILO_CONFIG_DIR/' .envrc
 fi
 
 # Initialize git if not already a repo

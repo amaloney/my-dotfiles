@@ -136,8 +136,9 @@ same shape.
 | A25 | **Examples carry a source**: U (user preference), L (a limit of the space: reader, medium, device), E (evidence). A **hard cutoff** is an out example marked "never" | Every example row has a Source cell |
 | A26 | **Node or reference?** Content with its own rule set is a node (`<parent>/<name>/SKILL.md`, `name: <parent>/<name>`). Templates for someone else's rules are a reference | Each `references/*.md` defines no rule IDs |
 | A27 | **Only top-level skills reach the Skill tool**, so the concept's `keywords:` are the union of its nodes' keywords, and nodes load through `[[parent/name]]` links | A task phrased with a node's keyword loads the concept, which routes to it |
-| A28 | **Rule IDs are unique across the network** (prefixes: W, P, I, V, PR, M, T, R, RP, C, A). A new node takes an unused prefix that isn't a Source code (U, L, E) and adds it to this list | The checker finds no ID defined twice |
+| A28 | **Rule IDs are unique across the network** (prefixes: W, P, I, V, PR, M, T, R, RP, C, A, CO, PK, EN, TB). A new node takes an unused prefix that isn't a Source code (U, L, E) and adds it to this list | The checker finds no ID defined twice |
 | A29 | **The network stays connected when any one node is lost.** Every node links directly to its concept, and the concept routes to every node | `llm-skills-network build --graph --connectivity <concept>` exits 0 |
+| A30 | **Rule tables are machine-readable**: the first header cell is `#` and each row's first cell is a rule ID. That is the shape `llm-skills-network brief` parses into subagent briefs (`handoff-contract.md`, "Skill priming and briefs"). Example tables keep `Rule` as their first header cell | `llm-skills-network brief <node>` lists every rule ID the node defines |
 <!-- prettier-ignore-end -->
 
 **Connectivity (A29).** An agent reaches a node only by following links, one file at a time, so a node it can't reach
@@ -160,6 +161,8 @@ concept is losing the network.
 | A28 | Report rules renamed RP1–RP7 because R1–R9 belong to `reader-test` | Two "R3" rules, so a link to R3 is ambiguous | U |
 | A29 | `writing/instructions/print` links to `writing/instructions` and to `writing` | `print` links only to `instructions`: strongly connected, but renaming `instructions` strands `print` (the checker reported this before the fix) | E |
 | A29 | A road network where every town has a road to the capital and the capital to every town | Towns reachable only through one junction town: close the junction and they're cut off | L |
+| A30 | `conda/packaging` heads its pin rules `\| # \| Rule \|`, and `brief` lists PK1–PK6 | The same rules headed `\| ID \| Rule \|`, or written as bullets: the brief shows no node rules, and the orchestrator has nothing to verify against | E |
+| A30 | A barcode printed in the spot the scanner reads | The same barcode printed sideways on the back: the code is correct, but the scanner can't read it | L |
 <!-- prettier-ignore-end -->
 
 ## Layout
@@ -178,7 +181,7 @@ skills do the work; orchestrators only route.
 
 ## Before done
 
-1. Run A1–A6, A14–A20, and (for a concept with nodes) A21–A29 on every skill the change touches, including the ones a
+1. Run A1–A6, A14–A20, and (for a concept with nodes) A21–A30 on every skill the change touches, including the ones a
    split takes content from.
 2. Grep every rule ID that was moved: one definition, and links everywhere else.
 3. Check that every `[[name]]` resolves to `skills/<name>/SKILL.md`, and that every relative link to a file resolves.

@@ -29,7 +29,7 @@ hold rules.
 ```
 $ python script.py
 BLOCKED: System Python detected at /usr/bin/python3
-Use 'scripts/crun' or activate a conda environment first.
+Run it through crun: ~/.config/harnesses/scripts/crun python <args> (or the repo's scripts/crun).
 ```
 
 **Allowed:**
@@ -41,7 +41,7 @@ Use 'scripts/crun' or activate a conda environment first.
 
 ```bash
 # Option 1: Use crun (auto-finds project env or falls back to base)
-scripts/crun python script.py
+~/.config/harnesses/scripts/crun python script.py
 
 # Option 2: Activate conda env first
 conda activate myenv
@@ -168,7 +168,7 @@ from `~/.config/harnesses/conda/` into your project root.
 
 ```bash
 # Scaffold a new project
-~/.config/harnesses/skills/conda-project-init/conda-project-init.sh myproject [--kilo-isolated]
+~/.config/harnesses/skills/conda/project-init/conda-project-init.sh myproject [--kilo-isolated]
 ```
 
 ### Directory structure
@@ -258,6 +258,11 @@ mkdir -p "$KILO_CONFIG_DIR"
 | Python repo bootstrap                         | `skills/python/repo-init`                                         |
 | Rust repo bootstrap                           | `skills/rust/repo-init`                                           |
 | Polars performance/memory rules, DuckDB gate  | `skills/polars`                                                   |
+| Conda concept: axioms CO1–CO7, routing, map   | `skills/conda`                                                    |
+| Conda environments, lockfiles, direnv         | `skills/conda/environments`                                       |
+| Conda project scaffold (script + templates)   | `skills/conda/project-init` (templates: `conda/`)                 |
+| Conda recipes, pin policy PK1–PK6             | `skills/conda/packaging`                                          |
+| Vendor conda tooling (held for review)        | `skills/conda/anaconda-tools`                                     |
 | Writing concept: axioms W1–W9, routing, map   | `skills/writing`                                                  |
 | Audience block (incl. `limits`)               | `skills/writing/audience`                                         |
 | Sentence patterns, linter, scoring            | `skills/writing/prose` (linter: `skills/writing/scripts/`)        |

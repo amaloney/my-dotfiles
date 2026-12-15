@@ -2,7 +2,9 @@
 
 ## Pinnings
 
-**Explicit**: `- libpng >=1.6` in host. **Implicit**: `- numpy {{ numpy }}` from conda_build_config.yaml.
+**Explicit**: an exact version in host (`- libpng <version>`), per PK1. **Implicit**: `- numpy {{ numpy }}` from
+conda_build_config.yaml. To tell which applies, look for the package as a key in the conda_build_config.yaml in scope
+(see Scope below): a key gets the implicit form, anything else an exact version.
 
 ### run_exports
 
@@ -16,7 +18,7 @@ Library declares `run_exports` → host dep auto-adds to run. `weak`: from host 
 
 | Scenario                 | Recommendation                                       |
 | ------------------------ | ---------------------------------------------------- |
-| C/C++ libs               | Pin to major or `x.x` matching run_exports           |
+| C/C++ lib you package    | Its own `run_exports` pin: major or `x.x` (PK3)      |
 | NumPy (C API)            | `numpy {{ numpy }}` in host, `pin_compatible` in run |
 | Pure Python deps         | Follow upstream requirements                         |
 | Applications (CLI tools) | Stricter pins OK, but avoid ecosystem conflicts      |

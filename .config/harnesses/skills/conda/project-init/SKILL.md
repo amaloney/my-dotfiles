@@ -1,15 +1,7 @@
 ---
-name: conda-project-init
+name: conda/project-init
 description: Scaffold a conda project in-place with src-layout, direnv, and pyproject.toml
 invocation: manual
-keywords:
-  [
-    "start conda project",
-    "new conda project",
-    "init conda",
-    "create conda project",
-    "scaffold",
-  ]
 allowed-tools:
   - Bash
   - Read
@@ -20,7 +12,8 @@ allowed-tools:
 
 Handoff: `next: done`.
 
-Scaffold a conda project **in the current directory** with src-layout, direnv auto-activation, and modern Python tooling.
+**Concept.** Scaffolding turns the current directory into a project whose environment rebuilds itself on `cd`. This node
+narrows [[conda]] to creating that layout; how the layout behaves afterward is [[conda/environments]].
 
 ## When
 
@@ -33,20 +26,19 @@ User asks to:
 ## Quick Path
 
 ```bash
-# In the project directory (e.g., ~/projects/my-project)
-~/.config/harnesses/skills/conda-project-init/conda-project-init.sh [name] [--kilo-isolated] [--full-xdg]
+~/.config/harnesses/skills/conda/project-init/conda-project-init.sh [name] [--kilo-isolated] [--full-xdg]
 ```
 
-**Arguments:**
+Run it from inside the project directory (for example `~/projects/my-project`). It runs on macOS, Linux, and Windows
+from Git Bash, MSYS2, or Cygwin; it stops with "unsupported OS" anywhere else, including plain PowerShell.
 
-- `[name]` — Package name (optional, defaults to directory name with hyphens → underscores)
+| Argument          | Effect                                                                            |
+| ----------------- | --------------------------------------------------------------------------------- |
+| `[name]`          | Package name. Optional: defaults to the directory name with hyphens → underscores |
+| `--kilo-isolated` | Isolate kilo config to the project                                                |
+| `--full-xdg`      | Full XDG isolation (all apps)                                                     |
 
-**Flags:**
-
-- `--kilo-isolated` — Isolate kilo config to project
-- `--full-xdg` — Full XDG isolation (all apps)
-
-**Example:** In directory `my-project/`, running with no args creates package `my_project`.
+In directory `my-project/`, running with no arguments creates package `my_project`.
 
 ## Result (in current directory)
 
@@ -67,12 +59,12 @@ User asks to:
     └── test_version.py     # starter test
 ```
 
-## After Scaffold (tell user)
+After the scaffold, tell the user these steps:
 
-1. `direnv allow` — auto-activates `.conda/dev` on cd
-2. Edit `environment.yaml` — add dependencies (lock auto-regenerates on next cd)
-3. Edit `pyproject.toml` — fill in TODO placeholders (description, authors, license)
-4. For manual refresh without cd: `make update` (regenerates lock + rebuilds env)
+1. Run `direnv allow`, which auto-activates `.conda/dev` on `cd`.
+2. Add dependencies to `environment.yaml`. The lock regenerates on the next `cd`.
+3. Fill in the TODO placeholders in `pyproject.toml` (description, authors, license).
+4. To refresh without a `cd`, run `make update`, which regenerates the lock and rebuilds the env.
 
 ## Templates
 

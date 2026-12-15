@@ -6,7 +6,8 @@
       "Bash(ls ~/.claude/skills/*)",
       "Bash(find ~/.claude/skills/*)",
       "Bash(scripts/crun python *)",
-      "Skill(conda-project-init)"
+      "Bash(~/.config/harnesses/scripts/crun python *)",
+      "Skill(conda)"
     ],
     "deny": [
       "Read(./.coverage/**/*)",
@@ -132,7 +133,7 @@
           },
           {
             "type": "command",
-            "command": "if jq -r '.tool_input.command' | grep -Eq 'conda (run|activate)'; then echo 'Use scripts/crun instead of conda run/activate' >&2; exit 2; fi",
+            "command": "if jq -r '.tool_input.command' | grep -Eq 'conda (run|activate)'; then echo 'Use ~/.config/harnesses/scripts/crun instead of conda run/activate' >&2; exit 2; fi",
             "timeout": 5
           }
         ]

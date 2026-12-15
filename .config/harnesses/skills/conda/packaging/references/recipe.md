@@ -84,4 +84,4 @@ requirements:
 
 ### Host Pinnings
 
-Exact versions preferred. Exception: cbc.yaml implicit pins. Build tools: `setuptools`/`wheel`/`pip` or modern.
+Exact versions required (PK1). Exception: cbc.yaml implicit pins. Build tools: `setuptools`/`wheel`/`pip` or modern.

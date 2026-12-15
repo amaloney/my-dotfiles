@@ -1,114 +1,107 @@
 ---
 name: conda
-description: Conda-only development - package management, environments, lockfiles, full paths
+description:
+  The conda concept - Python work whose packages and environments come only from conda, reproducibly. Routes to
+  sub-skills that narrow it per task (environments, package building, project scaffolding, vendor tooling)
 invocation: auto
-keywords: ["conda"]
+keywords:
+  [
+    "conda",
+    "environment.yml",
+    "environment.yaml",
+    "conda-lock",
+    "condarc",
+    "direnv",
+    "mamba",
+    "conda package",
+    "conda recipe",
+    "meta.yaml",
+    "conda-build",
+    "pinnings",
+    "run_exports",
+    "start conda project",
+    "new conda project",
+    "init conda",
+    "create conda project",
+    "scaffold conda",
+    "anaconda",
+    "menuinst",
+    "conda constructor",
+    "conda-lint",
+  ]
 ---
 
-# Conda Development
+# Conda
 
 Handoff: `next: done`.
 
-## Registry
+**Concept.** Every package and environment for Python work comes from conda, and every environment can be rebuilt from
+committed files. Each node below narrows that space for one task. Only someone editing this skill needs
+[[skill-authoring]] ("Hierarchical skills") and its reference case, [[writing]].
 
-| Skill                    | Purpose                              | Triggers                                        |
-| ------------------------ | ------------------------------------ | ----------------------------------------------- |
-| [[conda-project-init]]   | Scaffold new conda project           | start/create/init conda project                 |
-| [[conda-packaging]]      | Package building                     | recipe, meta.yaml, pinnings, build              |
-| [[conda-anaconda-tools]] | Anaconda enterprise tools + internal | auth, client, audit, menuinst, constructor, PBP |
+## Axioms: bind every node
 
-## Conda Environment Policy
+A node may add constraints, never remove these. Source: U for a user preference, L for a limit of the space, E for
+evidence.
 
-Use Conda (`conda` / `conda run`) for Python environments, dependency management, and Python task execution. Do not use
-`pip`, `pixi`, `uv`, or another Python environment/dependency manager directly. If a package is unavailable from
-configured Conda channels, use `conda pypi install <pkg>` (or `conda pypi install --editable .` for editable installs).
+<!-- prettier-ignore-start -->
+| # | Axiom | Source | Hard cutoff (never) |
+| --- | --- | --- | --- |
+| CO1 | **Conda only**: no `pip`, `pixi`, `uv`, `venv`, or another environment or dependency manager used directly | U | `pip install requests` into a dev env |
+| CO2 | **Package priority**: defaults, then `-c conda-forge`, then `conda pypi install <pkg>` (`--editable .` for editable installs) | U | `conda pypi install <pkg>` before checking defaults and conda-forge |
+| CO3 | **Performance packages always from conda**: numpy, scipy, pandas, sklearn, pytorch, tensorflow, matplotlib, h5py, pyarrow | U | `conda pypi install numpy` |
+| CO4 | **Agents run Python tasks through `~/.config/harnesses/scripts/crun <cmd>`**, never `conda run -n` or `conda activate`. `AGENTS.md` owns this rule, and a PreToolUse guard enforces it | U | `conda activate proj && pytest` |
+| CO5 | **Full paths outside `crun`**: a command not run through `crun` (CO4) names its interpreter by path, `$(which python)` or `/path/to/env/bin/python` | U | `python script.py` with whatever is on PATH |
+| CO6 | **Reproducible**: environments only, lock for production, commit `environment.yaml` and the lockfile | U | A project whose only spec is a live env |
+| CO7 | **Proprietary tooling stays out of tracked skills**: [[writing]] W7 binds, and internal build or release details go to a private, untracked location | U | Internal build-farm details in a skill |
+<!-- prettier-ignore-end -->
 
-## Package Priority
+| Rule | In                                                                       | Out                                               | Source |
+| ---- | ------------------------------------------------------------------------ | ------------------------------------------------- | ------ |
+| CO1  | `pip install . --no-deps` inside a recipe's build script (conda-build's) | `pip install -e .` in a project's dev env         | U      |
+| CO4  | `~/.config/harnesses/scripts/crun pytest`                                | `conda run -n proj pytest`                        | U      |
+| CO5  | `/path/to/env/bin/python <script>.py` in a Makefile                      | `python <script>.py` in the same Makefile         | U      |
+| CO6  | `environment.yaml` and `conda-lock.yaml` committed together              | `environment.yaml` committed, lockfile gitignored | U      |
 
-1. Install from Conda defaults first: `conda install pkg`.
-2. If unavailable, try Conda Forge: `conda install -c conda-forge pkg`.
-3. If still unavailable, use `conda pypi install pkg` (installs from PyPI via conda-pypi plugin).
+## Routing
 
-**Performance packages ALWAYS conda**: numpy, scipy, pandas, sklearn, pytorch, tensorflow, matplotlib, h5py, pyarrow
+Use every row that applies: the constraints of all the matching nodes intersect.
 
-## Commands
+| Task                                                                             | Node                                                          |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Install a package; create, change, lock, export, or auto-activate an environment | [[conda/environments]]                                        |
+| Start a new conda project in the current directory                               | [[conda/project-init]]                                        |
+| Write or fix a recipe, pin dependencies, build a package                         | [[conda/packaging]]                                           |
+| A build fails repeatedly                                                         | [[build-watch-fix]] (outside this concept; linked)            |
+| Vendor login, upload, audit, `conda-lint`, menuinst, constructor                 | [[conda/anaconda-tools]] (held for review; add nothing to it) |
+| Python code itself, not its environment                                          | [[python]] (outside this concept; linked)                     |
 
-| Task         | Command                                                   |
-| ------------ | --------------------------------------------------------- |
-| Create       | `conda create -n proj python=3.11 && conda activate proj` |
-| Install      | `conda install pkg` (defaults) or `-c conda-forge`        |
-| PyPI install | `conda pypi install pkg`                                  |
-| Editable     | `conda pypi install --editable .`                         |
-| Export       | `conda env export --from-history > environment.yml`       |
-| Lock         | `conda-lock -f environment.yml -p linux-64 -p osx-64`     |
-| Update       | `conda env update -f environment.yml --prune`             |
+## Regularization
 
-## Full Paths Required
+1. A node narrows the space and never widens it. A node that seems to need an exception to an axiom means the axiom
+   changes here, with the user.
+2. Matching nodes intersect. A new project that adds a PyPI-only dependency follows `project-init` and `environments` at
+   once. CO2 decides where the dependency comes from.
+3. A conflict between siblings goes to the node more specific to the task, recorded as an example in both nodes.
+4. Examples carry their source (U, L, E), and hard cutoffs are marked "never".
+5. A rule that binds every node is an axiom (CO). A rule for one node goes in that node's table, with the node's prefix
+   (EN, PK) and the next free number.
 
-**NEVER bare commands** — use `$(which python)` or full path `/path/to/env/bin/python`.
+## Map
 
-## environment.yml
-
-```yaml
-name: proj
-channels:
-  - defaults
-  - conda-forge
-dependencies:
-  - python=3.11
-  - numpy=1.26.*
-  - pandas>=2.0
+```mermaid
+flowchart LR
+    C[conda] --> EN[environments]
+    C --> PI[project-init]
+    C --> PK[packaging]
+    C --> AT[anaconda-tools]
+    PI --> EN
+    EN --> PI
+    PK --> AT
+    AT --> PK
+    PK --> EN
+    PK --> BWF[build-watch-fix]
 ```
 
-## Policy
-
-Conda only. Environments only. Lock for prod. Full paths. No venv. Commit environment.yml + lockfiles.
-
-## Virtual Packages
-
-`conda info` shows __glibc, __cuda, __osx, __archspec — auto-detected system constraints for solver.
-
-## Troubleshooting
-
-| Problem           | Fix                                                    |
-| ----------------- | ------------------------------------------------------ |
-| Command not found | Use full path: `$(which cmd)`                          |
-| Slow solver       | libmamba solver is default (conda 23.10+); try `mamba` |
-| Dep conflicts     | Fresh env, install one-by-one                          |
-| Package missing   | Use `conda pypi install pkg` for PyPI-only packages    |
-
-## Project-Local Environments with direnv
-
-Projects use `.envrc` + direnv for automatic environment activation and sync:
-
-| Condition                                       | Action                                           |
-| ----------------------------------------------- | ------------------------------------------------ |
-| `conda-lock.yaml` missing                       | `make lock` generates it from `environment.yaml` |
-| `environment.yaml` newer than `conda-lock.yaml` | `make lock` regenerates the lockfile             |
-| `conda-lock.yaml` newer than `.conda/dev/`      | `make env` rebuilds the environment              |
-| Everything fresh                                | Instant activation, no rebuilds                  |
-
-**Manual control (no cd needed)**:
-
-- `make update` — force regenerate lock and rebuild env
-- `make sync` — auto-update lock and env if stale
-- `make lock` — always regenerate lockfile
-- `make env` — always rebuild environment
-
-**Directory structure**:
-
-- `.conda/dev/` — project-local environment (gitignored)
-- `.condarc` — project-local conda config
-- `environment.yaml` — environment definition (committed)
-- `conda-lock.yaml` — locked dependencies (committed)
-- `Makefile` — env, lock, sync, update, clean targets
-
-**XDG isolation** (optional, for kilo): Uncomment `XDG_CONFIG_HOME` lines in `.envrc` to isolate kilo config to project.
-
-## Modern Tools
-
-mamba (faster solver), libmamba solver (default 23.10+).
-
-## Conda in PowerShell
-
-`. (Join-Path $env:CONDA_PREFIX "shell\condabin\conda-hook.ps1"); conda activate $env:CONDA_PREFIX`
+Every node links back to `conda` (not drawn), so losing any one node strands no other ([[skill-authoring]] A29). Check:
+`llm-skills-network build --graph --connectivity conda`.

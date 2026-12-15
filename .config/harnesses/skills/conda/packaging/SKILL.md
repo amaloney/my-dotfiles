@@ -1,16 +1,16 @@
 ---
-name: conda-packaging
+name: conda/packaging
 description: Conda package building - recipes, dependencies, pinnings, troubleshooting
 invocation: auto
-keywords: ["conda package", "conda recipe", "meta.yaml", "conda-build"]
 ---
 
 # Conda Package Building
 
 Handoff: `next: done`.
 
-Dense reference for building conda packages with conda-build. Focus: recipe authoring, dependencies, pinnings,
-troubleshooting.
+**Concept.** A conda package is correct when its recipe declares exactly what it links and imports. Its pins come from
+the ecosystem's run_exports, not from hand-tuning. This node narrows [[conda]] to building packages with conda-build,
+and every [[conda]] axiom (CO1–CO7) still binds. Build failures in a loop go to [[build-watch-fix]].
 
 ## Recipe Skeleton
 
@@ -31,8 +31,10 @@ build:
 requirements:
   build:
     - {{ compiler('c') }} # if compiled
+    - {{ stdlib('c') }} # if compiled
   host:
     - python
+    # linked C libraries go here, pinned per PK1
   run:
     - python
 
@@ -53,16 +55,19 @@ about:
 <!-- prettier-ignore-end -->
 
 **pip install flags** (mandatory): `--no-deps` (conda manages deps), `--no-build-isolation` (PEP 518 deps already in
-host).
+host). Inside a recipe's build script, `pip` is conda-build's installer, not the direct dependency manager CO1 forbids
+(the CO1 example in [[conda]]).
 
 ## Pin-Policy Invariants
 
-- Host pinnings: exact versions, no comparison operators — except keys in `conda_build_config.yaml` (implicit pins).
-- `run_exports` on host deps auto-populates `run:`; never hand-pin what a host dep already covers.
-- C/C++ libs: pin to major or `x.x`, matching upstream's run_exports.
-- NumPy (C API): `numpy {{ numpy }}` in host, `pin_compatible` in run.
-- `run_constrained` for conflicts (`pkg <0`) and optional features (`opt >=2.0`), never to force installs.
-- Never suppress overlinking — add the missing dep. Overdepending may be suppressed with justification.
+| #   | Rule                                                                                                        |
+| --- | ----------------------------------------------------------------------------------------------------------- |
+| PK1 | Host pinnings: exact versions, no comparison operators, except keys in `conda_build_config.yaml` (implicit) |
+| PK2 | `run_exports` on host deps auto-populates `run:`; never hand-pin what a host dep already covers             |
+| PK3 | A C/C++ library you package sets its own `run_exports` pin to major or `x.x`                                |
+| PK4 | NumPy (C API): `numpy {{ numpy }}` in host, `pin_compatible` in run                                         |
+| PK5 | `run_constrained` for conflicts (`pkg <0`) and optional features (`opt >=2.0`), never to force installs     |
+| PK6 | Never suppress overlinking: add the missing dep. Overdepending may be suppressed with justification         |
 
 ## Top-5 Common Errors
 
@@ -84,3 +89,8 @@ host).
 | GPU (CUDA/Metal), OpenMP                                        | [references/platforms.md](references/platforms.md)             |
 | Common errors, linter rules                                     | [references/errors-lint.md](references/errors-lint.md)         |
 | conda-build CLI, crm, verification                              | [references/tools.md](references/tools.md)                     |
+
+Recipe linting with `conda-lint` and feedstock layout: [[conda/anaconda-tools]]. Fresh environments for testing a built
+package: [[conda/environments]].
+
+[[conda]]
