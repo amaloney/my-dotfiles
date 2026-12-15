@@ -15,9 +15,12 @@ import re
 import sys
 from pathlib import Path
 
-import chromadb
-import chromadb.errors
-from llm_skills_network.common import skill_files
+# chroma_server lives with the code-index skill; import it from there rather than copying it
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "skills" / "code-index" / "scripts"))
+
+import chromadb.errors  # noqa: E402 - needs chroma_server's path; chromadb-client ships the errors module
+from chroma_server import chroma_client  # noqa: E402 - resolved via the sys.path entry above
+from llm_skills_network.common import skill_files  # noqa: E402 - kept after the path setup with its peers
 from sentence_transformers import SentenceTransformer
 
 
@@ -147,31 +150,31 @@ def build(rebuild: bool = False) -> int:
     model = SentenceTransformer("all-MiniLM-L6-v2")
 
     print("Initializing vector store...")
-    client = chromadb.PersistentClient(path=str(vectors_dir))
+    with chroma_client(vectors_dir) as client:
+        if rebuild:
+            try:
+                client.delete_collection("skills")
+                print("Deleted existing collection")
+            except (ValueError, chromadb.errors.NotFoundError):
+                pass
 
-    if rebuild:
-        try:
-            client.delete_collection("skills")
-            print("Deleted existing collection")
-        except (ValueError, chromadb.errors.NotFoundError):
-            pass
+        collection = client.get_or_create_collection(
+            name="skills", metadata={"hnsw:space": "cosine"}
+        )
 
-    collection = client.get_or_create_collection(
-        name="skills", metadata={"hnsw:space": "cosine"}
-    )
+        existing = collection.count()
+        if existing > 0 and not rebuild:
+            print(f"Collection has {existing} documents. Use --rebuild to reindex.")
+            return 0
 
-    existing = collection.count()
-    if existing > 0 and not rebuild:
-        print(f"Collection has {existing} documents. Use --rebuild to reindex.")
-        return 0
-
-    print(f"Indexing skills from {skills_dir}...")
-    n = index_skills(skills_dir, collection, model)
+        print(f"Indexing skills from {skills_dir}...")
+        n = index_skills(skills_dir, collection, model)
 
     print(f"\nTotal: {n} chunks indexed")
     print(f"Vector store: {vectors_dir}")
 
-    # Record pairwise skill scores so drift detection has a fresh baseline
+    # Record pairwise skill scores so drift detection has a fresh baseline; runs after the with-block
+    # because load_vectors starts its own server over the same directory
     import suggest_edges
 
     suggest_edges.cmd_snapshot(suggest_edges.load_vectors())

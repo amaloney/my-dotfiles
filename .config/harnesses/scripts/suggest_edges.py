@@ -8,7 +8,7 @@ Deprecated entry point — use the unified CLI:
     llm-skills-network edges --feedback <skill-a> <skill-b> accept|reject
 
 This module still hosts the implementation (imported by the CLI). Module
-import is stdlib-only; chromadb is imported lazily inside load_vectors().
+import is stdlib-only; chromadb and chroma_server are imported lazily inside load_vectors().
 
 State (both gitignored, under ~/.config/harnesses/vectors/):
     edge_scores.json    timestamped snapshots of pairwise scores (drift history)
@@ -25,6 +25,9 @@ from pathlib import Path
 from typing import Any
 
 from llm_skills_network.common import LINK_RE, NEXT_RE, SKILLS_DIR, VECTORS_DIR, skill_files
+
+# chroma_server lives with the code-index skill; import it from there rather than copying it
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "skills" / "code-index" / "scripts"))
 
 UTC = UTC
 
@@ -101,16 +104,17 @@ def load_edges() -> set[SkillPair]:
 
 def load_vectors() -> dict[str, Vector]:
     """Skill-level embedding = mean of its chunk embeddings, L2-normalized."""
-    import chromadb
+    import chromadb.errors  # noqa: PLC0415 - lazy so module import stays stdlib-only (see module docstring)
+    from chroma_server import chroma_client  # noqa: PLC0415 - lazy so module import stays stdlib-only
 
     if not VECTORS_DIR.exists():
         sys.exit("error: vector index not found\n  run: llm-skills-network build --skill-vectors --rebuild")
-    client = chromadb.PersistentClient(path=str(VECTORS_DIR))
-    try:
-        collection = client.get_collection("skills")
-    except ValueError:
-        sys.exit("error: collection 'skills' not found\n  run: llm-skills-network build --skill-vectors --rebuild")
-    data = collection.get(include=["embeddings", "metadatas"])
+    with chroma_client(VECTORS_DIR) as client:
+        try:
+            collection = client.get_collection("skills")
+        except (ValueError, chromadb.errors.NotFoundError):
+            sys.exit("error: collection 'skills' not found\n  run: llm-skills-network build --skill-vectors --rebuild")
+        data = collection.get(include=["embeddings", "metadatas"])
     if not data["ids"]:
         sys.exit("error: collection is empty\n  run: llm-skills-network build --skill-vectors --rebuild")
 

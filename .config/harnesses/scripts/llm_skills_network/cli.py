@@ -19,6 +19,7 @@ chromadb/sentence-transformers are imported lazily only where needed.
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
 import sys
 import time
@@ -59,7 +60,7 @@ def build_vectors(rebuild: bool) -> int:
 
 
 def build_vectors_if_stale() -> int:
-    """Rebuild vectors from a hook without ever failing it: debounced, and skipped when deps are missing.
+    """Rebuild vectors from a hook without ever failing it: debounced, single-flight, skipped when deps are missing.
 
     Returns:
         Always 0.
@@ -81,12 +82,24 @@ def build_vectors_if_stale() -> int:
     except ImportError:
         print("chromadb/sentence_transformers missing — skill vectors skipped", file=sys.stderr)
         return 0
-    if build_vectors(rebuild=True) == 0:
-        VECTORS_DIR.mkdir(parents=True, exist_ok=True)
-        stamp.write_text(str(int(now)), encoding="utf-8")
-        print("skill vectors rebuilt")
-    else:
-        print("skill vector rebuild failed", file=sys.stderr)
+    VECTORS_DIR.mkdir(parents=True, exist_ok=True)
+    # Sessions in several repos share one index; a second rebuild would race the first on the same chroma files.
+    with (VECTORS_DIR / ".build.lock").open("w", encoding="utf-8") as lock_file:
+        try:
+            fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print("skill vector build already running elsewhere — skipped")
+            return 0
+        try:
+            exit_code = build_vectors(rebuild=True)
+        except Exception as error:  # noqa: BLE001 - a hook must never fail on a vector rebuild
+            print(f"skill vector rebuild failed: {error!r}", file=sys.stderr)
+            return 0
+        if exit_code == 0:
+            stamp.write_text(str(int(now)), encoding="utf-8")
+            print("skill vectors rebuilt")
+        else:
+            print("skill vector rebuild failed", file=sys.stderr)
     return 0
 
 

@@ -7,3 +7,6 @@ __pycache__
 
 # Backup files
 *.bak
+
+# Chroma server log for skill vectors (chroma_server.py writes it beside vectors/)
+.config/harnesses/chroma.log

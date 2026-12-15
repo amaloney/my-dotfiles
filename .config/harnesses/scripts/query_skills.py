@@ -11,15 +11,22 @@ Output shows cosine similarity scores (0-1, higher = closer match).
 """
 
 import argparse
+import contextlib
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 
-import chromadb
-from sentence_transformers import SentenceTransformer
+# chroma_server lives with the code-index skill; import it from there rather than copying it
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "skills" / "code-index" / "scripts"))
+
+import chromadb.errors  # noqa: E402 - needs chroma_server's path; chromadb-client ships the errors module
+from chroma_server import chroma_client  # noqa: E402 - resolved via the sys.path entry above
+from chromadb.api.models.Collection import Collection  # noqa: E402 - kept after the path setup with its peers
+from sentence_transformers import SentenceTransformer  # noqa: E402 - kept after the path setup with its peers
 
 
-def get_collection():
-    """Get the skills collection."""
+@contextlib.contextmanager
+def get_collection() -> Iterator[Collection]:
     vectors_dir = Path.home() / ".config" / "harnesses" / "vectors"
 
     if not vectors_dir.exists():
@@ -27,29 +34,29 @@ def get_collection():
         print("  python ~/.config/harnesses/scripts/build_skill_vectors.py", file=sys.stderr)
         sys.exit(1)
 
-    client = chromadb.PersistentClient(path=str(vectors_dir))
-
-    try:
-        return client.get_collection("skills")
-    except ValueError:
-        print(
-            "Collection 'skills' not found. Run build_skill_vectors.py", file=sys.stderr
-        )
-        sys.exit(1)
+    # The collection is only usable while its server runs, so callers hold it inside a with-block
+    with chroma_client(vectors_dir) as client:
+        try:
+            collection = client.get_collection("skills")
+        except (ValueError, chromadb.errors.NotFoundError):
+            print(
+                "Collection 'skills' not found. Run build_skill_vectors.py", file=sys.stderr
+            )
+            sys.exit(1)
+        yield collection
 
 
 def query(text: str, k: int = 5, threshold: float = 0.0):
     """Query the vector index and return results with scores."""
-    collection = get_collection()
-
     model = SentenceTransformer("all-MiniLM-L6-v2")
     query_embedding = model.encode(text).tolist()
 
-    results = collection.query(
-        query_embeddings=[query_embedding],
-        n_results=k,
-        include=["documents", "metadatas", "distances"],
-    )
+    with get_collection() as collection:
+        results = collection.query(
+            query_embeddings=[query_embedding],
+            n_results=k,
+            include=["documents", "metadatas", "distances"],
+        )
 
     if not results["ids"][0]:
         print("No results found.")
@@ -112,10 +119,9 @@ def query(text: str, k: int = 5, threshold: float = 0.0):
 
 def show_stats():
     """Show index statistics."""
-    collection = get_collection()
-
-    total = collection.count()
-    all_docs = collection.get(include=["metadatas"])
+    with get_collection() as collection:
+        total = collection.count()
+        all_docs = collection.get(include=["metadatas"])
 
     skills = {}
     for meta in all_docs["metadatas"]:
@@ -134,8 +140,8 @@ def show_stats():
 
 def list_skills():
     """List all indexed skills."""
-    collection = get_collection()
-    all_docs = collection.get(include=["metadatas"])
+    with get_collection() as collection:
+        all_docs = collection.get(include=["metadatas"])
 
     skills = {}
     for meta in all_docs["metadatas"]:
