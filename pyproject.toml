@@ -60,6 +60,8 @@ addopts = ["-ra", "--strict-markers", "--strict-config"]
 [tool.pyrefly]
 python-version = "3.11"
 project-includes = ["src/**/*.py", "tests/**/*.py"]
+# harness scripts import llm_skills_network from here (added to sys.path at runtime)
+search-path = [".", ".config/harnesses/scripts"]
 
 [tool.pyrefly.overrides]
 "tests/**" = { ignore_errors = ["*"] }

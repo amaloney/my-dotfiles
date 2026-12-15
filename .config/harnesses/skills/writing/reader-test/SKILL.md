@@ -9,7 +9,7 @@ keywords: ["reader test", "persona", "usability test", "confused reader", "revie
 
 # Reader test
 
-Handoff: `next: done`.
+Handoff: `next: done`. Node of [[writing]]: its axioms (W1–W9) bind every rule here.
 
 ## A stop is the text's failure, never the reader's
 
@@ -31,13 +31,15 @@ adds nothing and hides where the confusion was: a persona may grumble, but what 
 | R9 | When a real reader is available, watch them do the task once in silence. Each place they stall is a step to rewrite | The helper notes record the observation |
 <!-- prettier-ignore-end -->
 
-| Rule | In                                                                                                                              | Out                                                                                |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| R1   | "You are 94, protanope, with cataracts and stiff fingers; you have never used a smartphone. Read this guide to set your alarm." | "You are an elderly user."                                                         |
-| R1   | "You are a data scientist new to this codebase who has never used Kubernetes. Read this onboarding page."                       | "You are a developer."                                                             |
-| R4   | "Stopped at step 5: it says 'the PM light' and I don't know which light that is."                                               | "This is confusing and badly written!" (angry, with no stopping point)             |
-| R4   | "Stopped at §2: 'SLO burn' is never defined."                                                                                   | A list of style preferences from a reader who finished                             |
-| R6   | Round 2 uses three new subagents after the fixes                                                                                | Round 2 sends the revised text to the same subagents, who already know the answers |
+<!-- prettier-ignore-start -->
+| Rule | In | Out |
+| ---- | -- | --- |
+| R1   | "You are 94, protanope, with cataracts and stiff fingers; you have never used a smartphone. Read this guide to set your alarm." | "You are an elderly user." |
+| R1   | "You are a data scientist new to this codebase who has never used Kubernetes. Read this onboarding page." | "You are a developer." |
+| R4   | "Stopped at step 5: it says 'the PM light' and I don't know which light that is." | "This is confusing and badly written!" (angry, with no stopping point) |
+| R4   | "Stopped at §2: 'SLO burn' is never defined." | A list of style preferences from a reader who finished |
+| R6   | Round 2 uses three new subagents after the fixes | Round 2 sends the revised text to the same subagents, who already know the answers |
+<!-- prettier-ignore-end -->
 
 Prompt template (one per persona, run in parallel):
 

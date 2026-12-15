@@ -9,7 +9,7 @@ keywords: ["error message", "dialog", "CLI output", "user-facing", "UX copy", "p
 
 # Messages software shows a person
 
-Handoff: `next: done`.
+Handoff: `next: done`. Node of [[writing]]: its axioms (W1–W9) bind every rule here.
 
 ## Software never works against the person using it
 

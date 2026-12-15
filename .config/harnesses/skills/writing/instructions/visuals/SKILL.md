@@ -10,8 +10,8 @@ keywords: screenshot, diagram, drawing, marks, arrow, svg, color blind
 
 Handoff: `next: done`.
 
-Node under [[writing/instructions]] (its section E). People take in a picture faster than a paragraph, and a rough
-picture beats none.
+Node under [[writing/instructions]] (its section E) in [[writing]], whose axioms (W1–W9) bind every rule here. People
+take in a picture faster than a paragraph, and a rough picture beats none.
 
 ## Concept
 

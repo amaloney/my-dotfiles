@@ -9,7 +9,7 @@ keywords: ["readme", "README.md", "screenshot"]
 
 # README
 
-Handoff: `next: done`.
+Handoff: `next: done`. Node of [[writing]]: its axioms (W1–W9) bind every rule here.
 
 **Concept.** A README is often where the reader follows steps, and its pictures have to come from the user's own
 screens. This skill gets those pictures into the repo and keeps the links working. What the steps say, how the reader

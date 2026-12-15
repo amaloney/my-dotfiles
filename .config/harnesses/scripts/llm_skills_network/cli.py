@@ -2,7 +2,7 @@
 
 Subcommands:
   build --skill-vectors [--rebuild] [--if-stale]
-  build --graph [--check | --dependents <skill> | [--output] <path>]
+  build --graph [--check | --dependents <skill> | --connectivity <concept> | [--output] <path>]
   edges --suggest [<skill>] [-k N] [--threshold F]
   edges --compute-drift [--drop F] [--floor F]
   edges --snapshot
@@ -125,6 +125,11 @@ def main(argv: list[str] | None = None) -> int:
     p_build.add_argument("--graph", action="store_true", help="graph operations (skill-graph.sh port)")
     p_build.add_argument("--check", action="store_true", help="structural gate; exit 1 on problems")
     p_build.add_argument("--dependents", metavar="SKILL", help="who points at SKILL")
+    p_build.add_argument(
+        "--connectivity",
+        metavar="CONCEPT",
+        help="reachability, strong connectivity, cut vertices within CONCEPT/; exit 1 on gaps",
+    )
     p_build.add_argument("--output", metavar="PATH", help="render output path (png/svg)")
     p_build.add_argument("output_pos", nargs="?", help=argparse.SUPPRESS)
 
@@ -152,6 +157,8 @@ def main(argv: list[str] | None = None) -> int:
                 return graph.check()
             if args.dependents:
                 return graph.dependents(args.dependents)
+            if args.connectivity:
+                return graph.connectivity(args.connectivity)
             output_arg = args.output or args.output_pos
             output = Path(output_arg) if output_arg else SKILLS_DIR.parent / "skill-graph.png"
             return graph.render(output)

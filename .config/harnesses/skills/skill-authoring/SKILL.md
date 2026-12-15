@@ -136,8 +136,19 @@ same shape.
 | A25 | **Examples carry a source**: U (user preference), L (a limit of the space: reader, medium, device), E (evidence). A **hard cutoff** is an out example marked "never" | Every example row has a Source cell |
 | A26 | **Node or reference?** Content with its own rule set is a node (`<parent>/<name>/SKILL.md`, `name: <parent>/<name>`). Templates for someone else's rules are a reference | Each `references/*.md` defines no rule IDs |
 | A27 | **Only top-level skills reach the Skill tool**, so the concept's `keywords:` are the union of its nodes' keywords, and nodes load through `[[parent/name]]` links | A task phrased with a node's keyword loads the concept, which routes to it |
-| A28 | **Rule IDs are unique across the network** (prefixes: W, P, I, V, PR, M, T, R, RP, C, A) | The checker finds no ID defined twice |
+| A28 | **Rule IDs are unique across the network** (prefixes: W, P, I, V, PR, M, T, R, RP, C, A). A new node takes an unused prefix that isn't a Source code (U, L, E) and adds it to this list | The checker finds no ID defined twice |
+| A29 | **The network stays connected when any one node is lost.** Every node links directly to its concept, and the concept routes to every node | `llm-skills-network build --graph --connectivity <concept>` exits 0 |
 <!-- prettier-ignore-end -->
+
+**Connectivity (A29).** An agent reaches a node only by following links, one file at a time, so a node it can't reach
+doesn't exist for it, and a node with no path back cuts it off from the axioms. The graph terms come from
+[connectivity](<https://en.wikipedia.org/wiki/Connectivity_(graph_theory)>)
+(`.harness/research/2026-12-14/connectivity-graph-theory-wikipedia.md`). A directed network is **strongly connected**
+when it "contains a directed path from u to v and a directed path from v to u for every pair of vertices". A **cut
+vertex** is one whose removal disconnects the rest. Strong connectivity alone isn't enough. A node whose only way back
+runs through one sibling loses the axioms when that sibling is renamed or deleted, so the failure doesn't stay local
+(A20). A direct link from every node to its concept makes the concept the only node whose loss matters, and losing the
+concept is losing the network.
 
 <!-- prettier-ignore-start -->
 | Rule | In | Out | Source |
@@ -147,6 +158,8 @@ same shape.
 | A25 | "Never 'the red dot'" (L: a red/green color-blind reader can't tell the colors apart) | "Avoid color words" with no source, so nobody knows whether it is a preference or a limit | L |
 | A26 | `writing/instructions/visuals` (rules V1–V5) is a node; `instructions/references/recovery.md` (templates) is not | A references file defining rule IDs, invisible to routing | U |
 | A28 | Report rules renamed RP1–RP7 because R1–R9 belong to `reader-test` | Two "R3" rules, so a link to R3 is ambiguous | U |
+| A29 | `writing/instructions/print` links to `writing/instructions` and to `writing` | `print` links only to `instructions`: strongly connected, but renaming `instructions` strands `print` (the checker reported this before the fix) | E |
+| A29 | A road network where every town has a road to the capital and the capital to every town | Towns reachable only through one junction town: close the junction and they're cut off | L |
 <!-- prettier-ignore-end -->
 
 ## Layout
@@ -165,7 +178,7 @@ skills do the work; orchestrators only route.
 
 ## Before done
 
-1. Run A1–A6, A14–A20, and (for a concept with nodes) A21–A28 on every skill the change touches, including the ones a
+1. Run A1–A6, A14–A20, and (for a concept with nodes) A21–A29 on every skill the change touches, including the ones a
    split takes content from.
 2. Grep every rule ID that was moved: one definition, and links everywhere else.
 3. Check that every `[[name]]` resolves to `skills/<name>/SKILL.md`, and that every relative link to a file resolves.

@@ -10,8 +10,8 @@ keywords: print, pdf, page, paper, handout, large type
 
 Handoff: `next: done`.
 
-Node under [[writing/instructions]], for instructions printed or handed over as a PDF. Every rule of the parent still
-applies. This node covers the ways paper fails.
+Node under [[writing/instructions]] in [[writing]], for instructions printed or handed over as a PDF. The parent's rules
+and the concept's axioms (W1–W9) still apply. This node covers the ways paper fails.
 
 ## Concept
 

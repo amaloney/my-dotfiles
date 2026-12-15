@@ -132,7 +132,9 @@ flowchart LR
 ```
 
 The map is a network, not a tree: cycles are allowed (`instructions` ↔ `readme`). Every link targets a stable node name
-or rule ID, so a rename shows up as a broken link (`.harness/scripts/verify_skill_split.py`).
+or rule ID, so a rename shows up as a broken link (`.harness/scripts/verify_skill_split.py`). Every node also links back
+to `writing` (not drawn), so losing any one node strands no other ([[skill-authoring]] A29). Check:
+`llm-skills-network build --graph --connectivity writing`.
 
 ## Shared tool
 

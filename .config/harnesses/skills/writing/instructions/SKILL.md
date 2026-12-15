@@ -9,7 +9,7 @@ keywords: ["how-to", "step-by-step", "instructions", "walkthrough", "setup steps
 
 # Instructions a person follows
 
-Handoff: `next: done`.
+Handoff: `next: done`. Node of [[writing]]: its axioms (W1–W9) bind every rule here.
 
 A person following steps is in the middle of a task, often stuck, and may blame themselves when a step goes wrong.
 Software and vendors are often hostile (vague errors, hidden settings, flows that dead-end). The instructions absorb

@@ -1,4 +1,4 @@
-"""Skill graph: structural check, reverse dependents lookup, dot emission.
+"""Skill graph: structural check, reverse dependents lookup, concept connectivity, dot emission.
 
 Python port of skill-graph.sh; stdlib-only so the pre-commit gate runs under
 any python3. Verdict strings match the bash original.
@@ -108,6 +108,102 @@ def dependents(target: str, skills_dir: Path = SKILLS_DIR, agents_md: Path = AGE
             found = True
     if not found:
         print(f"no dependents: {target}")
+    return 0
+
+
+def concept_adjacency(concept: str, skills_dir: Path = SKILLS_DIR) -> dict[str, set[str]]:
+    members = {
+        name
+        for name in (skill_name(path, skills_dir) for path in skill_files(skills_dir))
+        if name == concept or name.startswith(f"{concept}/")
+    }
+    adjacency: dict[str, set[str]] = {member: set() for member in members}
+    for member in members:
+        links, nexts = skill_edges((skills_dir / member / "SKILL.md").read_text(encoding="utf-8"))
+        # edges leaving the concept say nothing about its internal connectivity
+        adjacency[member] = {target for target in links | nexts if target in members and target != member}
+    return adjacency
+
+
+def reachable(start: str, adjacency: dict[str, set[str]], excluded: str | None = None) -> set[str]:
+    seen = {start}
+    frontier = [start]
+    while frontier:
+        node = frontier.pop()
+        for neighbor in adjacency[node]:
+            if neighbor not in seen and neighbor != excluded:
+                seen.add(neighbor)
+                frontier.append(neighbor)
+    return seen
+
+
+def component_count(adjacency: dict[str, set[str]], excluded: str | None = None) -> int:
+    unvisited = set(adjacency) - {excluded}
+    count = 0
+    while unvisited:
+        unvisited -= reachable(next(iter(unvisited)), adjacency, excluded)
+        count += 1
+    return count
+
+
+def cut_vertices(adjacency: dict[str, set[str]]) -> set[str]:
+    undirected: dict[str, set[str]] = {node: set(targets) for node, targets in adjacency.items()}
+    for node, targets in adjacency.items():
+        for target in targets:
+            undirected[target].add(node)
+    baseline = component_count(undirected)
+    # brute-force removal beats Tarjan here: concept subgraphs are tens of nodes
+    return {node for node in undirected if component_count(undirected, excluded=node) > baseline}
+
+
+def fragile_returns(
+    concept: str, adjacency: dict[str, set[str]], reversed_adjacency: dict[str, set[str]]
+) -> list[tuple[str, str]]:
+    """Find nodes whose path to or from the concept runs through one other node.
+
+    Args:
+        concept: The router node every path starts and ends at.
+        adjacency: Directed edges inside the concept.
+        reversed_adjacency: The same edges reversed.
+
+    Returns:
+        (removed node, stranded node) pairs, sorted.
+    """
+    stranded_pairs: list[tuple[str, str]] = []
+    for removed in sorted(set(adjacency) - {concept}):
+        remaining = set(adjacency) - {removed}
+        both_ways = reachable(concept, adjacency, removed) & reachable(concept, reversed_adjacency, removed)
+        stranded_pairs.extend((removed, node) for node in sorted(remaining - both_ways))
+    return stranded_pairs
+
+
+def connectivity(concept: str, skills_dir: Path = SKILLS_DIR) -> int:
+    adjacency = concept_adjacency(concept, skills_dir)
+    if concept not in adjacency:
+        print(f"error: unknown concept '{concept}'", file=sys.stderr)
+        return 1
+    reversed_adjacency: dict[str, set[str]] = {node: set() for node in adjacency}
+    for node, targets in adjacency.items():
+        for target in targets:
+            reversed_adjacency[target].add(node)
+
+    unreachable = sorted(set(adjacency) - reachable(concept, adjacency))
+    not_returning = sorted(set(adjacency) - reachable(concept, reversed_adjacency))
+    articulation = sorted(cut_vertices(adjacency))
+    for node in unreachable:
+        print(f"UNREACHABLE: {concept} -/-> {node}")
+    for node in not_returning:
+        print(f"NO-RETURN: {node} -/-> {concept}")
+    for node in articulation:
+        print(f"CUT-VERTEX: {node}")
+    fragile = fragile_returns(concept, adjacency, reversed_adjacency)
+    for removed, stranded in fragile:
+        print(f"FRAGILE: without {removed}, {stranded} is cut off from {concept}")
+    if unreachable or not_returning or articulation or fragile:
+        return 1
+    print(
+        f"concept {concept}: strongly connected, no cut vertices, survives losing any one node ({len(adjacency)} nodes)"
+    )
     return 0
 
 
