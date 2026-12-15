@@ -14,6 +14,21 @@ server log is `chroma.log`. Nothing holds `chroma_db/` between runs, so a full `
 same version) can open it with `PersistentClient(path=".harness/code-index/chroma_db")`. Never do that while a build or
 query is running: two writers corrupt the index.
 
+## Collections
+
+Each Chroma collection covers one folder. A repo lists them in `pyproject.toml`; without the table, the whole source
+directory goes into one `code_entities` collection.
+
+```toml
+[tool.code-index.collections]
+harnesses = ".config/harnesses"
+nvim = ".config/nvim"
+```
+
+`.py` and `.rs` files become functions, classes, and methods, which also go into the SQLite graph. Markdown becomes one
+entry per heading section, and other text files (`.lua`, `.sh`, `.yaml`, `.json`, ...) one entry per file. Text entries
+longer than 60 lines are split, and none of them enter the graph, so `callers`, `calls`, and `impact` cover code only.
+
 ## Quick Start
 
 ```bash
@@ -84,14 +99,14 @@ Zero-evidence skills inherit from class: `E[θ] = (a₀ + s_CF)/(a₀ + b₀ + n
 
 ### query_temporal.py
 
-| Command           | Description                              |
-| ----------------- | ---------------------------------------- |
-| `search <query>`  | Semantic search                          |
-| `callers <name>`  | Who calls this?                          |
-| `calls <name>`    | What does this call?                     |
-| `changes <since>` | What changed? (e.g., `7d`, `2026-09-01`) |
-| `impact <name>`   | Change impact analysis                   |
-| `fix-rates`       | Fix success rates by error type          |
+| Command           | Description                                                       |
+| ----------------- | ----------------------------------------------------------------- |
+| `search <query>`  | Semantic search over every collection; `-c NAME` limits it to one |
+| `callers <name>`  | Who calls this?                                                   |
+| `calls <name>`    | What does this call?                                              |
+| `changes <since>` | What changed? (e.g., `7d`, `2026-09-01`)                          |
+| `impact <name>`   | Change impact analysis                                            |
+| `fix-rates`       | Fix success rates by error type                                   |
 
 ## Installation
 

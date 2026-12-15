@@ -32,7 +32,7 @@ class CodeGraphQuery:
         self.db_path = db_dir / "code_graph.db"
         self.conn: sqlite3.Connection | None = None
         self.chroma_client: ClientAPI | None = None
-        self.collection: Collection | None = None
+        self.collections: dict[str, Collection] | None = None
         self.server_lifetime = contextlib.ExitStack()
 
     def get_conn(self) -> sqlite3.Connection:
@@ -46,21 +46,36 @@ class CodeGraphQuery:
             self.conn.row_factory = sqlite3.Row
         return self.conn
 
-    def get_collection(self) -> Collection:
+    def get_collections(self, collection_name: str | None = None) -> dict[str, Collection]:
         """Start the Chroma server once and keep it for the object's lifetime.
 
+        Args:
+            collection_name: Restrict to this collection; all when None.
+
         Returns:
-            The code_entities collection.
+            Collections by name.
+
+        Raises:
+            ValueError: collection_name does not exist; the message lists the available names.
         """
-        if self.collection is None:
+        if self.collections is None:
             # The server lives until close(), so repeated searches reuse one process
             self.chroma_client = self.server_lifetime.enter_context(chroma_client(self.db_dir / "chroma_db"))
-            self.collection = self.chroma_client.get_collection(
-                "code_entities",
-                # chromadb types EmbeddingFunction as invariant, so its own Documents-only function is rejected
-                embedding_function=embedding_function(),  # pyrefly: ignore[bad-argument-type]
-            )
-        return self.collection
+            shared_embedding = embedding_function()
+            self.collections = {
+                listed.name: self.chroma_client.get_collection(
+                    listed.name,
+                    # chromadb types EmbeddingFunction as invariant, so its own Documents-only function is rejected
+                    embedding_function=shared_embedding,  # pyrefly: ignore[bad-argument-type]
+                )
+                for listed in self.chroma_client.list_collections()
+            }
+        if collection_name is None:
+            return self.collections
+        if collection_name not in self.collections:
+            available = ", ".join(sorted(self.collections))
+            raise ValueError(f"Unknown collection {collection_name!r}; available: {available}")
+        return {collection_name: self.collections[collection_name]}
 
     def close(self) -> None:
         """Close the SQLite connection and stop the Chroma server if either was started."""
@@ -68,42 +83,50 @@ class CodeGraphQuery:
             self.conn.close()
         self.server_lifetime.close()
 
-    def search(self, query: str, n_results: int = 5, entity_type: str | None = None) -> list[dict]:
-        """Semantic search for code entities.
+    def search(
+        self,
+        query: str,
+        n_results: int = 5,
+        entity_type: str | None = None,
+        collection_name: str | None = None,
+    ) -> list[dict]:
+        """Semantic search across collections, merged by embedding distance.
 
         Args:
             query: Natural-language description or source text.
             n_results: Maximum results.
-            entity_type: Restrict to `class`, `method`, or `function`.
+            entity_type: Restrict to `class`, `method`, `function`, `section`, or `file`.
+            collection_name: Restrict to one collection; all when None.
 
         Returns:
-            Result dicts ordered nearest first, each with its embedding distance.
+            Result dicts ordered nearest first, each with its collection and embedding distance.
         """
-        collection = self.get_collection()
-
         where: Where | None = {"type": entity_type} if entity_type else None
-        # include= guarantees these fields, so read the payload untyped instead of narrowing each Optional
-        results: Mapping[str, Any] = collection.query(
-            query_texts=[query], n_results=n_results, where=where, include=["metadatas", "documents", "distances"]
-        )
-
         entities = []
-        for result_index in range(len(results["documents"][0])):
-            meta = results["metadatas"][0][result_index]
-            distance = results["distances"][0][result_index] if results.get("distances") else None
-            entities.append(
-                {
-                    "name": meta.get("name"),
-                    "type": meta.get("type"),
-                    "qualified_name": meta.get("qualified_name"),
-                    "file": meta.get("file"),
-                    "line": meta.get("line"),
-                    "signature": meta.get("signature"),
-                    "valid_from": meta.get("valid_from"),
-                    "distance": distance,
-                }
+        for name, collection in self.get_collections(collection_name).items():
+            # include= guarantees these fields, so read the payload untyped instead of narrowing each Optional
+            results: Mapping[str, Any] = collection.query(
+                query_texts=[query], n_results=n_results, where=where, include=["metadatas", "documents", "distances"]
             )
-        return entities
+            for result_index in range(len(results["documents"][0])):
+                meta = results["metadatas"][0][result_index]
+                distance = results["distances"][0][result_index] if results.get("distances") else None
+                entities.append(
+                    {
+                        "collection": name,
+                        "name": meta.get("name"),
+                        "type": meta.get("type"),
+                        "qualified_name": meta.get("qualified_name"),
+                        "file": meta.get("file"),
+                        "line": meta.get("line"),
+                        "signature": meta.get("signature"),
+                        "valid_from": meta.get("valid_from"),
+                        "distance": distance,
+                    }
+                )
+        # Distances share one embedding model, so they compare across collections
+        entities.sort(key=lambda entity: float("inf") if entity["distance"] is None else entity["distance"])
+        return entities[:n_results]
 
     def similar(self, entity_name: str, n_results: int = 5) -> list[dict]:
         """Find entities similar to a given one.
@@ -115,15 +138,12 @@ class CodeGraphQuery:
         Returns:
             Search results with the entity itself dropped; empty when the name is unknown.
         """
-        collection = self.get_collection()
-
-        results = collection.get(where={"name": entity_name}, include=["documents"])
-        if not results["documents"]:
-            return []
-
-        doc = results["documents"][0]
-        # The nearest hit is the entity itself
-        return self.search(doc, n_results + 1)[1:]
+        for collection in self.get_collections().values():
+            results = collection.get(where={"name": entity_name}, include=["documents"])
+            if results["documents"]:
+                # The nearest hit is the entity itself
+                return self.search(results["documents"][0], n_results + 1)[1:]
+        return []
 
     def entities_at_time(self, timestamp: str) -> list[dict]:
         """Get entities that existed at a specific time.
@@ -620,7 +640,8 @@ def main() -> None:
     search_parser = subparsers.add_parser("search", help="Semantic search for code")
     search_parser.add_argument("query", help="Search query")
     search_parser.add_argument("-n", "--results", type=int, default=5)
-    search_parser.add_argument("-t", "--type", choices=["class", "method", "function"])
+    search_parser.add_argument("-t", "--type", choices=["class", "method", "function", "section", "file"])
+    search_parser.add_argument("-c", "--collection", help="Search one collection instead of all")
 
     similar_parser = subparsers.add_parser("similar", help="Find similar entities")
     similar_parser.add_argument("name", help="Entity name")
@@ -670,17 +691,20 @@ def main() -> None:
 
     try:
         if args.command == "search":
-            results = query.search(args.query, args.results, args.type)
+            try:
+                results = query.search(args.query, args.results, args.type, args.collection)
+            except ValueError as error:
+                parser.error(str(error))
             for result in results:
-                dist = f" (dist: {result['distance']:.3f})" if result.get("distance") else ""
-                print(f"{result['type']:8} {result['qualified_name']}{dist}")
+                dist = f" (dist: {result['distance']:.3f})" if result.get("distance") is not None else ""
+                print(f"[{result['collection']}] {result['type']} {result['qualified_name']}{dist}")
                 if result["signature"]:
                     print(f"         {result['signature']}")
 
         elif args.command == "similar":
             results = query.similar(args.name, args.results)
             for result in results:
-                print(f"{result['type']:8} {result['qualified_name']}")
+                print(f"[{result['collection']}] {result['type']} {result['qualified_name']}")
 
         elif args.command == "callers":
             results = query.callers_of(args.name)

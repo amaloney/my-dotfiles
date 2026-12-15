@@ -10,15 +10,39 @@ import ast
 import contextlib
 import hashlib
 import json
+import re
 import sqlite3
 import subprocess
 import sys
+import tomllib
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import NamedTuple
 
 from chroma_server import chroma_client, embedding_function
+from chromadb.api.models.Collection import Collection
 from extract_rust import CARGO_MANIFEST, EXCLUDE_DIRS_RUST, RUST_AVAILABLE, RUST_INSTALL_HINT, extract_rust
+
+DEFAULT_COLLECTION = "code_entities"
+# Chroma's own rule; checking up front names the bad key instead of failing mid-build
+COLLECTION_NAME_PATTERN = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._-]+[a-zA-Z0-9]")
+TEXT_SUFFIXES = frozenset(
+    {".md", ".lua", ".sh", ".bash", ".yaml", ".yml", ".toml", ".json", ".xml", ".js", ".scm", ".txt"}
+)
+TEXT_ENTITY_TYPES = frozenset({"section", "file"})
+MAX_TEXT_BYTES = 200_000
+# Keeps each chunk within what the embedding model reads before truncating
+MAX_CHUNK_LINES = 60
+MARKDOWN_HEADING = re.compile(r"#{1,6}\s+(.+)")
+
+
+class TextChunk(NamedTuple):
+    """Contiguous run of lines from a text file, before it becomes a CodeEntity."""
+
+    name: str
+    line_start: int
+    lines: list[str]
 
 
 @dataclass
@@ -59,8 +83,11 @@ class CodeEntity:
         """Combine the entity's fields into one document, truncating source so embeddings stay focused.
 
         Returns:
-            Newline-separated `label: value` lines; source capped at 500 characters.
+            Newline-separated `label: value` lines; source capped at 500 characters for code, whole chunk for text.
         """
+        if self.entity_type in TEXT_ENTITY_TYPES:
+            # Chunks are already bounded by MAX_CHUNK_LINES, and prose loses meaning when cut mid-section
+            return f"path: {self.qualified_name.split('#', 1)[0]}\n{self.entity_type}: {self.name}\n{self.source_code}"
         parts = [f"{self.entity_type}: {self.name}", f"qualified: {self.qualified_name}"]
         if self.signature:
             parts.append(f"signature: {self.signature}")
@@ -614,6 +641,154 @@ def extract_from_rust_file(file_path: Path, repo_path: Path) -> tuple[list[CodeE
     return entities, relations
 
 
+def load_collections(project_root: Path) -> dict[str, Path]:
+    """Read `[tool.code-index.collections]` from the repo's pyproject.toml.
+
+    Args:
+        project_root: Repository root holding pyproject.toml; folders resolve against it.
+
+    Returns:
+        Collection name mapped to its folder; empty when the file or table is absent.
+
+    Raises:
+        ValueError: A collection name that Chroma would reject.
+    """
+    pyproject = project_root / "pyproject.toml"
+    if not pyproject.exists():
+        return {}
+    table = tomllib.loads(pyproject.read_text()).get("tool", {}).get("code-index", {}).get("collections", {})
+    for collection_name in table:
+        if not COLLECTION_NAME_PATTERN.fullmatch(collection_name):
+            raise ValueError(
+                f"Invalid code-index collection name {collection_name!r}: needs 3+ characters from "
+                "[a-zA-Z0-9._-], starting and ending alphanumeric"
+            )
+    return {collection_name: project_root / folder for collection_name, folder in table.items()}
+
+
+def find_files(folder: Path, suffixes: frozenset[str]) -> list[Path]:
+    """List files under folder with one of the suffixes, skipping `.`/`_` paths and Rust build dirs.
+
+    Args:
+        folder: Directory to scan recursively.
+        suffixes: File suffixes to keep, such as `.py`.
+
+    Returns:
+        Matching files in sorted order.
+    """
+    found = []
+    for candidate in sorted(folder.rglob("*")):
+        # Relative parts: an absolute check would drop everything when the repo itself sits under a dot-dir
+        relative_parts = candidate.relative_to(folder).parts
+        if candidate.suffix not in suffixes or not candidate.is_file():
+            continue
+        if any(part.startswith((".", "_")) for part in relative_parts):
+            continue
+        if candidate.suffix == ".rs" and EXCLUDE_DIRS_RUST.intersection(relative_parts):
+            continue
+        found.append(candidate)
+    return found
+
+
+def split_markdown(lines: list[str], preamble_name: str) -> list[TextChunk]:
+    """Split markdown into one chunk per heading section, treating `#` lines inside code fences as text.
+
+    Args:
+        lines: File contents split into lines.
+        preamble_name: Name for any text before the first heading.
+
+    Returns:
+        Chunks in file order; a whitespace-only preamble is dropped.
+    """
+    chunks: list[TextChunk] = []
+    current = TextChunk(preamble_name, 1, [])
+    in_fence = False
+    for line_number, line in enumerate(lines, start=1):
+        if line.lstrip().startswith("```"):
+            in_fence = not in_fence
+        heading = None if in_fence else MARKDOWN_HEADING.fullmatch(line)
+        if heading:
+            chunks.append(current)
+            current = TextChunk(heading.group(1).strip(), line_number, [])
+        current.lines.append(line)
+    chunks.append(current)
+    return [chunk for chunk in chunks if any(line.strip() for line in chunk.lines)]
+
+
+def split_long_chunk(chunk: TextChunk, max_lines: int = MAX_CHUNK_LINES) -> list[TextChunk]:
+    """Cut a chunk into numbered pieces of at most max_lines, keeping real line numbers.
+
+    Args:
+        chunk: Chunk to split.
+        max_lines: Largest piece allowed.
+
+    Returns:
+        The chunk unchanged when it fits; otherwise pieces named `<name> (part N)`.
+    """
+    if len(chunk.lines) <= max_lines:
+        return [chunk]
+    return [
+        TextChunk(
+            f"{chunk.name} (part {part_number})",
+            chunk.line_start + offset,
+            chunk.lines[offset : offset + max_lines],
+        )
+        for part_number, offset in enumerate(range(0, len(chunk.lines), max_lines), start=1)
+    ]
+
+
+def extract_text_chunks(file_path: Path, repo_path: Path) -> list[CodeEntity]:
+    """Turn a text file into searchable chunks: heading sections for markdown, the whole file otherwise.
+
+    Args:
+        file_path: Text file with one of TEXT_SUFFIXES.
+        repo_path: Repository root; qualified names and git history are relative to it.
+
+    Returns:
+        One entity per chunk; empty for oversized, non-UTF-8, or blank files.
+    """
+    if file_path.stat().st_size > MAX_TEXT_BYTES:
+        return []
+    try:
+        lines = file_path.read_text(encoding="utf-8").splitlines()
+    except UnicodeDecodeError:
+        return []
+
+    if file_path.suffix == ".md":
+        entity_type = "section"
+        chunks = split_markdown(lines, file_path.stem)
+    else:
+        entity_type = "file"
+        chunks = [TextChunk(file_path.name, 1, lines)] if any(line.strip() for line in lines) else []
+    if not chunks:
+        return []
+
+    # A CLI source_dir may sit outside the repo; keep its absolute path rather than crash
+    relative_path = (file_path.relative_to(repo_path) if file_path.is_relative_to(repo_path) else file_path).as_posix()
+    commit_sha, commit_time = get_file_first_commit(file_path, repo_path)
+    indexed_at = datetime.now().isoformat()
+    return [
+        CodeEntity(
+            name=piece.name,
+            entity_type=entity_type,
+            qualified_name=f"{relative_path}#{piece.name}",
+            file_path=str(file_path),
+            line_start=piece.line_start,
+            line_end=piece.line_start + len(piece.lines) - 1,
+            signature=None,
+            docstring=None,
+            parent_id=None,
+            decorators=[],
+            source_code="\n".join(piece.lines),
+            valid_from=commit_time,
+            commit_sha_from=commit_sha,
+            indexed_at=indexed_at,
+        )
+        for chunk in chunks
+        for piece in split_long_chunk(chunk)
+    ]
+
+
 def init_database(db_path: Path) -> sqlite3.Connection:
     """Open the SQLite database and apply schema.sql from the same directory.
 
@@ -704,57 +879,96 @@ def store_relations(conn: sqlite3.Connection, relations: list[CodeRelation]) -> 
     conn.commit()
 
 
-def store_in_chromadb(db_dir: Path, entities: list[CodeEntity]) -> None:
-    """Replace the code_entities collection in db_dir/chroma_db with entities.
+def store_in_chromadb(db_dir: Path, entities_by_collection: dict[str, list[CodeEntity]]) -> None:
+    """Replace every collection in db_dir/chroma_db with one collection per name.
 
     Args:
         db_dir: Index directory holding chroma_db.
-        entities: Entities to embed and store.
+        entities_by_collection: Collection name mapped to the entities to embed into it.
     """
     with chroma_client(db_dir / "chroma_db") as client:
-        with contextlib.suppress(Exception):
-            client.delete_collection("code_entities")
+        # Dropping all, not just the configured names, keeps a renamed or removed collection from lingering
+        for stale_collection in client.list_collections():
+            client.delete_collection(stale_collection.name)
 
-        collection = client.create_collection(
-            name="code_entities",
-            metadata={"description": "Bi-temporal code knowledge graph"},
-            # chromadb types EmbeddingFunction as invariant, so its own Documents-only function is rejected
-            embedding_function=embedding_function(),  # pyrefly: ignore[bad-argument-type]
-        )
-
-        batch_size = 100
-        for batch_start in range(0, len(entities), batch_size):
-            batch = entities[batch_start : batch_start + batch_size]
-            collection.add(
-                ids=[entity.get_id() for entity in batch],
-                documents=[entity.to_searchable_text() for entity in batch],
-                metadatas=[
-                    {
-                        "name": entity.name,
-                        "type": entity.entity_type,
-                        "qualified_name": entity.qualified_name,
-                        "file": entity.file_path,
-                        "line": entity.line_start,
-                        "signature": entity.signature or "",
-                        "valid_from": entity.valid_from,
-                        "decorators": ",".join(entity.decorators),
-                    }
-                    for entity in batch
-                ],
+        for collection_name, entities in entities_by_collection.items():
+            collection = client.create_collection(
+                name=collection_name,
+                metadata={"description": "Bi-temporal code knowledge graph"},
+                # chromadb types EmbeddingFunction as invariant, so its own Documents-only function is rejected
+                embedding_function=embedding_function(),  # pyrefly: ignore[bad-argument-type]
             )
+            add_in_batches(collection, entities)
 
 
-def build_index(source_dir: Path, db_dir: Path, repo_path: Path) -> None:
-    """Rebuild the SQLite graph and Chroma collection for every source file, then write stats.json.
+def add_in_batches(collection: Collection, entities: list[CodeEntity]) -> None:
+    """Embed entities into a collection 100 at a time to bound request size.
 
     Args:
-        source_dir: Directory scanned for `.py` and `.rs` files.
-        db_dir: Directory holding code_graph.db, schema.sql, and chroma_db.
+        collection: Freshly created Chroma collection.
+        entities: Entities to embed and store.
+    """
+    batch_size = 100
+    for batch_start in range(0, len(entities), batch_size):
+        batch = entities[batch_start : batch_start + batch_size]
+        collection.add(
+            ids=[entity.get_id() for entity in batch],
+            documents=[entity.to_searchable_text() for entity in batch],
+            metadatas=[
+                {
+                    "name": entity.name,
+                    "type": entity.entity_type,
+                    "qualified_name": entity.qualified_name,
+                    "file": entity.file_path,
+                    "line": entity.line_start,
+                    "signature": entity.signature or "",
+                    "valid_from": entity.valid_from,
+                    "decorators": ",".join(entity.decorators),
+                }
+                for entity in batch
+            ],
+        )
+
+
+def extract_folder_code(folder: Path, repo_path: Path) -> tuple[list[CodeEntity], list[CodeRelation]]:
+    """Extract entities and relations from every `.py` and `.rs` file under folder.
+
+    Args:
+        folder: Directory to scan.
         repo_path: Repository root for git history and module names.
+
+    Returns:
+        Code entities and their unresolved relations.
+    """
+    py_files = find_files(folder, frozenset({".py"}))
+    rs_files = find_files(folder, frozenset({".rs"}))
+    if rs_files and not RUST_AVAILABLE:
+        print(f"  tree-sitter-rust missing; skipping {len(rs_files)} .rs files ({RUST_INSTALL_HINT})")
+        rs_files = []
+
+    folder_entities: list[CodeEntity] = []
+    folder_relations: list[CodeRelation] = []
+    for source_file in [*py_files, *rs_files]:
+        if source_file.suffix == ".rs":
+            entities, relations = extract_from_rust_file(source_file, repo_path)
+        else:
+            entities, relations = extract_from_file(source_file, repo_path)
+        folder_entities.extend(entities)
+        folder_relations.extend(relations)
+        if entities:
+            print(f"  {source_file.relative_to(folder)}: {len(entities)} entities, {len(relations)} relations")
+    return folder_entities, folder_relations
+
+
+def build_index(collections: dict[str, Path], db_dir: Path, repo_path: Path) -> None:
+    """Rebuild the SQLite code graph and one Chroma collection per folder, then write stats.json.
+
+    Args:
+        collections: Collection name mapped to the folder whose code and text it holds.
+        db_dir: Directory holding code_graph.db, schema.sql, and chroma_db.
+        repo_path: Repository root for git history, module names, and chunk paths.
     """
     start_time = datetime.now()
-    print(f"Building bi-temporal code index for {source_dir}...")
-
     db_path = db_dir / "code_graph.db"
     conn = init_database(db_path)
 
@@ -765,33 +979,22 @@ def build_index(source_dir: Path, db_dir: Path, repo_path: Path) -> None:
 
     all_entities: list[CodeEntity] = []
     all_relations: list[CodeRelation] = []
-    # Relative parts: an absolute check would drop everything when the repo itself sits under a dot-dir
-    py_files = [
-        python_file
-        for python_file in source_dir.rglob("*.py")
-        if not any(part.startswith((".", "_")) for part in python_file.relative_to(source_dir).parts)
-    ]
-    rs_files = [
-        rust_file
-        for rust_file in source_dir.rglob("*.rs")
-        if not any(part.startswith((".", "_")) for part in rust_file.relative_to(source_dir).parts)
-        and not EXCLUDE_DIRS_RUST.intersection(rust_file.relative_to(source_dir).parts)
-    ]
-    if rs_files and not RUST_AVAILABLE:
-        print(f"  tree-sitter-rust missing; skipping {len(rs_files)} .rs files ({RUST_INSTALL_HINT})")
-        rs_files = []
-
-    for source_file in [*py_files, *rs_files]:
-        if source_file.suffix == ".rs":
-            entities, relations = extract_from_rust_file(source_file, repo_path)
-        else:
-            entities, relations = extract_from_file(source_file, repo_path)
+    entities_by_collection: dict[str, list[CodeEntity]] = {}
+    for collection_name, folder in collections.items():
+        print(f"Building collection {collection_name} from {folder}...")
+        entities, relations = extract_folder_code(folder, repo_path)
+        text_chunks = [
+            chunk
+            for text_file in find_files(folder, TEXT_SUFFIXES)
+            for chunk in extract_text_chunks(text_file, repo_path)
+        ]
+        print(f"  {len(text_chunks)} text chunks")
         all_entities.extend(entities)
         all_relations.extend(relations)
-        if entities:
-            print(f"  {source_file.relative_to(source_dir)}: {len(entities)} entities, {len(relations)} relations")
+        entities_by_collection[collection_name] = [*entities, *text_chunks]
 
-    if not all_entities:
+    searchable_entities = [entity for entities in entities_by_collection.values() for entity in entities]
+    if not searchable_entities:
         print("No entities found!")
         return
 
@@ -818,7 +1021,7 @@ def build_index(source_dir: Path, db_dir: Path, repo_path: Path) -> None:
     store_relations(conn, all_relations)
 
     print("Storing in ChromaDB for semantic search...")
-    store_in_chromadb(db_dir, all_entities)
+    store_in_chromadb(db_dir, entities_by_collection)
 
     duration = (datetime.now() - start_time).total_seconds()
     conn.execute(
@@ -840,7 +1043,10 @@ def build_index(source_dir: Path, db_dir: Path, repo_path: Path) -> None:
             for rel_type in ("calls", "inherits", "imports", "uses_type", "returns", "raises")
         },
         "total_relations": len(all_relations),
-        "files": len(py_files) + len(rs_files),
+        "source_files": len({entity.file_path for entity in all_entities}),
+        "sections": sum(1 for entity in searchable_entities if entity.entity_type == "section"),
+        "files": sum(1 for entity in searchable_entities if entity.entity_type == "file"),
+        "collections": {collection_name: len(entities) for collection_name, entities in entities_by_collection.items()},
         "commit": current_sha,
         "built_at": datetime.now().isoformat(),
     }
@@ -859,6 +1065,9 @@ def build_index(source_dir: Path, db_dir: Path, repo_path: Path) -> None:
     print(f"    - Inherits: {stats['relations']['inherits']}")
     print(f"    - Imports: {stats['relations']['imports']}")
     print(f"    - Uses type: {stats['relations']['uses_type']}")
+    print(f"  Text chunks: {stats['sections']} sections, {stats['files']} files")
+    for collection_name, entity_count in stats["collections"].items():
+        print(f"  Collection {collection_name}: {entity_count}")
     print(f"  Duration: {duration:.2f}s")
 
     conn.close()
@@ -873,7 +1082,7 @@ if __name__ == "__main__":
     project_root = script_dir.parent.parent.resolve()
     db_dir = script_dir
 
-    # Find source directory: CLI arg > cargo project root > src/ package > project root
+    # Single-collection source directory: CLI arg > cargo project root > src/ package > project root
     if args.source_dir:
         source_dir = Path(args.source_dir).resolve()
     elif (project_root / CARGO_MANIFEST).exists():
@@ -889,9 +1098,12 @@ if __name__ == "__main__":
     else:
         source_dir = project_root
 
-    if not source_dir.exists():
-        print(f"Source directory not found: {source_dir}")
-        sys.exit(1)
+    # Configured collections win unless a CLI source_dir asks for the single-collection layout
+    configured = {} if args.source_dir else load_collections(project_root)
+    collections = configured or {DEFAULT_COLLECTION: source_dir}
+    for collection_name, folder in collections.items():
+        if not folder.exists():
+            print(f"Source directory for {collection_name} not found: {folder}")
+            sys.exit(1)
 
-    print(f"Indexing: {source_dir}")
-    build_index(source_dir, db_dir, project_root)
+    build_index(collections, db_dir, project_root)

@@ -45,6 +45,8 @@ unfixable = []
     "S101", # assert allowed in tests (bandit: use of assert detected)
     "ANN", # type annotations not required in tests
 ]
+# Skill-local test suites sit beside their scripts, outside the root tests/
+"**/tests/**" = ["S101", "ANN"]
 
 [tool.ruff.lint.flake8-quotes]
 docstring-quotes = "double"
@@ -65,3 +67,9 @@ search-path = [".", ".config/harnesses/scripts", ".config/harnesses/skills/code-
 
 [tool.pyrefly.overrides]
 "tests/**" = { ignore_errors = ["*"] }
+
+# One Chroma collection per folder; repos without this table get a single code_entities collection
+[tool.code-index.collections]
+harnesses = ".config/harnesses"
+home-lab = ".config/home-lab"
+nvim = ".config/nvim"
