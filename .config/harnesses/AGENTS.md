@@ -37,8 +37,9 @@ agents do not load it.
   `~/.config/harnesses/scripts/crun <cmd>` (e.g., `~/.config/harnesses/scripts/crun pytest`). Never use
   `conda run -n ...`, `conda activate`, or the global conda — a PreToolUse guard blocks these. If a project has
   `.conda/dev`, `crun` uses it; otherwise it falls back to global base. Do not use `pip`, `pixi`, `uv`, or another
-  Python environment/dependency manager directly. For PyPI packages unavailable from Conda channels, use
-  `conda pypi install <pkg>` (or `conda pypi install --editable .` for editable installs).
+  Python environment/dependency manager directly. For pure-Python PyPI packages unavailable from Conda channels, list
+  them in `environment.yaml` with the `conda-pypi` channel (rattler solver) so the lockfile records them; use
+  `conda pypi install --editable .` only for editable installs.
 - Subagent Task prompts contain only file paths and a concise spec, at most 50 words; omit narration and request
   restatements.
 - Use the read-only `scout` agent for file-finding; fan out only for independent subtasks, and use one agent for

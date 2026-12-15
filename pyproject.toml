@@ -9,7 +9,7 @@ authors = [{ name = "Andy Maloney", email = "amaloney@mailbox.org" }]
 keywords = []
 classifiers = []
 maintainers = [{ name = "Andy Maloney", email = "amaloney@mailbox.org" }]
-dependencies = ["chromadb", "conda", "jupyterlab", "pyrefly", "pytest", "ruff", "sentence-transformers"]
+dependencies = ["chromadb-client", "conda", "jupyterlab", "pyrefly", "pytest", "ruff", "sentence-transformers"]
 
 [tool.ruff]
 line-length = 120
@@ -61,7 +61,7 @@ addopts = ["-ra", "--strict-markers", "--strict-config"]
 python-version = "3.11"
 project-includes = ["src/**/*.py", "tests/**/*.py"]
 # harness scripts import llm_skills_network from here (added to sys.path at runtime)
-search-path = [".", ".config/harnesses/scripts"]
+search-path = [".", ".config/harnesses/scripts", ".config/harnesses/skills/code-index/scripts"]
 
 [tool.pyrefly.overrides]
 "tests/**" = { ignore_errors = ["*"] }

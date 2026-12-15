@@ -365,6 +365,73 @@ def test_missing_mmdc_warns(monkeypatch: pytest.MonkeyPatch, capsys: pytest.Capt
     assert "mmdc not found" in capsys.readouterr().err
 
 
+def mmdc_environment(
+    monkeypatch: pytest.MonkeyPatch, on_path: dict[str, str], app_paths: tuple[Path, ...]
+) -> dict[str, str]:
+    """Run `mmdc_render` against a fake machine and return the environment it hands to mmdc.
+
+    Args:
+        monkeypatch: Fixture that fakes PATH lookups and the subprocess call.
+        on_path: Executable name to path for everything `shutil.which` should find besides mmdc.
+        app_paths: Browser app bundle executables the fake machine has.
+
+    Returns:
+        The `env` passed to `subprocess.run`.
+    """
+    found = {"mmdc": "/opt/bin/mmdc", **on_path}
+    monkeypatch.setattr(concept_map.shutil, "which", found.get)
+    monkeypatch.setattr(concept_map, "BROWSER_APP_PATHS", app_paths)
+    captured: dict[str, dict[str, str]] = {}
+
+    def fake_run(command: list[str], env: dict[str, str], **_kwargs: object) -> None:
+        """Record the environment, then fail so mmdc_render returns without reading SVGs.
+
+        Args:
+            command: mmdc argv.
+            env: Environment mmdc would run with; recorded.
+            **_kwargs: Other subprocess.run keyword arguments, ignored.
+
+        Raises:
+            CalledProcessError: Always, to stop the render.
+        """
+        captured["env"] = env
+        raise concept_map.subprocess.CalledProcessError(1, command, stderr="stop after capture")
+
+    monkeypatch.setattr(concept_map.subprocess, "run", fake_run)
+    mmdc_render([MERMAID_SOURCE], "default")
+    return captured["env"]
+
+
+def test_mmdc_without_system_browser_uses_puppeteer_bundle(monkeypatch: pytest.MonkeyPatch) -> None:
+    """macOS without Chrome: no forced Linux path, so puppeteer falls back to its own downloaded browser."""
+    monkeypatch.delenv("PUPPETEER_EXECUTABLE_PATH", raising=False)
+    environment = mmdc_environment(monkeypatch, {}, (Path("/nonexistent/Chrome"),))
+    assert "PUPPETEER_EXECUTABLE_PATH" not in environment
+
+
+def test_mmdc_uses_macos_chrome_app(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """macOS with Chrome.app: its bundle executable drives mmdc."""
+    monkeypatch.delenv("PUPPETEER_EXECUTABLE_PATH", raising=False)
+    chrome = tmp_path / "Google Chrome"
+    chrome.write_text("")
+    environment = mmdc_environment(monkeypatch, {}, (chrome,))
+    assert environment["PUPPETEER_EXECUTABLE_PATH"] == str(chrome)
+
+
+def test_mmdc_uses_chromium_on_path(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Linux: chromium on PATH drives mmdc, wherever the distro installs it."""
+    monkeypatch.delenv("PUPPETEER_EXECUTABLE_PATH", raising=False)
+    environment = mmdc_environment(monkeypatch, {"chromium": "/usr/local/bin/chromium"}, ())
+    assert environment["PUPPETEER_EXECUTABLE_PATH"] == "/usr/local/bin/chromium"
+
+
+def test_mmdc_keeps_user_browser(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An explicit PUPPETEER_EXECUTABLE_PATH always wins over detection."""
+    monkeypatch.setenv("PUPPETEER_EXECUTABLE_PATH", "/custom/browser")
+    environment = mmdc_environment(monkeypatch, {"chromium": "/usr/bin/chromium"}, ())
+    assert environment["PUPPETEER_EXECUTABLE_PATH"] == "/custom/browser"
+
+
 DOT_NODE_RE = re.compile(r"^\s*(n\d+) \[width=([\d.]+),")
 DOT_EDGE_RE = re.compile(r'^\s*n\d+ -> n\d+ \[comment="(\d+)"\]')
 

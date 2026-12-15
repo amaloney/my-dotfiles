@@ -385,14 +385,24 @@ if (-not (Test-Path $psmuxSource)) {
     }
 }
 
-# Conda config (copy to %USERPROFILE%\.condarc)
+# Conda config (copy to %USERPROFILE%\.condarc): copied, never linked, because each machine adds its own channels and auth
 Write-Status "Condarc"
 $condaSource = "$dotfiles\.config\conda\.condarc"
 $condaPath = "$env:USERPROFILE\.condarc"
 if (-not (Test-Path $condaSource)) {
     Write-Host "   ERROR: Source not found: $condaSource" -ForegroundColor Red
 } else {
-    if (Test-Path $condaPath) {
+    # A link from an earlier install would hash equal to the source and be kept; Test-Path also misses a broken one
+    $condaExisting = Get-Item $condaPath -Force -ErrorAction SilentlyContinue
+    if ($condaExisting -and $condaExisting.LinkType) {
+        if ($DryRun) {
+            Write-Host "   Would remove old link: $condaPath" -ForegroundColor Gray
+        } else {
+            Remove-Item $condaPath -Force
+            Write-Done "Removed old link $condaPath"
+        }
+    }
+    if ((Test-Path $condaPath) -and -not ($DryRun -and $condaExisting.LinkType)) {
         $sourceHash = (Get-FileHash $condaSource).Hash
         $destHash = (Get-FileHash $condaPath).Hash
         if ($sourceHash -eq $destHash) {

@@ -5,6 +5,7 @@ Extracts code entities and relationships with temporal tracking from git history
 Stores in SQLite (temporal/relational queries) + ChromaDB (semantic search).
 """
 
+import argparse
 import ast
 import contextlib
 import hashlib
@@ -16,15 +17,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-try:
-    import chromadb
-    from chromadb.config import Settings
-except ImportError:
-    print(
-        "ChromaDB not installed. Install with: pixi add --feature dev chromadb  (code-index SKILL.md has the full env)"
-    )
-    sys.exit(1)
-
+from chroma_server import chroma_client, embedding_function
 from extract_rust import CARGO_MANIFEST, EXCLUDE_DIRS_RUST, RUST_AVAILABLE, RUST_INSTALL_HINT, extract_rust
 
 
@@ -54,10 +47,20 @@ class CodeEntity:
     indexed_at: str = ""
 
     def get_id(self) -> str:
+        """Derive a stable ID from file, qualified name, and line so re-indexing yields the same IDs.
+
+        Returns:
+            Hex digest of `file:qualified_name:line`.
+        """
         key = f"{self.file_path}:{self.qualified_name}:{self.line_start}"
-        return hashlib.md5(key.encode()).hexdigest()
+        return hashlib.md5(key.encode(), usedforsecurity=False).hexdigest()
 
     def to_searchable_text(self) -> str:
+        """Combine the entity's fields into one document, truncating source so embeddings stay focused.
+
+        Returns:
+            Newline-separated `label: value` lines; source capped at 500 characters.
+        """
         parts = [f"{self.entity_type}: {self.name}", f"qualified: {self.qualified_name}"]
         if self.signature:
             parts.append(f"signature: {self.signature}")
@@ -87,154 +90,190 @@ class CodeRelation:
 class RelationExtractor(ast.NodeVisitor):
     """Extract relationships from AST."""
 
-    def __init__(self, source_id: str, file_path: str):
+    def __init__(self, source_id: str, file_path: str) -> None:
+        """Start collecting relations that all originate from one entity.
+
+        Args:
+            source_id: ID of the entity the relations start from.
+            file_path: File the entity lives in.
+        """
         self.source_id = source_id
         self.file_path = file_path
         self.relations: list[CodeRelation] = []
         self.current_function: str | None = None
 
-    def visit_Import(self, node: ast.Import):
-        for alias in node.names:
-            self.relations.append(
-                CodeRelation(
-                    source_id=self.source_id,
-                    target_id=None,
-                    target_name=alias.name,
-                    rel_type="imports",
-                    line_number=node.lineno,
-                )
+    def add_relation(self, target_name: str, rel_type: str, line_number: int) -> None:
+        """Append an unresolved relation; build_index fills target_id later.
+
+        Args:
+            target_name: Dotted name of the target.
+            rel_type: Relation kind, such as `calls` or `imports`.
+            line_number: Source line of the reference.
+        """
+        self.relations.append(
+            CodeRelation(
+                source_id=self.source_id,
+                target_id=None,
+                target_name=target_name,
+                rel_type=rel_type,
+                line_number=line_number,
             )
+        )
+
+    def visit_Import(self, node: ast.Import) -> None:
+        """Record one `imports` relation per imported module.
+
+        Args:
+            node: Import statement.
+        """
+        for alias in node.names:
+            self.add_relation(alias.name, "imports", node.lineno)
         self.generic_visit(node)
 
-    def visit_ImportFrom(self, node: ast.ImportFrom):
+    def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
+        """Record one `imports` relation per name, qualified by its module.
+
+        Args:
+            node: From-import statement.
+        """
         module = node.module or ""
         for alias in node.names:
             name = f"{module}.{alias.name}" if module else alias.name
-            self.relations.append(
-                CodeRelation(
-                    source_id=self.source_id,
-                    target_id=None,
-                    target_name=name,
-                    rel_type="imports",
-                    line_number=node.lineno,
-                )
-            )
+            self.add_relation(name, "imports", node.lineno)
         self.generic_visit(node)
 
-    def visit_Call(self, node: ast.Call):
-        target = self._get_call_name(node.func)
+    def visit_Call(self, node: ast.Call) -> None:
+        """Record a `calls` relation when the callee has a resolvable name.
+
+        Args:
+            node: Call expression.
+        """
+        target = self.get_call_name(node.func)
         if target:
-            self.relations.append(
-                CodeRelation(
-                    source_id=self.source_id,
-                    target_id=None,
-                    target_name=target,
-                    rel_type="calls",
-                    line_number=node.lineno,
-                )
-            )
+            self.add_relation(target, "calls", node.lineno)
         self.generic_visit(node)
 
-    def visit_ClassDef(self, node: ast.ClassDef):
+    def visit_ClassDef(self, node: ast.ClassDef) -> None:
+        """Record an `inherits` relation per named base class.
+
+        Args:
+            node: Class definition.
+        """
         for base in node.bases:
-            base_name = self._get_name(base)
+            base_name = self.get_name(base)
             if base_name:
-                self.relations.append(
-                    CodeRelation(
-                        source_id=self.source_id,
-                        target_id=None,
-                        target_name=base_name,
-                        rel_type="inherits",
-                        line_number=node.lineno,
-                    )
-                )
+                self.add_relation(base_name, "inherits", node.lineno)
         self.generic_visit(node)
 
-    def visit_Raise(self, node: ast.Raise):
+    def visit_Raise(self, node: ast.Raise) -> None:
+        """Record a `raises` relation for the raised exception.
+
+        Args:
+            node: Raise statement.
+        """
         if node.exc:
-            exc_name = self._get_name(node.exc)
+            exc_name = self.get_name(node.exc)
             if exc_name:
-                self.relations.append(
-                    CodeRelation(
-                        source_id=self.source_id,
-                        target_id=None,
-                        target_name=exc_name,
-                        rel_type="raises",
-                        line_number=node.lineno,
-                    )
-                )
+                self.add_relation(exc_name, "raises", node.lineno)
         self.generic_visit(node)
 
-    def visit_FunctionDef(self, node: ast.FunctionDef):
-        self._extract_return_type(node)
-        self._extract_arg_types(node)
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+        """Record type relations from the signature, then walk the body.
+
+        Args:
+            node: Function definition.
+        """
+        self.extract_return_type(node)
+        self.extract_arg_types(node)
         self.generic_visit(node)
 
-    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef):
-        self._extract_return_type(node)
-        self._extract_arg_types(node)
+    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
+        """Record type relations from the signature, then walk the body.
+
+        Args:
+            node: Async function definition.
+        """
+        self.extract_return_type(node)
+        self.extract_arg_types(node)
         self.generic_visit(node)
 
-    def _extract_return_type(self, node):
+    def extract_return_type(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
+        """Record a `returns` relation, skipping builtins that would flood the graph.
+
+        Args:
+            node: Function definition.
+        """
         if node.returns:
-            ret_type = self._get_name(node.returns)
+            ret_type = self.get_name(node.returns)
             if ret_type and not ret_type.startswith(("str", "int", "float", "bool", "None")):
-                self.relations.append(
-                    CodeRelation(
-                        source_id=self.source_id,
-                        target_id=None,
-                        target_name=ret_type,
-                        rel_type="returns",
-                        line_number=node.lineno,
-                    )
-                )
+                self.add_relation(ret_type, "returns", node.lineno)
 
-    def _extract_arg_types(self, node):
+    def extract_arg_types(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
+        """Record a `uses_type` relation per annotated positional arg, skipping builtins and Any.
+
+        Args:
+            node: Function definition.
+        """
         for arg in node.args.args:
             if arg.annotation:
-                type_name = self._get_name(arg.annotation)
+                type_name = self.get_name(arg.annotation)
                 if type_name and not type_name.startswith(("str", "int", "float", "bool", "None", "Any")):
-                    self.relations.append(
-                        CodeRelation(
-                            source_id=self.source_id,
-                            target_id=None,
-                            target_name=type_name,
-                            rel_type="uses_type",
-                            line_number=node.lineno,
-                        )
-                    )
+                    self.add_relation(type_name, "uses_type", node.lineno)
 
-    def _get_call_name(self, node) -> str | None:
+    def get_call_name(self, node: ast.expr) -> str | None:
+        """Resolve a callee to a dotted name, unwrapping chained calls like `factory()()`.
+
+        Args:
+            node: The `func` part of a call.
+
+        Returns:
+            Dotted name, or None for callees such as subscripts or lambdas.
+        """
         if isinstance(node, ast.Name):
             return node.id
         elif isinstance(node, ast.Attribute):
-            value = self._get_name(node.value)
+            value = self.get_name(node.value)
             if value:
                 return f"{value}.{node.attr}"
             return node.attr
         elif isinstance(node, ast.Call):
-            return self._get_call_name(node.func)
+            return self.get_call_name(node.func)
         return None
 
-    def _get_name(self, node) -> str | None:
+    def get_name(self, node: ast.expr) -> str | None:
+        """Resolve an expression to a dotted name, dropping subscripts so `list[Foo]` maps to `list`.
+
+        Args:
+            node: Expression such as a base class, annotation, or raised exception.
+
+        Returns:
+            Dotted name, or None when the expression has no name.
+        """
         if isinstance(node, ast.Name):
             return node.id
         elif isinstance(node, ast.Attribute):
-            value = self._get_name(node.value)
+            value = self.get_name(node.value)
             if value:
                 return f"{value}.{node.attr}"
             return node.attr
         elif isinstance(node, ast.Subscript):
-            return self._get_name(node.value)
+            return self.get_name(node.value)
         elif isinstance(node, ast.Call):
-            return self._get_call_name(node.func)
+            return self.get_call_name(node.func)
         return None
 
 
 class CodeExtractor(ast.NodeVisitor):
     """Extract code entities with relationship tracking."""
 
-    def __init__(self, file_path: str, source_lines: list[str], module_name: str):
+    def __init__(self, file_path: str, source_lines: list[str], module_name: str) -> None:
+        """Start an extractor for one module.
+
+        Args:
+            file_path: Path recorded on every extracted entity.
+            source_lines: File contents split into lines, used to recover source segments.
+            module_name: Dotted module name prefixed onto qualified names.
+        """
         self.file_path = file_path
         self.source_lines = source_lines
         self.module_name = module_name
@@ -244,11 +283,27 @@ class CodeExtractor(ast.NodeVisitor):
         self.class_stack: list[str] = []
 
     def get_qualified_name(self, name: str) -> str:
+        """Prefix a name with the module and, inside a class body, the class.
+
+        Args:
+            name: Bare entity name.
+
+        Returns:
+            Dotted qualified name.
+        """
         if self.current_class:
             return f"{self.module_name}.{self.current_class}.{name}"
         return f"{self.module_name}.{name}"
 
     def get_source(self, node: ast.AST) -> str:
+        """Recover a node's source text, falling back to line slicing when segment lookup fails.
+
+        Args:
+            node: AST node to recover source for.
+
+        Returns:
+            The node's source text, or an empty string when no position info exists.
+        """
         try:
             return ast.get_source_segment("\n".join(self.source_lines), node) or ""
         except Exception:
@@ -256,21 +311,37 @@ class CodeExtractor(ast.NodeVisitor):
                 return "\n".join(self.source_lines[node.lineno - 1 : node.end_lineno])
             return ""
 
-    def get_decorators(self, node) -> list[str]:
+    def get_decorators(self, node: ast.AST) -> list[str]:
+        """Collect decorator names, keeping only the final attribute for dotted or called decorators.
+
+        Args:
+            node: Any node; nodes without decorators yield an empty list.
+
+        Returns:
+            Decorator names in declaration order.
+        """
         decorators = []
-        for dec in getattr(node, "decorator_list", []):
-            if isinstance(dec, ast.Name):
-                decorators.append(dec.id)
-            elif isinstance(dec, ast.Attribute):
-                decorators.append(dec.attr)
-            elif isinstance(dec, ast.Call):
-                if isinstance(dec.func, ast.Name):
-                    decorators.append(dec.func.id)
-                elif isinstance(dec.func, ast.Attribute):
-                    decorators.append(dec.func.attr)
+        for decorator in getattr(node, "decorator_list", []):
+            if isinstance(decorator, ast.Name):
+                decorators.append(decorator.id)
+            elif isinstance(decorator, ast.Attribute):
+                decorators.append(decorator.attr)
+            elif isinstance(decorator, ast.Call):
+                if isinstance(decorator.func, ast.Name):
+                    decorators.append(decorator.func.id)
+                elif isinstance(decorator.func, ast.Attribute):
+                    decorators.append(decorator.func.attr)
         return decorators
 
-    def get_signature(self, node) -> str:
+    def get_signature(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> str:
+        """Rebuild a `def` line from positional args, annotations, and return type; defaults are omitted.
+
+        Args:
+            node: Function definition.
+
+        Returns:
+            Signature text such as `async def name(arg: int) -> str`.
+        """
         args = []
         for arg in node.args.args:
             arg_str = arg.arg
@@ -286,9 +357,14 @@ class CodeExtractor(ast.NodeVisitor):
                 sig += f" -> {ast.unparse(node.returns)}"
         return sig
 
-    def visit_ClassDef(self, node: ast.ClassDef):
+    def visit_ClassDef(self, node: ast.ClassDef) -> None:
+        """Record the class and its `inherits` relations, then visit the body as the current class.
+
+        Args:
+            node: Class definition.
+        """
         qualified = self.get_qualified_name(node.name)
-        bases = [ast.unparse(b) for b in node.bases if hasattr(ast, "unparse")]
+        bases = [ast.unparse(base) for base in node.bases if hasattr(ast, "unparse")]
 
         entity = CodeEntity(
             name=node.name,
@@ -305,10 +381,9 @@ class CodeExtractor(ast.NodeVisitor):
         )
         self.entities.append(entity)
 
-        # Extract class-level relations
         extractor = RelationExtractor(entity.get_id(), self.file_path)
         for base in node.bases:
-            base_name = extractor._get_name(base)
+            base_name = extractor.get_name(base)
             if base_name:
                 self.relations.append(
                     CodeRelation(
@@ -325,13 +400,29 @@ class CodeExtractor(ast.NodeVisitor):
         self.generic_visit(node)
         self.current_class = old_class
 
-    def visit_FunctionDef(self, node: ast.FunctionDef):
-        self._extract_function(node)
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+        """Record the function with its body's relations.
 
-    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef):
-        self._extract_function(node, is_async=True)
+        Args:
+            node: Function definition.
+        """
+        self.extract_function(node)
 
-    def _extract_function(self, node, is_async: bool = False):
+    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
+        """Record the coroutine with its body's relations.
+
+        Args:
+            node: Async function definition.
+        """
+        self.extract_function(node, is_async=True)
+
+    def extract_function(self, node: ast.FunctionDef | ast.AsyncFunctionDef, is_async: bool = False) -> None:
+        """Append the function entity plus every relation found in its body, then index nested definitions.
+
+        Args:
+            node: Function definition.
+            is_async: Mark the entity as a coroutine.
+        """
         qualified = self.get_qualified_name(node.name)
         decorators = self.get_decorators(node)
 
@@ -344,7 +435,7 @@ class CodeExtractor(ast.NodeVisitor):
             line_end=node.end_lineno,
             signature=self.get_signature(node),
             docstring=ast.get_docstring(node),
-            parent_id=None,  # Will be resolved later
+            parent_id=None,  # Resolved in build_index once every class is known
             decorators=decorators,
             is_async=is_async,
             is_property="property" in decorators,
@@ -352,7 +443,6 @@ class CodeExtractor(ast.NodeVisitor):
         )
         self.entities.append(entity)
 
-        # Extract relations from function body
         extractor = RelationExtractor(entity.get_id(), self.file_path)
         extractor.visit(node)
         self.relations.extend(extractor.relations)
@@ -361,13 +451,26 @@ class CodeExtractor(ast.NodeVisitor):
 
 
 def get_git_info(repo_path: Path) -> tuple[str, str]:
-    """Get current commit SHA and timestamp."""
+    """Get current commit SHA and timestamp.
+
+    Args:
+        repo_path: Repository root.
+
+    Returns:
+        HEAD SHA and commit time; `unknown` and the current time outside a git repo.
+    """
     try:
         sha = subprocess.check_output(
-            ["git", "rev-parse", "HEAD"], cwd=repo_path, text=True, stderr=subprocess.DEVNULL
+            ["git", "rev-parse", "HEAD"],  # noqa: S607 git is resolved from PATH like any developer tool
+            cwd=repo_path,
+            text=True,
+            stderr=subprocess.DEVNULL,
         ).strip()
         timestamp = subprocess.check_output(
-            ["git", "log", "-1", "--format=%cI"], cwd=repo_path, text=True, stderr=subprocess.DEVNULL
+            ["git", "log", "-1", "--format=%cI"],  # noqa: S607 git is resolved from PATH like any developer tool
+            cwd=repo_path,
+            text=True,
+            stderr=subprocess.DEVNULL,
         ).strip()
         return sha, timestamp
     except Exception:
@@ -376,11 +479,28 @@ def get_git_info(repo_path: Path) -> tuple[str, str]:
 
 
 def get_file_first_commit(file_path: Path, repo_path: Path) -> tuple[str, str]:
-    """Get the first commit that introduced a file."""
-    try:
+    """Get the first commit that introduced a file.
+
+    Args:
+        file_path: File inside the repository.
+        repo_path: Repository root.
+
+    Returns:
+        SHA and commit time of the adding commit; HEAD info when the file is untracked or git fails.
+    """
+    # Untracked files and missing git both fall back to HEAD below
+    with contextlib.suppress(Exception):
         rel_path = file_path.relative_to(repo_path)
-        result = subprocess.check_output(
-            ["git", "log", "--follow", "--format=%H %cI", "--diff-filter=A", "--", str(rel_path)],
+        result = subprocess.check_output(  # noqa: S603 argv is fixed apart from a repo-relative path
+            [  # noqa: S607 git is resolved from PATH like any developer tool
+                "git",
+                "log",
+                "--follow",
+                "--format=%H %cI",
+                "--diff-filter=A",
+                "--",
+                str(rel_path),
+            ],
             cwd=repo_path,
             text=True,
             stderr=subprocess.DEVNULL,
@@ -390,19 +510,25 @@ def get_file_first_commit(file_path: Path, repo_path: Path) -> tuple[str, str]:
             if lines:
                 parts = lines[-1].split(" ", 1)
                 return parts[0], parts[1] if len(parts) > 1 else ""
-    except Exception:
-        pass
     return get_git_info(repo_path)
 
 
 def extract_from_file(file_path: Path, repo_path: Path) -> tuple[list[CodeEntity], list[CodeRelation]]:
-    """Extract entities and relations from a Python file."""
+    """Extract entities and relations from a Python file, stamped with the file's first commit.
+
+    Args:
+        file_path: The `.py` file.
+        repo_path: Repository root; module names and git history are relative to it.
+
+    Returns:
+        Entities and their relations; both empty when the file cannot be read or parsed.
+    """
     try:
         source = file_path.read_text(encoding="utf-8")
         source_lines = source.splitlines()
         tree = ast.parse(source)
 
-        # Calculate module name — src-layout strips the src/ prefix; other layouts use repo-relative path
+        # src-layout strips the src/ prefix; other layouts use the repo-relative path
         try:
             rel_path = file_path.relative_to(repo_path / "src")
         except ValueError:
@@ -412,7 +538,6 @@ def extract_from_file(file_path: Path, repo_path: Path) -> tuple[list[CodeEntity
         extractor = CodeExtractor(str(file_path), source_lines, module_name)
         extractor.visit(tree)
 
-        # Add temporal info
         commit_sha, commit_time = get_file_first_commit(file_path, repo_path)
         indexed_at = datetime.now().isoformat()
 
@@ -426,11 +551,11 @@ def extract_from_file(file_path: Path, repo_path: Path) -> tuple[list[CodeEntity
             relation.commit_sha_from = commit_sha
 
         return extractor.entities, extractor.relations
-    except SyntaxError as e:
-        print(f"  Syntax error in {file_path}: {e}")
+    except SyntaxError as error:
+        print(f"  Syntax error in {file_path}: {error}")
         return [], []
-    except Exception as e:
-        print(f"  Error processing {file_path}: {e}")
+    except Exception as error:
+        print(f"  Error processing {file_path}: {error}")
         return [], []
 
 
@@ -489,8 +614,15 @@ def extract_from_rust_file(file_path: Path, repo_path: Path) -> tuple[list[CodeE
     return entities, relations
 
 
-def init_database(db_path: Path):
-    """Initialize SQLite database with schema."""
+def init_database(db_path: Path) -> sqlite3.Connection:
+    """Open the SQLite database and apply schema.sql from the same directory.
+
+    Args:
+        db_path: Database file; schema.sql must sit next to it.
+
+    Returns:
+        Open connection with the schema applied; exits the process when schema.sql is missing.
+    """
     schema_path = db_path.parent / "schema.sql"
     if not schema_path.exists():
         print(f"Schema not found: {schema_path}")
@@ -502,9 +634,14 @@ def init_database(db_path: Path):
     return conn
 
 
-def store_entities(conn: sqlite3.Connection, entities: list[CodeEntity]):
-    """Store entities in SQLite."""
-    for e in entities:
+def store_entities(conn: sqlite3.Connection, entities: list[CodeEntity]) -> None:
+    """Upsert entities into SQLite, replacing rows with the same ID.
+
+    Args:
+        conn: Open index database.
+        entities: Entities to store.
+    """
+    for entity in entities:
         conn.execute(
             """
             INSERT OR REPLACE INTO entities
@@ -514,32 +651,37 @@ def store_entities(conn: sqlite3.Connection, entities: list[CodeEntity]):
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
             (
-                e.get_id(),
-                e.name,
-                e.entity_type,
-                e.qualified_name,
-                e.file_path,
-                e.line_start,
-                e.line_end,
-                e.signature,
-                e.docstring,
-                e.parent_id,
-                e.valid_from,
-                e.valid_until,
-                e.commit_sha_from,
-                e.commit_sha_until,
-                e.indexed_at,
-                json.dumps(e.decorators),
-                e.is_async,
-                e.is_property,
+                entity.get_id(),
+                entity.name,
+                entity.entity_type,
+                entity.qualified_name,
+                entity.file_path,
+                entity.line_start,
+                entity.line_end,
+                entity.signature,
+                entity.docstring,
+                entity.parent_id,
+                entity.valid_from,
+                entity.valid_until,
+                entity.commit_sha_from,
+                entity.commit_sha_until,
+                entity.indexed_at,
+                json.dumps(entity.decorators),
+                entity.is_async,
+                entity.is_property,
             ),
         )
     conn.commit()
 
 
-def store_relations(conn: sqlite3.Connection, relations: list[CodeRelation]):
-    """Store relations in SQLite."""
-    for r in relations:
+def store_relations(conn: sqlite3.Connection, relations: list[CodeRelation]) -> None:
+    """Insert relations into SQLite, silently skipping duplicates.
+
+    Args:
+        conn: Open index database.
+        relations: Relations to store.
+    """
+    for relation in relations:
         with contextlib.suppress(sqlite3.IntegrityError):  # Duplicate relation
             conn.execute(
                 """
@@ -549,73 +691,78 @@ def store_relations(conn: sqlite3.Connection, relations: list[CodeRelation]):
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """,
                 (
-                    r.source_id,
-                    r.target_id,
-                    r.target_name,
-                    r.rel_type,
-                    r.valid_from,
-                    r.valid_until,
-                    r.commit_sha_from,
-                    r.line_number,
+                    relation.source_id,
+                    relation.target_id,
+                    relation.target_name,
+                    relation.rel_type,
+                    relation.valid_from,
+                    relation.valid_until,
+                    relation.commit_sha_from,
+                    relation.line_number,
                 ),
             )
     conn.commit()
 
 
-def store_in_chromadb(db_dir: Path, entities: list[CodeEntity]):
-    """Store entities in ChromaDB for semantic search."""
-    client = chromadb.PersistentClient(
-        path=str(db_dir / "chroma_db"),
-        settings=Settings(anonymized_telemetry=False),
-    )
+def store_in_chromadb(db_dir: Path, entities: list[CodeEntity]) -> None:
+    """Replace the code_entities collection in db_dir/chroma_db with entities.
 
-    with contextlib.suppress(Exception):
-        client.delete_collection("code_entities")
+    Args:
+        db_dir: Index directory holding chroma_db.
+        entities: Entities to embed and store.
+    """
+    with chroma_client(db_dir / "chroma_db") as client:
+        with contextlib.suppress(Exception):
+            client.delete_collection("code_entities")
 
-    collection = client.create_collection(
-        name="code_entities",
-        metadata={"description": "Bi-temporal code knowledge graph"},
-    )
-
-    batch_size = 100
-    for i in range(0, len(entities), batch_size):
-        batch = entities[i : i + batch_size]
-        collection.add(
-            ids=[e.get_id() for e in batch],
-            documents=[e.to_searchable_text() for e in batch],
-            metadatas=[
-                {
-                    "name": e.name,
-                    "type": e.entity_type,
-                    "qualified_name": e.qualified_name,
-                    "file": e.file_path,
-                    "line": e.line_start,
-                    "signature": e.signature or "",
-                    "valid_from": e.valid_from,
-                    "decorators": ",".join(e.decorators),
-                }
-                for e in batch
-            ],
+        collection = client.create_collection(
+            name="code_entities",
+            metadata={"description": "Bi-temporal code knowledge graph"},
+            # chromadb types EmbeddingFunction as invariant, so its own Documents-only function is rejected
+            embedding_function=embedding_function(),  # pyrefly: ignore[bad-argument-type]
         )
 
+        batch_size = 100
+        for batch_start in range(0, len(entities), batch_size):
+            batch = entities[batch_start : batch_start + batch_size]
+            collection.add(
+                ids=[entity.get_id() for entity in batch],
+                documents=[entity.to_searchable_text() for entity in batch],
+                metadatas=[
+                    {
+                        "name": entity.name,
+                        "type": entity.entity_type,
+                        "qualified_name": entity.qualified_name,
+                        "file": entity.file_path,
+                        "line": entity.line_start,
+                        "signature": entity.signature or "",
+                        "valid_from": entity.valid_from,
+                        "decorators": ",".join(entity.decorators),
+                    }
+                    for entity in batch
+                ],
+            )
 
-def build_index(source_dir: Path, db_dir: Path, repo_path: Path):
-    """Build the bi-temporal code index."""
+
+def build_index(source_dir: Path, db_dir: Path, repo_path: Path) -> None:
+    """Rebuild the SQLite graph and Chroma collection for every source file, then write stats.json.
+
+    Args:
+        source_dir: Directory scanned for `.py` and `.rs` files.
+        db_dir: Directory holding code_graph.db, schema.sql, and chroma_db.
+        repo_path: Repository root for git history and module names.
+    """
     start_time = datetime.now()
     print(f"Building bi-temporal code index for {source_dir}...")
 
-    # Initialize databases
     db_path = db_dir / "code_graph.db"
     conn = init_database(db_path)
 
-    # Get current git state
     current_sha, current_time = get_git_info(repo_path)
     print(f"Current commit: {current_sha[:8]} ({current_time})")
 
-    # Store commit
     conn.execute("INSERT OR REPLACE INTO commits (sha, timestamp) VALUES (?, ?)", (current_sha, current_time))
 
-    # Extract from all files
     all_entities: list[CodeEntity] = []
     all_relations: list[CodeRelation] = []
     # Relative parts: an absolute check would drop everything when the repo itself sits under a dot-dir
@@ -648,36 +795,31 @@ def build_index(source_dir: Path, db_dir: Path, repo_path: Path):
         print("No entities found!")
         return
 
-    # Resolve parent IDs for methods
-    entity_map = {e.qualified_name: e.get_id() for e in all_entities}
-    for e in all_entities:
-        if e.entity_type == "method":
-            # Find parent class
-            parts = e.qualified_name.rsplit(".", 2)
+    entity_map = {entity.qualified_name: entity.get_id() for entity in all_entities}
+    for entity in all_entities:
+        if entity.entity_type == "method":
+            # A method's qualified name minus its last segment is its class's qualified name
+            parts = entity.qualified_name.rsplit(".", 2)
             if len(parts) >= 2:
                 parent_qualified = ".".join(parts[:-1])
-                e.parent_id = entity_map.get(parent_qualified)
+                entity.parent_id = entity_map.get(parent_qualified)
 
-    # Resolve relation target IDs
-    for r in all_relations:
-        # Try to find target in our entities
-        for qname, eid in entity_map.items():
-            if qname.endswith(f".{r.target_name}") or qname == r.target_name:
-                r.target_id = eid
+    # Relations are recorded by name; link the first indexed entity whose qualified name ends with it
+    for relation in all_relations:
+        for qualified_name, entity_id in entity_map.items():
+            if qualified_name.endswith(f".{relation.target_name}") or qualified_name == relation.target_name:
+                relation.target_id = entity_id
                 break
 
-    # Store in SQLite
     print(f"\nStoring {len(all_entities)} entities in SQLite...")
     store_entities(conn, all_entities)
 
     print(f"Storing {len(all_relations)} relations in SQLite...")
     store_relations(conn, all_relations)
 
-    # Store in ChromaDB
     print("Storing in ChromaDB for semantic search...")
     store_in_chromadb(db_dir, all_entities)
 
-    # Record build history
     duration = (datetime.now() - start_time).total_seconds()
     conn.execute(
         """
@@ -688,19 +830,14 @@ def build_index(source_dir: Path, db_dir: Path, repo_path: Path):
     )
     conn.commit()
 
-    # Print stats
     stats = {
-        "classes": sum(1 for e in all_entities if e.entity_type == "class"),
-        "methods": sum(1 for e in all_entities if e.entity_type == "method"),
-        "functions": sum(1 for e in all_entities if e.entity_type == "function"),
+        "classes": sum(1 for entity in all_entities if entity.entity_type == "class"),
+        "methods": sum(1 for entity in all_entities if entity.entity_type == "method"),
+        "functions": sum(1 for entity in all_entities if entity.entity_type == "function"),
         "total_entities": len(all_entities),
         "relations": {
-            "calls": sum(1 for r in all_relations if r.rel_type == "calls"),
-            "inherits": sum(1 for r in all_relations if r.rel_type == "inherits"),
-            "imports": sum(1 for r in all_relations if r.rel_type == "imports"),
-            "uses_type": sum(1 for r in all_relations if r.rel_type == "uses_type"),
-            "returns": sum(1 for r in all_relations if r.rel_type == "returns"),
-            "raises": sum(1 for r in all_relations if r.rel_type == "raises"),
+            rel_type: sum(1 for relation in all_relations if relation.rel_type == rel_type)
+            for rel_type in ("calls", "inherits", "imports", "uses_type", "returns", "raises")
         },
         "total_relations": len(all_relations),
         "files": len(py_files) + len(rs_files),
@@ -728,8 +865,6 @@ def build_index(source_dir: Path, db_dir: Path, repo_path: Path):
 
 
 if __name__ == "__main__":
-    import argparse
-
     parser = argparse.ArgumentParser(description="Build bi-temporal code index")
     parser.add_argument("source_dir", nargs="?", help="Source directory to index")
     args = parser.parse_args()
@@ -745,8 +880,11 @@ if __name__ == "__main__":
         # Rust src/ holds modules (and src/bin), not a single package dir — index the whole crate/workspace
         source_dir = project_root
     elif (project_root / "src").exists():
-        # Find first package in src/
-        src_dirs = [d for d in (project_root / "src").iterdir() if d.is_dir() and not d.name.startswith("_")]
+        src_dirs = [
+            src_dir
+            for src_dir in (project_root / "src").iterdir()
+            if src_dir.is_dir() and not src_dir.name.startswith("_")
+        ]
         source_dir = src_dirs[0] if src_dirs else project_root / "src"
     else:
         source_dir = project_root

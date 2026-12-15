@@ -271,7 +271,8 @@ install_app_configs() {
 # User only, not system-wide
 install_user_configs() {
     echo "${CYAN}:: ~/.condarc${NORMAL}";
-    symlink "$DOTFILES/.config/conda/.condarc" "$HOME/.condarc"
+    # Copied: each machine adds its own channels and auth to ~/.condarc
+    copy_file "$DOTFILES/.config/conda/.condarc" "$HOME/.condarc"
 
     # Keeps every repo's .harness/ out of git status
     echo "${CYAN}:: ~/.gitignore${NORMAL}";

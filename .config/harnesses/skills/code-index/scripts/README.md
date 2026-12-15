@@ -2,10 +2,22 @@
 
 Code indexing with bi-temporal tracking, semantic search, and Bayesian skill learning.
 
+## Requirements
+
+- `chroma` on PATH: the Rust server, built with cargo (`make chroma-install` in the dotfiles repo). It must match the
+  client version; both are pinned to Chroma tag `1.5.9` (`CHROMA_GIT_TAG` in `chroma_server.py`).
+- `chromadb-client` and `sentence-transformers` in the conda env. Both are pure Python or already present, so no
+  compiled `chromadb` wheel is needed.
+
+Each build or query starts a private `chroma run` on a free localhost port over `chroma_db/` and stops it on exit; the
+server log is `chroma.log`. Nothing holds `chroma_db/` between runs, so a full `chromadb` (for example from conda-forge,
+same version) can open it with `PersistentClient(path=".harness/code-index/chroma_db")`. Never do that while a build or
+query is running: two writers corrupt the index.
+
 ## Quick Start
 
 ```bash
-cd .harness/code_index
+cd .harness/code-index
 
 # Build the index
 python3 build_index_temporal.py
@@ -17,7 +29,9 @@ python3 query_temporal.py changes 7d
 python3 export_graph.py
 ```
 
-The graph explorer is written to `viz/index.html`. It has module, object, and hypergraph views. Module and object edges point from each source node to its dependency; hyperedges connect an object to the modules that define or use it. Filter objects in the hypergraph view to see where they are used.
+The graph explorer is written to `viz/index.html`. It has module, object, and hypergraph views. Module and object edges
+point from each source node to its dependency; hyperedges connect an object to the modules that define or use it. Filter
+objects in the hypergraph view to see where they are used.
 
 ## Flywheel
 
@@ -34,9 +48,10 @@ python3 flywheel.py meta
 | ------------------------- | ------------------------------------------------------------ |
 | `schema.sql`              | SQLite schema (entities, relations, flywheel, meta-learning) |
 | `build_index_temporal.py` | AST extraction with bi-temporal tracking                     |
+| `chroma_server.py`        | Short-lived `chroma run` server and shared embedding model   |
 | `query_temporal.py`       | Semantic + relational + temporal queries                     |
 | `flywheel.py`             | Probabilistic skill learning with meta-knowledge             |
-| `export_graph.py`         | Directed module, object, and hypergraph exporter              |
+| `export_graph.py`         | Directed module, object, and hypergraph exporter             |
 | `viz_template.html`       | Browser explorer with dependency arrows and hyperedges       |
 
 ## Probabilistic Flywheel
@@ -83,7 +98,7 @@ Zero-evidence skills inherit from class: `E[θ] = (a₀ + s_CF)/(a₀ + b₀ + n
 ```bash
 # From project root
 ~/.config/harnesses/skills/code-index/scripts/install.sh .
-cd .harness/code_index
+cd .harness/code-index
 python3 build_index_temporal.py
 ```
 

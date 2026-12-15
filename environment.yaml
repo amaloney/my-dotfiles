@@ -1,3 +1,7 @@
+channels:
+  - defaults
+  - conda-pypi
+
 dependencies:
   - python>=3.12,<3.15
   - conda>=26
@@ -6,9 +10,9 @@ dependencies:
   # harnesses
   - kilo
   - nltk
+  - chromadb-client
+  - libprotobuf  # protoc for make chroma-install
   - sentence-transformers
-  - pip:
-      - chromadb
 
   # Development
   - make
@@ -18,22 +22,17 @@ dependencies:
   - ruff
 
   # Jupyter
+  - arrow
   - black
+  - isoduration
   - isort
+  - jsonpointer
   - jupyterlab
   - jupyterlab_code_formatter
-    # pip requirements (from spellcheck & unfold)
-  - arrow
-  - isoduration
-  - jsonpointer
   - lark
   - webcolors
-  #- https://repo.anaconda.cloud/repo/main-x::fqdn
-  #- https://repo.anaconda.cloud/repo/main-x::rfc3987-syntax
-  #- https://repo.anaconda.cloud/repo/main-x::uri-template
-  - pip:
-      - fqdn
-      - jupyterlab-spellchecker
-      - jupyterlab-unfold
-      - rfc3987-syntax
-      - uri-template
+  - conda-pypi::fqdn
+  - conda-pypi::jupyterlab-spellchecker
+  - conda-pypi::jupyterlab-unfold
+  - conda-pypi::rfc3987-syntax
+  - conda-pypi::uri-template

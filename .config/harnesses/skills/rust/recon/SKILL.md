@@ -1,6 +1,6 @@
 ---
 name: rust/recon
-description: Profile Rust project - outputs .harness/code_index/profile.json
+description: Profile Rust project - outputs .harness/code-index/profile.json
 invocation: manual
 ---
 
@@ -8,7 +8,7 @@ invocation: manual
 
 Handoff: `next: done`.
 
-Run FIRST before other Rust skills. Outputs `.harness/code_index/profile.json`.
+Run FIRST before other Rust skills. Outputs `.harness/code-index/profile.json`.
 
 ## When to Run
 
@@ -31,7 +31,7 @@ fields. Then review/fill `structure`, `patterns`, `testing`, and `linting` from 
 ## Validation
 
 ```bash
-jq '.' .harness/code_index/profile.json
+jq '.' .harness/code-index/profile.json
 ```
 
 ## Staleness Check
@@ -39,7 +39,7 @@ jq '.' .harness/code_index/profile.json
 Profile older than 7 days is stale — re-run the script:
 
 ```bash
-find .harness/code_index/profile.json -mtime +7 2>/dev/null && echo "stale"
+find .harness/code-index/profile.json -mtime +7 2>/dev/null && echo "stale"
 ```
 
 ## Usage by Other Skills

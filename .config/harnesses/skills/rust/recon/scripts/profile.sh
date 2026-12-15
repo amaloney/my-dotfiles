@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# profile.sh - Rust project recon; emit .harness/code_index/profile.json
+# profile.sh - Rust project recon; emit .harness/code-index/profile.json
 #
 # Usage: run from the repo (or workspace) root
 #   ~/.config/harnesses/skills/rust/recon/scripts/profile.sh
@@ -17,7 +17,7 @@ for tool in cargo jq; do
 done
 [[ -f Cargo.toml ]] || { echo "error: no Cargo.toml in $PWD" >&2; exit 1; }
 
-out_dir=".harness/code_index"
+out_dir=".harness/code-index"
 out_file="$out_dir/profile.json"
 mkdir -p "$out_dir"
 

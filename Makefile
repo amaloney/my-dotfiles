@@ -13,8 +13,13 @@ endif
 
 export CONDARC := $(CURDIR)/.condarc
 
-.PHONY: help env lock sync update clean
-.dev_GOAL := help
+# Must match chromadb-client; keep in step with CHROMA_GIT_TAG in the code-index chroma_server.py
+CHROMA_TAG := 1.5.9
+# rust-toolchain.toml at that tag; newer rustc overflows the recursion limit in chroma-blockstore
+CHROMA_RUST := 1.92.0
+
+.PHONY: help env lock sync update clean chroma-install
+.DEFAULT_GOAL := help
 
 help:
 	@echo "Requires conda 26.5+ (built-in lockfiles)."
@@ -25,6 +30,7 @@ help:
 	@echo "  make sync [ENV=name]   auto-update lock and env if stale"
 	@echo "  make update [ENV=name] force regenerate lock and rebuild env"
 	@echo "  make clean [ENV=name]  delete ./.conda/<name>"
+	@echo "  make chroma-install    build the chroma vector DB server into ~/.cargo/bin"
 	@echo ""
 	@echo "Examples:"
 	@echo "  make env               # build dev environment"
@@ -35,20 +41,23 @@ env:
 	@mkdir -p ./.conda && echo '**/*' > ./.conda/.gitignore
 	rm -rf $(PREFIX)
 	@if [ -f $(LOCK) ]; then \
-		conda create --yes -p $(PREFIX) --file $(LOCK); \
+		conda create --yes --prefix $(PREFIX) --file $(LOCK); \
 	else \
 		echo "No $(LOCK) yet; solving from $(SPEC). Run 'make lock' and commit it."; \
-		conda env create --yes -p $(PREFIX) -f $(SPEC); \
+		conda env create --yes --prefix $(PREFIX) -f $(SPEC); \
+	fi
+	@if compgen -G 'src/*/' >/dev/null; then \
+		conda pypi install --yes --prefix $(PREFIX) --editable .; \
 	fi
 
 lock:
 	@if [ -d $(PREFIX)/conda-meta ]; then \
-		conda env update -p $(PREFIX) -f $(SPEC) --prune; \
+		conda env update --prefix $(PREFIX) -f $(SPEC) --prune; \
 	else \
-		conda env create --yes -p $(PREFIX) -f $(SPEC); \
+		conda env create --yes --prefix $(PREFIX) -f $(SPEC); \
 	fi
 	# Platforms come from export_platforms in .condarc
-	conda export -p $(PREFIX) --file $(LOCK)
+	conda export --prefix $(PREFIX) --file $(LOCK)
 	@echo "Updated $(LOCK). Commit it together with $(SPEC)."
 
 sync:
@@ -71,3 +80,10 @@ update:
 
 clean:
 	rm -rf $(PREFIX)
+
+# chroma-cli is not on crates.io; protoc comes from the conda env (libprotobuf)
+chroma-install:
+	rustup toolchain install $(CHROMA_RUST) --profile minimal
+	PROTOC=$(CURDIR)/$(PREFIX)/bin/protoc cargo +$(CHROMA_RUST) install --locked \
+		--git https://github.com/chroma-core/chroma --tag $(CHROMA_TAG) chroma-cli
+	@command -v chroma || echo "chroma built, but ~/.cargo/bin is not on PATH"

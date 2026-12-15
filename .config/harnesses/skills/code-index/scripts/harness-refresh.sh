@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Bootstrap or refresh a repo's .harness/code_index.
+# Bootstrap or refresh a repo's .harness/code-index.
 # Tri-state: missing -> install; stale (>7 days) -> rebuild; current -> exit.
 # Debounced: skips if a build ran in the last 10 minutes.
 # Usage: harness-refresh.sh [path]   (default: cwd; any path inside the repo resolves to its top level)
@@ -8,18 +8,37 @@ set -o errexit -o nounset -o pipefail
 # Not a git repo -> nothing to do. Hooks fire from whatever cwd the shell is in, so a subdirectory must map to the
 # repo root — otherwise every subdir gets its own stray .harness/
 ROOT=$(git -C "${1:-.}" rev-parse --show-toplevel 2>/dev/null) || exit 0
-IDX="$ROOT/.harness/code_index"
+IDX="$ROOT/.harness/code-index"
+LEGACY_IDX="$ROOT/.harness/code_index"
 SCRIPTS="$HOME/.config/harnesses/skills/code-index/scripts"
 STAMP="$IDX/.last_build"
 DEBOUNCE=600
+
+# Pre-rename layout: fresh scripts, but keep the graph (fix-attempt history) and the user's patterns. The old
+# chroma_db was written by an in-process chromadb and is rebuilt rather than trusted to open in the Rust server.
+if [[ -d "$LEGACY_IDX" && ! -e "$IDX" ]]; then
+    echo "harness: migrating .harness/code_index -> .harness/code-index"
+    "$SCRIPTS/install.sh" "$ROOT" >/dev/null
+    for keeper in code_graph.db index_config.json; do
+        if [[ -f "$LEGACY_IDX/$keeper" ]]; then
+            mv "$LEGACY_IDX/$keeper" "$IDX/$keeper"
+        fi
+    done
+    rm -rf "$LEGACY_IDX"
+    migrated=1
+elif [[ -d "$LEGACY_IDX" ]]; then
+    echo "harness: both .harness/code_index and .harness/code-index exist — delete the old one"
+fi
 
 now=$(date +%s)
 if [[ -f "$STAMP" ]] && (( now - $(cat "$STAMP") < DEBOUNCE )); then
     exit 0
 fi
 
-if [[ ! -d "$IDX" ]]; then
-    echo "harness: bootstrapping .harness/code_index in $ROOT"
+if [[ -n "${migrated:-}" ]]; then
+    echo "harness: rebuilding migrated index"
+elif [[ ! -d "$IDX" ]]; then
+    echo "harness: bootstrapping .harness/code-index in $ROOT"
     "$SCRIPTS/install.sh" "$ROOT" >/dev/null
 elif [[ ! -f "$IDX/code_graph.db" ]]; then
     echo "harness: index never built, building"
@@ -29,11 +48,17 @@ else
     exit 0
 fi
 
-# Prefer a pixi env's interpreter (called directly: no solve/install at startup),
+# The Rust server holds the vectors; without it a build would fail on every hook
+if ! command -v chroma &>/dev/null; then
+    echo "harness: chroma CLI not on PATH — index skipped (make chroma-install in the dotfiles repo)"
+    exit 0
+fi
+
+# Prefer the repo's conda env interpreter (called directly: no solve/install at startup),
 # then fall back to system python3.
 PYTHON=""
-for candidate in "$ROOT/.pixi/envs/dev/bin/python" "$ROOT/.pixi/envs/default/bin/python" python3; do
-    if "$candidate" -c "import chromadb" &>/dev/null; then
+for candidate in "$ROOT/.conda/dev/bin/python" python3; do
+    if "$candidate" -c "import chromadb, sentence_transformers" &>/dev/null; then
         PYTHON="$candidate"
         break
     fi
@@ -43,5 +68,5 @@ if [[ -n "$PYTHON" ]]; then
     (cd "$IDX" && "$PYTHON" build_index_temporal.py >/dev/null 2>&1) || echo "harness: index build failed"
     date +%s > "$STAMP"
 else
-    echo "harness: chromadb not installed — index skipped (add it to a pixi env: pixi add --feature dev chromadb)"
+    echo "harness: chromadb-client or sentence-transformers missing — index skipped (add both to environment.yaml)"
 fi

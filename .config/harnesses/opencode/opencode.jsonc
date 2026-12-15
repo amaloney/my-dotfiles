@@ -38,7 +38,7 @@
       "printf *": "allow",
       "find *": "allow",
       "git log *": "allow",
-      "python .harness/code_index/query_temporal.py *": "allow",
+      "~/.config/harnesses/scripts/crun python .harness/code-index/query_temporal.py *": "allow",
       "git reset *": "allow",
       "ls *": "allow",
       "git -C *": "allow",

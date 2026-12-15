@@ -50,6 +50,13 @@ MERMAID_THEMES = {"light": "default", "dark": "dark"}
 # SVG <text> instead of <foreignObject> HTML, which <img> data URIs do not render
 MERMAID_CONFIG = {"htmlLabels": False, "flowchart": {"htmlLabels": False}}
 PUPPETEER_CONFIG = {"args": ["--no-sandbox"]}
+# Browsers mmdc may drive, in preference order; none found -> puppeteer's own downloaded browser
+BROWSER_NAMES = ("chromium", "chromium-browser", "google-chrome", "google-chrome-stable")
+# macOS installs browsers as app bundles, never on PATH
+BROWSER_APP_PATHS = (
+    Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"),
+    Path("/Applications/Chromium.app/Contents/MacOS/Chromium"),
+)
 # Sources and an mmdc theme name in, source to SVG text out; sources it could not draw are left out
 Renderer = Callable[[list[str], str], dict[str, str]]
 # DOT sources in, parsed `dot -Tjson` graphs out in the same order; empty when dot could not lay them out
@@ -299,6 +306,18 @@ def mermaid_sources(text: str) -> list[str]:
     return sources
 
 
+def system_browser() -> str | None:
+    """Find an installed Chromium-family browser for puppeteer.
+
+    Returns:
+        Its executable path, or None so puppeteer uses the browser it downloaded with mermaid-cli.
+    """
+    for name in BROWSER_NAMES:
+        if found := shutil.which(name):
+            return found
+    return next((str(app_path) for app_path in BROWSER_APP_PATHS if app_path.is_file()), None)
+
+
 def mmdc_render(sources: list[str], theme: str) -> dict[str, str]:
     """Draw diagrams with mermaid-cli; failures warn on stderr so the page degrades to code blocks.
 
@@ -325,7 +344,10 @@ def mmdc_render(sources: list[str], theme: str) -> dict[str, str]:
             *("-c", str(work / "mermaid.json"), "-p", str(work / "puppeteer.json")),
             *("-t", theme, "-b", "transparent"),
         ]
-        environment = {"PUPPETEER_EXECUTABLE_PATH": "/usr/bin/chromium", **os.environ}
+        environment = dict(os.environ)
+        # A hard-coded Linux path broke macOS, where puppeteer could not launch it and every diagram fell back
+        if "PUPPETEER_EXECUTABLE_PATH" not in environment and (browser := system_browser()):
+            environment["PUPPETEER_EXECUTABLE_PATH"] = browser
         try:
             subprocess.run(command, check=True, capture_output=True, text=True, env=environment)  # noqa: S603  # argv list from which(), no shell
         except subprocess.CalledProcessError as error:

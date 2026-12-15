@@ -15,15 +15,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-try:
-    import chromadb
-    from chromadb.config import Settings
-except ImportError:
-    print(
-        "ChromaDB not installed. Install with: pixi add --feature dev chromadb  (code-index SKILL.md has the full env)"
-    )
-    sys.exit(1)
-
+from chroma_server import chroma_client, embedding_function
 from extract_rust import EXCLUDE_DIRS_RUST, RUST_AVAILABLE, RUST_INSTALL_HINT, extract_rust
 
 SCRIPT_DIR = Path(__file__).parent
@@ -42,7 +34,11 @@ DEFAULT_CONFIG = {
 
 
 def load_config() -> dict:
-    """Load configuration from index_config.json."""
+    """Load configuration from index_config.json.
+
+    Returns:
+        The parsed config file, or DEFAULT_CONFIG when the file is absent.
+    """
     if CONFIG_PATH.exists():
         return json.loads(CONFIG_PATH.read_text())
     return DEFAULT_CONFIG
@@ -63,7 +59,11 @@ class CodeEntity:
     decorators: list[str]
 
     def to_searchable_text(self) -> str:
-        """Create searchable text representation."""
+        """Combine the entity's fields into one document so embeddings see name, docs, and code together.
+
+        Returns:
+            Newline-separated `label: value` lines ending with the source code.
+        """
         parts = [f"{self.entity_type}: {self.name}", f"signature: {self.signature}"]
         if self.parent_class:
             parts.append(f"class: {self.parent_class}")
@@ -75,22 +75,39 @@ class CodeEntity:
         return "\n".join(parts)
 
     def get_id(self) -> str:
-        """Generate unique ID for this entity."""
+        """Derive a stable ID from file, name, and line so re-indexing yields the same IDs.
+
+        Returns:
+            Hex digest of `file:name:line`.
+        """
         key = f"{self.file_path}:{self.name}:{self.line_number}"
-        return hashlib.md5(key.encode()).hexdigest()
+        return hashlib.md5(key.encode(), usedforsecurity=False).hexdigest()
 
 
 class CodeExtractor(ast.NodeVisitor):
     """Extract code entities from Python AST."""
 
-    def __init__(self, file_path: str, source_lines: list[str]):
+    def __init__(self, file_path: str, source_lines: list[str]) -> None:
+        """Start an extractor for one file.
+
+        Args:
+            file_path: Path recorded on every extracted entity.
+            source_lines: File contents split into lines, used to recover source segments.
+        """
         self.file_path = file_path
         self.source_lines = source_lines
         self.entities: list[CodeEntity] = []
         self.current_class: str | None = None
 
     def get_source(self, node: ast.AST) -> str:
-        """Extract source code for a node."""
+        """Recover a node's source text, falling back to line slicing when segment lookup fails.
+
+        Args:
+            node: AST node to recover source for.
+
+        Returns:
+            The node's source text, or an empty string when no position info exists.
+        """
         try:
             return ast.get_source_segment("\n".join(self.source_lines), node) or ""
         except Exception:
@@ -98,24 +115,38 @@ class CodeExtractor(ast.NodeVisitor):
                 return "\n".join(self.source_lines[node.lineno - 1 : node.end_lineno])
             return ""
 
-    def get_decorators(self, node) -> list[str]:
-        """Extract decorator names."""
+    def get_decorators(self, node: ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef) -> list[str]:
+        """Collect decorator names, keeping only the final attribute for dotted or called decorators.
+
+        Args:
+            node: Class or function definition.
+
+        Returns:
+            Decorator names in declaration order.
+        """
         decorators = []
-        for dec in node.decorator_list:
-            if isinstance(dec, ast.Name):
-                decorators.append(dec.id)
-            elif isinstance(dec, ast.Attribute):
-                decorators.append(dec.attr)
-            elif isinstance(dec, ast.Call):
-                func = dec.func
+        for decorator in node.decorator_list:
+            if isinstance(decorator, ast.Name):
+                decorators.append(decorator.id)
+            elif isinstance(decorator, ast.Attribute):
+                decorators.append(decorator.attr)
+            elif isinstance(decorator, ast.Call):
+                func = decorator.func
                 if isinstance(func, ast.Name):
                     decorators.append(func.id)
                 elif isinstance(func, ast.Attribute):
                     decorators.append(func.attr)
         return decorators
 
-    def get_signature(self, node) -> str:
-        """Build function signature string."""
+    def get_signature(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> str:
+        """Rebuild a `def` line from positional args, annotations, defaults, and return type.
+
+        Args:
+            node: Function definition.
+
+        Returns:
+            Signature text such as `def name(arg: int = 1) -> str`.
+        """
         args = []
         for arg in node.args.args:
             arg_str = arg.arg
@@ -124,11 +155,12 @@ class CodeExtractor(ast.NodeVisitor):
                     arg_str += f": {ast.unparse(arg.annotation)}"
             args.append(arg_str)
 
-        for i, default in enumerate(reversed(node.args.defaults)):
-            idx = len(args) - i - 1
-            if idx >= 0:
+        # Defaults align with the trailing args, so walk both from the end
+        for offset, default in enumerate(reversed(node.args.defaults)):
+            arg_index = len(args) - offset - 1
+            if arg_index >= 0:
                 with contextlib.suppress(Exception):
-                    args[idx] += f" = {ast.unparse(default)}"
+                    args[arg_index] += f" = {ast.unparse(default)}"
 
         sig = f"def {node.name}({', '.join(args)})"
         if node.returns:
@@ -136,8 +168,12 @@ class CodeExtractor(ast.NodeVisitor):
                 sig += f" -> {ast.unparse(node.returns)}"
         return sig
 
-    def visit_ClassDef(self, node: ast.ClassDef):
-        """Extract class definition."""
+    def visit_ClassDef(self, node: ast.ClassDef) -> None:
+        """Record the class, then visit its body with it as the current class so methods are tagged.
+
+        Args:
+            node: Class definition.
+        """
         bases = []
         for base in node.bases:
             with contextlib.suppress(Exception):
@@ -166,16 +202,31 @@ class CodeExtractor(ast.NodeVisitor):
         self.generic_visit(node)
         self.current_class = old_class
 
-    def visit_FunctionDef(self, node: ast.FunctionDef):
-        self._extract_function(node)
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+        """Record the function and keep walking so nested definitions are indexed too.
+
+        Args:
+            node: Function definition.
+        """
+        self.extract_function(node)
         self.generic_visit(node)
 
-    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef):
-        self._extract_function(node, is_async=True)
+    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
+        """Record the coroutine and keep walking so nested definitions are indexed too.
+
+        Args:
+            node: Async function definition.
+        """
+        self.extract_function(node, is_async=True)
         self.generic_visit(node)
 
-    def _extract_function(self, node, is_async: bool = False):
-        """Extract function or method."""
+    def extract_function(self, node: ast.FunctionDef | ast.AsyncFunctionDef, is_async: bool = False) -> None:
+        """Append an entity typed as method inside a class body and function elsewhere.
+
+        Args:
+            node: Function definition.
+            is_async: Prefix the signature with `async`.
+        """
         entity_type = "method" if self.current_class else "function"
         sig = self.get_signature(node)
         if is_async:
@@ -228,47 +279,52 @@ def extract_entities_from_rust_file(file_path: Path, project_root: Path) -> list
 
 
 def extract_entities_from_file(file_path: Path) -> list[CodeEntity]:
-    """Parse a Python file and extract all code entities."""
+    """Parse a Python file and extract all code entities.
+
+    Args:
+        file_path: The `.py` file.
+
+    Returns:
+        Extracted entities; empty when the file cannot be read or parsed.
+    """
     try:
         source = file_path.read_text(encoding="utf-8")
         tree = ast.parse(source)
         extractor = CodeExtractor(str(file_path), source.splitlines())
         extractor.visit(tree)
         return extractor.entities
-    except SyntaxError as e:
-        print(f"  Syntax error in {file_path}: {e}")
+    except SyntaxError as error:
+        print(f"  Syntax error in {file_path}: {error}")
         return []
-    except Exception as e:
-        print(f"  Error processing {file_path}: {e}")
+    except Exception as error:
+        print(f"  Error processing {file_path}: {error}")
         return []
 
 
 def matches_pattern(path: Path, patterns: list[str], root: Path) -> bool:
-    """Check if path matches any of the glob patterns."""
+    """Check if path matches any of the glob patterns.
+
+    Args:
+        path: File to test.
+        patterns: Glob patterns, matched against the root-relative path.
+        root: Directory the patterns are relative to.
+
+    Returns:
+        True when any pattern matches.
+    """
     rel_path = path.relative_to(root)
     return any(rel_path.match(pattern) for pattern in patterns)
 
 
-def build_index(project_root: Path, db_dir: Path, config: dict):
-    """Build the semantic index for source files."""
+def build_index(project_root: Path, db_dir: Path, config: dict) -> None:
+    """Rebuild the Chroma collection from scratch and write stats.json next to it.
+
+    Args:
+        project_root: Directory scanned for source files.
+        db_dir: Chroma storage directory.
+        config: Patterns, excluded dirs, and collection name (see DEFAULT_CONFIG).
+    """
     print(f"Scanning {project_root}...")
-
-    client = chromadb.PersistentClient(
-        path=str(db_dir),
-        settings=Settings(anonymized_telemetry=False),
-    )
-
-    collection_name = config.get("collection_name", "code_entities")
-    try:
-        client.delete_collection(collection_name)
-        print("Cleared existing collection")
-    except Exception:
-        pass
-
-    collection = client.create_collection(
-        name=collection_name,
-        metadata={"description": f"Code entities from {project_root.name}"},
-    )
 
     all_entities: list[CodeEntity] = []
     source_files = []
@@ -301,36 +357,50 @@ def build_index(project_root: Path, db_dir: Path, config: dict):
         if entities:
             print(f"  {src_file.relative_to(project_root)}: {len(entities)} entities")
 
-    if not all_entities:
-        print("No entities found!")
-        return
+    # Scan before starting the server so it only runs while Chroma is in use
+    with chroma_client(db_dir) as client:
+        collection_name = config.get("collection_name", "code_entities")
+        with contextlib.suppress(Exception):
+            client.delete_collection(collection_name)
+            print("Cleared existing collection")
 
-    print(f"\nIndexing {len(all_entities)} entities...")
-
-    batch_size = 100
-    for i in range(0, len(all_entities), batch_size):
-        batch = all_entities[i : i + batch_size]
-        collection.add(
-            ids=[e.get_id() for e in batch],
-            documents=[e.to_searchable_text() for e in batch],
-            metadatas=[
-                {
-                    "name": e.name,
-                    "type": e.entity_type,
-                    "file": e.file_path,
-                    "line": e.line_number,
-                    "signature": e.signature,
-                    "parent_class": e.parent_class or "",
-                    "decorators": ",".join(e.decorators),
-                }
-                for e in batch
-            ],
+        collection = client.create_collection(
+            name=collection_name,
+            metadata={"description": f"Code entities from {project_root.name}"},
+            # chromadb types EmbeddingFunction as invariant, so its own Documents-only function is rejected
+            embedding_function=embedding_function(),  # pyrefly: ignore[bad-argument-type]
         )
 
+        if not all_entities:
+            print("No entities found!")
+            return
+
+        print(f"\nIndexing {len(all_entities)} entities...")
+
+        batch_size = 100
+        for batch_start in range(0, len(all_entities), batch_size):
+            batch = all_entities[batch_start : batch_start + batch_size]
+            collection.add(
+                ids=[entity.get_id() for entity in batch],
+                documents=[entity.to_searchable_text() for entity in batch],
+                metadatas=[
+                    {
+                        "name": entity.name,
+                        "type": entity.entity_type,
+                        "file": entity.file_path,
+                        "line": entity.line_number,
+                        "signature": entity.signature,
+                        "parent_class": entity.parent_class or "",
+                        "decorators": ",".join(entity.decorators),
+                    }
+                    for entity in batch
+                ],
+            )
+
     stats = {
-        "classes": sum(1 for e in all_entities if e.entity_type == "class"),
-        "methods": sum(1 for e in all_entities if e.entity_type == "method"),
-        "functions": sum(1 for e in all_entities if e.entity_type == "function"),
+        "classes": sum(1 for entity in all_entities if entity.entity_type == "class"),
+        "methods": sum(1 for entity in all_entities if entity.entity_type == "method"),
+        "functions": sum(1 for entity in all_entities if entity.entity_type == "function"),
         "total": len(all_entities),
         "files": len(source_files),
     }

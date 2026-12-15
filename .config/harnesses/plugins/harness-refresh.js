@@ -1,4 +1,4 @@
-// Refresh .harness/code_index on session start and file edits.
+// Refresh .harness/code-index on session start and file edits.
 // Also rebuilds skill vectors when a SKILL.md changed (script self-filters).
 // Debounced: refresh script skips if built < 10 min ago.
 // Auto-loaded from ~/.config/kilo/plugins/ (global, all projects).

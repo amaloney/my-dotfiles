@@ -12,13 +12,13 @@ Handoff: `next: done`.
 
 ## Session Start
 
-Profile check: `test -f .harness/code_index/profile.json && find .harness/code_index/profile.json -mtime -7 | grep -q .`
+Profile check: `test -f .harness/code-index/profile.json && find .harness/code-index/profile.json -mtime -7 | grep -q .`
 Missing/stale → [[rust/recon]].
 
 ## Pre-Generation
 
-Query: `jq '.patterns.config_rs_path, .project.workspace_members' .harness/code_index/profile.json` Search:
-`python3 .harness/code_index/query.py search "<pattern>"` Similar exists → extend.
+Query: `jq '.patterns.config_rs_path, .project.workspace_members' .harness/code-index/profile.json` Search:
+`python3 .harness/code-index/query.py search "<pattern>"` Similar exists → extend.
 
 ## Post-Generation
 

@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Rust project recon profile",
-  "description": "Skeleton emitted by profile.sh from `cargo metadata --no-deps`. profile.sh populates version, language, generated, and project.*; an agent reviews and fills all remaining fields. Write to .harness/code_index/profile.json.",
+  "description": "Skeleton emitted by profile.sh from `cargo metadata --no-deps`. profile.sh populates version, language, generated, and project.*; an agent reviews and fills all remaining fields. Write to .harness/code-index/profile.json.",
   "type": "object",
   "required": ["version", "language", "generated", "project", "structure", "patterns", "testing", "linting"],
   "properties": {

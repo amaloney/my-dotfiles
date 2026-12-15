@@ -11,35 +11,56 @@ Usage:
 """
 
 import argparse
+import atexit
+import contextlib
+import functools
 import json
 import sys
+from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
-try:
-    import chromadb
-    from chromadb.config import Settings
-except ImportError:
-    print(
-        "ChromaDB not installed. Install with: pixi add --feature dev chromadb  (code-index SKILL.md has the full env)"
-    )
-    sys.exit(1)
+from chroma_server import chroma_client, embedding_function
+from chromadb.api.models.Collection import Collection
+from chromadb.api.types import Where
 
 SCRIPT_DIR = Path(__file__).parent
+# One server per process: started on first use, stopped at exit
+SERVER_LIFETIME = contextlib.ExitStack()
+atexit.register(SERVER_LIFETIME.close)
 
 
-def get_collection():
-    """Get the code entities collection."""
+@functools.cache
+def get_collection() -> Collection:
+    """Get the code entities collection.
+
+    Returns:
+        The code_entities collection, served by a private chroma server.
+    """
     db_dir = SCRIPT_DIR / "chroma_db"
     if not db_dir.exists():
         print("Index not found. Run build_index.py first.")
         sys.exit(1)
 
-    client = chromadb.PersistentClient(path=str(db_dir), settings=Settings(anonymized_telemetry=False))
-    return client.get_collection("code_entities")
+    client = SERVER_LIFETIME.enter_context(chroma_client(db_dir))
+    # chromadb types EmbeddingFunction as invariant, so its own Documents-only function is rejected
+    return client.get_collection(
+        "code_entities",
+        embedding_function=embedding_function(),  # pyrefly: ignore[bad-argument-type]
+    )
 
 
-def format_result(metadata: dict, document: str = None, show_code: bool = False) -> str:
-    """Format a single result for display."""
+def format_result(metadata: Mapping[str, Any], document: str | None = None, show_code: bool = False) -> str:
+    """Format a single result for display.
+
+    Args:
+        metadata: Chroma metadata stored by build_index.
+        document: Searchable text; its `code:` section is shown when show_code is set.
+        show_code: Append up to 500 characters of source.
+
+    Returns:
+        Multi-line block with type, name, location, signature, and optional decorators and code.
+    """
     file_rel = Path(metadata["file"]).name
     location = f"{file_rel}:{metadata['line']}"
 
@@ -74,12 +95,20 @@ def search(
     entity_type: str | None = None,
     n_results: int = 5,
     show_code: bool = False,
-):
-    """Semantic search for code entities."""
-    collection = get_collection()
-    where_filter = {"type": entity_type} if entity_type else None
+) -> None:
+    """Print the entities closest to a natural-language query, ranked by relevance.
 
-    results = collection.query(
+    Args:
+        query: Natural-language description of the code sought.
+        entity_type: Restrict to `class`, `method`, or `function`.
+        n_results: Maximum results to print.
+        show_code: Include source snippets.
+    """
+    collection = get_collection()
+    where_filter: Where | None = {"type": entity_type} if entity_type else None
+
+    # include= guarantees these fields, so read the payload untyped instead of narrowing each Optional
+    results: Mapping[str, Any] = collection.query(
         query_texts=[query],
         n_results=n_results,
         where=where_filter,
@@ -92,17 +121,17 @@ def search(
 
     print(f"\nSearch: '{query}'\nFound {len(results['ids'][0])} results:\n")
 
-    for i, (meta, doc, dist) in enumerate(
+    for rank, (meta, doc, dist) in enumerate(
         zip(results["metadatas"][0], results["documents"][0], results["distances"][0], strict=True)
     ):
-        print(f"[{i + 1}] Relevance: {1 - dist:.2f}")
+        print(f"[{rank + 1}] Relevance: {1 - dist:.2f}")
         print(format_result(meta, doc, show_code))
 
 
-def list_classes():
+def list_classes() -> None:
     """List all classes in the index."""
     collection = get_collection()
-    results = collection.get(where={"type": "class"}, include=["metadatas"])
+    results: Mapping[str, Any] = collection.get(where={"type": "class"}, include=["metadatas"])
 
     if not results["ids"]:
         print("No classes found.")
@@ -117,22 +146,27 @@ def list_classes():
 
     for file_name, classes in sorted(by_file.items()):
         print(f"\n{file_name}:")
-        for cls in sorted(classes, key=lambda x: x["line"]):
+        for cls in sorted(classes, key=lambda class_meta: class_meta["line"]):
             decorators = f" ({cls['decorators']})" if cls.get("decorators") else ""
             print(f"  {cls['name']}{decorators} (line {cls['line']})")
 
 
-def list_methods(class_name: str | None = None):
-    """List methods, optionally filtered by class."""
+def list_methods(class_name: str | None = None) -> None:
+    """Print method signatures grouped by class.
+
+    Args:
+        class_name: Only list this class's methods; all methods when None.
+    """
     collection = get_collection()
 
-    where_filter = {"$and": [{"type": "method"}, {"parent_class": class_name}]} if class_name else {"type": "method"}
+    where_filter: Where = (
+        {"$and": [{"type": "method"}, {"parent_class": class_name}]} if class_name else {"type": "method"}
+    )
 
-    results = collection.get(where=where_filter, include=["metadatas"])
+    results: Mapping[str, Any] = collection.get(where=where_filter, include=["metadatas"])
 
     if not results["ids"]:
-        msg = f"No methods found for class {class_name}" if class_name else "No methods found"
-        print(msg)
+        print(f"No methods found for class {class_name}" if class_name else "No methods found")
         return
 
     print(f"\nMethods ({len(results['ids'])}):")
@@ -144,16 +178,16 @@ def list_methods(class_name: str | None = None):
 
     for cls_name, methods in sorted(by_class.items()):
         print(f"\n{cls_name}:")
-        for method in sorted(methods, key=lambda x: x["line"]):
+        for method in sorted(methods, key=lambda method_meta: method_meta["line"]):
             sig = method["signature"].removeprefix("def ").removeprefix("async def ")
             file_name = Path(method["file"]).name
             print(f"  {sig}  [{file_name}:{method['line']}]")
 
 
-def list_functions():
+def list_functions() -> None:
     """List all standalone functions."""
     collection = get_collection()
-    results = collection.get(where={"type": "function"}, include=["metadatas"])
+    results: Mapping[str, Any] = collection.get(where={"type": "function"}, include=["metadatas"])
 
     if not results["ids"]:
         print("No standalone functions found.")
@@ -168,24 +202,28 @@ def list_functions():
 
     for file_name, funcs in sorted(by_file.items()):
         print(f"\n{file_name}:")
-        for func in sorted(funcs, key=lambda x: x["line"]):
+        for func in sorted(funcs, key=lambda function_meta: function_meta["line"]):
             sig = func["signature"].removeprefix("def ").removeprefix("async def ")
             if func["signature"].startswith("async"):
                 sig = "async " + sig
             print(f"  {sig}  (line {func['line']})")
 
 
-def show(name: str):
-    """Show details of a specific entity by name."""
+def show(name: str) -> None:
+    """Print an entity's details with source, falling back to semantic search when no exact name matches.
+
+    Args:
+        name: `name` or `ClassName.method`.
+    """
     collection = get_collection()
 
     if "." in name:
         class_name, method_name = name.split(".", 1)
-        where_filter = {"$and": [{"name": method_name}, {"parent_class": class_name}]}
+        where_filter: Where = {"$and": [{"name": method_name}, {"parent_class": class_name}]}
     else:
         where_filter = {"name": name}
 
-    results = collection.get(where=where_filter, include=["metadatas", "documents"])
+    results: Mapping[str, Any] = collection.get(where=where_filter, include=["metadatas", "documents"])
 
     if not results["ids"]:
         search(name, n_results=3)
@@ -195,23 +233,28 @@ def show(name: str):
         print(format_result(meta, doc, show_code=True))
 
 
-def similar(name: str, n_results: int = 5):
-    """Find entities similar to a named one."""
+def similar(name: str, n_results: int = 5) -> None:
+    """Print entities whose embeddings are nearest the named entity, excluding the entity itself.
+
+    Args:
+        name: `name` or `ClassName.method`.
+        n_results: Maximum neighbours to print.
+    """
     collection = get_collection()
 
     if "." in name:
         class_name, method_name = name.split(".", 1)
-        where_filter = {"$and": [{"name": method_name}, {"parent_class": class_name}]}
+        where_filter: Where = {"$and": [{"name": method_name}, {"parent_class": class_name}]}
     else:
         where_filter = {"name": name}
 
-    target = collection.get(where=where_filter, include=["documents"])
+    target: Mapping[str, Any] = collection.get(where=where_filter, include=["documents"])
 
     if not target["ids"]:
         print(f"Entity not found: {name}")
         return
 
-    results = collection.query(
+    results: Mapping[str, Any] = collection.query(
         query_texts=[target["documents"][0]],
         n_results=n_results + 1,
         include=["metadatas", "distances"],
@@ -234,7 +277,7 @@ def similar(name: str, n_results: int = 5):
             break
 
 
-def stats():
+def stats() -> None:
     """Show index statistics."""
     stats_path = SCRIPT_DIR / "chroma_db" / "stats.json"
 
@@ -251,7 +294,8 @@ def stats():
         print(f"\nTotal indexed entities: {collection.count()}")
 
 
-def main():
+def main() -> None:
+    """Parse the subcommand and dispatch to its query."""
     parser = argparse.ArgumentParser(description="Query the semantic code index")
     subparsers = parser.add_subparsers(dest="command", required=True)
 

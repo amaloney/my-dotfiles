@@ -12,12 +12,12 @@ Bootstrap harness integration for a Rust repo: repo-level instructions + `.harne
 ## When
 
 User asks to set up / onboard / initialize a Rust project for harness-assisted work, or a Rust repo lacks `AGENTS.md` /
-`.harness/code_index/profile.json`.
+`.harness/code-index/profile.json`.
 
 ## Steps
 
 1. Write the repo instructions below to `<repo>/AGENTS.md`. If one exists, merge — never overwrite silently.
-2. Load [[rust/recon]] and run it to generate `.harness/code_index/profile.json`.
+2. Load [[rust/recon]] and run it to generate `.harness/code-index/profile.json`.
 3. Ensure `.harness/` is in the repo's `.gitignore` (generated state, never committed).
 4. Offer the code index: `~/.config/harnesses/skills/code-index/scripts/install.sh <repo>` (indexes `.rs` via
    tree-sitter when available).
@@ -29,18 +29,18 @@ User asks to set up / onboard / initialize a Rust project for harness-assisted w
 
 ## Session Start
 
-1. Check `.harness/code_index/profile.json` exists and fresh (<7 days)
+1. Check `.harness/code-index/profile.json` exists and fresh (<7 days)
 2. If missing/stale → run rust/recon to generate profile
 3. Load the rust orchestrator skill
 4. Read `README.md` and `TODO.md` (if exists) for context
 
 ```bash
-test -f .harness/code_index/profile.json && \
-  find .harness/code_index/profile.json -mtime -7 | grep -q . && \
+test -f .harness/code-index/profile.json && \
+  find .harness/code-index/profile.json -mtime -7 | grep -q . && \
   echo "CURRENT" || echo "NEEDS UPDATE"
 ```
 
-## Profile (code_index/profile.json)
+## Profile (code-index/profile.json)
 
 All skills read this instead of scanning. Contains:
 
@@ -51,7 +51,7 @@ All skills read this instead of scanning. Contains:
 - `patterns.error_crate` — thiserror | anyhow | both
 
 ```bash
-jq '.project.type, .project.rust_version' .harness/code_index/profile.json
+jq '.project.type, .project.rust_version' .harness/code-index/profile.json
 ```
 
 ## Rust Workflow
