@@ -82,13 +82,40 @@ keywords:
 """
 
 
+NODE_DEEP = """---
+name: alpha/one/deep
+description: Deep alpha node - polishes assembled widgets
+---
+
+# Deep
+
+| #   | Rule |
+| --- | ---- |
+| DE1 | Polish after assembly |
+"""
+
+NODE_LEAF = """---
+name: alpha/gap/leaf
+description: Leaf under a directory without its own SKILL.md
+---
+
+# Leaf
+
+| #   | Rule |
+| --- | ---- |
+| LE1 | Leaf rule |
+"""
+
+
 @pytest.fixture
 def skills_dir(tmp_path: Path) -> Path:
-    """Two concepts and two alpha nodes, enough to exercise dedup, links, and ranking."""
+    """Two concepts, alpha nodes at three depths, and a leaf whose parent directory has no SKILL.md."""
     skill_texts = {
         "alpha": CONCEPT_SKILL,
         "alpha/one": NODE_ONE,
         "alpha/two": NODE_TWO,
+        "alpha/one/deep": NODE_DEEP,
+        "alpha/gap/leaf": NODE_LEAF,
         "beta": BETA_SKILL,
         "gamma": "---\nname: gamma\ndescription: gamma\n---\n",
     }
@@ -159,6 +186,35 @@ def test_top_level_node_prints_axioms_only(skills_dir: Path, capsys: pytest.Capt
     assert "ON1" not in output
 
 
+def test_deep_node_briefs_every_ancestor_as_concept(skills_dir: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """A third-level node inherits its parent node's rules as axioms, not only the top concept's."""
+    assert brief.brief(["alpha/one/deep"], skills_dir) == 0
+    output = capsys.readouterr().out
+    concept_lines = [line for line in output.splitlines() if line.startswith("concept:")]
+    assert concept_lines == [f"concept: {skills_dir}/alpha/SKILL.md", f"concept: {skills_dir}/alpha/one/SKILL.md"]
+    axioms = output.split("axioms:")[1].split("node rules")[0]
+    assert "AL1" in axioms and "ON1" in axioms
+    assert "DE1" in output.split("node rules")[1]
+
+
+def test_ancestor_briefed_as_node_stays_out_of_axioms(skills_dir: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """A node the subagent reads in full lists its rules once, as node rules."""
+    assert brief.brief(["alpha/one", "alpha/one/deep"], skills_dir) == 0
+    output = capsys.readouterr().out
+    assert f"concept: {skills_dir}/alpha/one/SKILL.md" not in output
+    assert output.count(f"concept: {skills_dir}/alpha/SKILL.md") == 1
+    assert output.count("ON1") == 1
+    assert "ON1" in output.split("node rules")[1]
+
+
+def test_ancestor_without_skill_file_is_skipped(skills_dir: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Directories that only group nodes carry no axioms to print."""
+    assert brief.brief(["alpha/gap/leaf"], skills_dir) == 0
+    output = capsys.readouterr().out
+    concept_lines = [line for line in output.splitlines() if line.startswith("concept:")]
+    assert concept_lines == [f"concept: {skills_dir}/alpha/SKILL.md"]
+
+
 def test_unknown_node_exits_one(skills_dir: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """A typo must fail loudly rather than produce an empty brief."""
     assert brief.brief(["alpha/missing"], skills_dir) == 1
@@ -177,9 +233,11 @@ def test_prime_lists_top_level_with_nodes_under_concept(skills_dir: Path, capsys
     """Nodes appear only under their concept, never as candidates."""
     assert brief.prime("widget factory assembles", 3, skills_dir) == 0
     lines = capsys.readouterr().out.splitlines()
-    assert lines[:3] == [
+    assert lines[:5] == [
         "alpha: The alpha concept - widgets built from gizmos",
+        "  alpha/gap/leaf: Leaf under a directory without its own SKILL.md",
         "  alpha/one: First alpha node - assembles widgets",
+        "  alpha/one/deep: Deep alpha node - polishes assembled widgets",
         "  alpha/two: Second alpha node - paints widgets",
     ]
     assert not any(line.startswith("alpha/") for line in lines)

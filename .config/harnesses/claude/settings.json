@@ -24,7 +24,6 @@
       "Read(./infra)",
       "Read(./notes/**/*)",
       "Read(./.secrets/**/*)",
-      "Read(./.git/**/*)",
       "Read(./.env)",
       "Read(./.env.*)",
       "Read(./.mydev)",
@@ -180,7 +179,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "$HOME/.config/harnesses/scripts/crun python $HOME/.config/harnesses/skills/polars/scripts/polars_gates.py --event edit",
+            "command": "$HOME/.config/harnesses/scripts/crun python $HOME/.config/harnesses/skills/code/python/polars/scripts/polars_gates.py --event edit",
             "timeout": 30
           }
         ]

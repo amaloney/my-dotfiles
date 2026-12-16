@@ -49,12 +49,12 @@ Handoff edges (`next:`) form a DAG. Reference links (`[[...]]`) transfer no cont
 <!-- prettier-ignore-start -->
 | Rank | Stage | Skills |
 | --- | --- | --- |
-| 0 | route | `python`, `rust`, `windows`, `conda` |
-| 1 | diagnose/plan | `debugging`, `planning`, `research`, `code-index`, `python/repo-init`, `python/pixi-migration-reference`, `python/modern-tooling`, `rust/recon`, `rust/repo-init`, `rust/tooling` |
-| 2 | create | `python/naming`, `python/structure`, `python/security`, `rust/style`, `rust/types`, `rust/naming`, `rust/structure`, `rust/errors`, `rust/org`, `rust/security`, `test-driven-development`, `bash-shell`, `artifacts`, `accessibility`, `windows/*`, `conda/*` |
-| 3 | audit | `bug`, `ast-check` |
-| 4 | hygiene | `code-hygiene`, `discouraged-patterns`, `rust/violations` |
-| 5 | test | `python/testing`, `python/test-gen`, `python/conftest`, `python/mocking`, `python/property-testing`, `python/async-testing`, `rust/testing`, `rust/test-gen`, `rust/property-testing`, `windows/dotnet-testing`, `build-watch-fix` |
+| 0 | route | `code`, `code/python`, `code/rust`, `code/windows`, `conda` |
+| 1 | diagnose/plan | `code/debugging`, `planning`, `research`, `code-index`, `code/python/repo-init`, `code/python/pixi-pyproject`, `code/python/modern-tooling`, `code/rust/recon`, `code/rust/repo-init`, `code/rust/tooling` |
+| 2 | create | `code/python/naming`, `code/python/structure`, `code/python/security`, `code/python/polars`, `code/rust/style`, `code/rust/types`, `code/rust/naming`, `code/rust/structure`, `code/rust/errors`, `code/rust/org`, `code/rust/security`, `code/security`, `code/test-driven-development`, `code/bash-shell`, `code/cpp`, `artifacts`, `accessibility`, `code/windows/*`, `conda/*` |
+| 3 | audit | `code/bug`, `code/ast-check` |
+| 4 | hygiene | `code/hygiene`, `code/discouraged-patterns`, `code/rust/violations` |
+| 5 | test | `code/python/testing`, `code/python/test-gen`, `code/python/conftest`, `code/python/mocking`, `code/python/property-testing`, `code/python/async-testing`, `code/rust/testing`, `code/rust/test-gen`, `code/rust/property-testing`, `code/windows/dotnet-testing`, `code/build-watch-fix`, `code/cli-verification` |
 | 6 | verify/ship | `verify`, `git-commit` |
 <!-- prettier-ignore-end -->
 

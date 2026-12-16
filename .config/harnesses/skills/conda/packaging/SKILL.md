@@ -10,7 +10,7 @@ Handoff: `next: done`.
 
 **Concept.** A conda package is correct when its recipe declares exactly what it links and imports. Its pins come from
 the ecosystem's run_exports, not from hand-tuning. This node narrows [[conda]] to building packages with conda-build,
-and every [[conda]] axiom (CO1–CO7) still binds. Build failures in a loop go to [[build-watch-fix]].
+and every [[conda]] axiom (CO1–CO7) still binds. Build failures in a loop go to [[code/build-watch-fix]].
 
 ## Recipe Skeleton
 

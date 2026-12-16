@@ -338,7 +338,16 @@ def brief(nodes: list[str], skills_dir: Path = SKILLS_DIR) -> int:
             print(f"error: unknown skill '{node}'", file=sys.stderr)
             return 1
     unique_nodes = list(dict.fromkeys(nodes))
-    concepts = list(dict.fromkeys(node.split("/")[0] for node in unique_nodes))
+    # depth runs through the node itself so a bare concept stays its own concept; a nested node briefed directly
+    # is read in full, so it is dropped here to keep its rules from printing twice
+    concepts = list(
+        dict.fromkeys(
+            ancestor
+            for node in unique_nodes
+            for ancestor in ("/".join(node.split("/")[:depth]) for depth in range(1, node.count("/") + 2))
+            if (skills_dir / ancestor / "SKILL.md").is_file() and not ("/" in ancestor and ancestor in unique_nodes)
+        )
+    )
     node_texts = {node: (skills_dir / node / "SKILL.md").read_text(encoding="utf-8") for node in unique_nodes}
 
     for node in unique_nodes:

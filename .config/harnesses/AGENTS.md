@@ -19,20 +19,13 @@ agents do not load it.
 - Complexity built from complexity is bad; complexity that emerges from individually simple parts (steps, rules, ideas,
   functions, skills) is fine. Keep each part simple on its own and let complexity live only in how parts compose; when a
   part grows complex, split it before building on it. Procedure: `skill-authoring`
-- Debug first, fix second — one print statement > blind fix attempts
+- Code rules (debug first, extend before adding, names and comments for humans, ad-hoc code as a file, complete scripts
+  for the user, every entry point × every state, failing test first, evidence before claims): `code` axioms CD1–CD9
 - User names an approach ("orchestrate", "fan-out") → execute it; no silent shortcuts
-- Same action, different entry points → same result; test every entry point × every state
-- Stale comments worse than none — update or remove on every change
 - Never start a bash command with a comment
-- Comments: short "why" only, never "what"; no comment is the default
-- Scripts handed to the user: complete files, never fragments or diffs
-- Ad-hoc code: write it to `.harness/scripts/<task>.py` with the Write tool, then run the file; never inline
-  (`python -c`)
 - Fetched web resources (webpages, articles, docs): capture via chat-provenance `save_source.py` into
   `.harness/research/` before relying on the content
 - Verification (reviews, tests, plans): assume wrong, hunt; approval is failure. Not for research/generation.
-- Code for humans — meaningful names, "why" comments, intentional structure
-- Descriptive loop variables (`for contact in contacts`), not single letters or cryptic abbreviations
 - For Python environments, dependency management, and Python task execution, use
   `~/.config/harnesses/scripts/crun <cmd>` (e.g., `~/.config/harnesses/scripts/crun pytest`). Never use
   `conda run -n ...`, `conda activate`, or the global conda — a PreToolUse guard blocks these. If a project has
@@ -57,33 +50,24 @@ Output style, banned phrases: `writing/chat` (via `writing`). Abbreviation and c
 
 Legend: O = orchestrator, L = leaf, S = stage
 
-| Domain          | Skill                     | Type | Notes                                |
-| --------------- | ------------------------- | ---- | ------------------------------------ |
-| Python          | `python`                  | O    | registry in skill                    |
-| Rust            | `rust`                    | O    | registry in skill                    |
-| Windows         | `windows`                 | O    | powershell, batch, dotnet-testing    |
-| Conda           | `conda`                   | O    | envs, project-init, packaging, tools |
-| Python analysis | `ast-check`               | L    | AST analysis; Rust via clippy        |
-| Debugging       | `debugging`               | L    | 6-phase; refs in references/         |
-| Writing code    | `test-driven-development` | L    | red-green-refactor                   |
-| Planning        | `planning`                | L    | plans before code                    |
-| Bash            | `bash-shell`              | L    | tool search, scratch files           |
-| Context         | `token-efficiency`        | L    | compression, budgets, caching        |
-| Artifacts       | `artifacts`               | L    | images, mermaid                      |
-| Markdown        | (hook: prettier)          | -    | auto-format on edit                  |
-| Code search     | `code-index`              | L    | semantic search; run before new code |
-| Data analysis   | `polars`                  | L    | speed/memory gates; DuckDB decision  |
-| Research        | `research`                | L    | papers, notes, sources               |
-| Writing         | `writing`                 | O    | all text for people; nodes in skill  |
-| Trust bounds    | `trust-boundaries`        | L    | secrets/devices crossing isolation   |
-| Skill authoring | `skill-authoring`         | L    | one job; concept → rule → example    |
-| Accessibility   | `accessibility`           | L    | a11y                                 |
-| Verification    | `verify`                  | L    | verify claims                        |
-| Build failures  | `build-watch-fix`         | L    | build-fix loop                       |
-| Commits         | `git-commit`              | L    | staging, attribution                 |
-| Code hygiene    | `code-hygiene`            | S    | after bug, before pytest             |
-| AI code smells  | `discouraged-patterns`    | S    | RLHF noise, single-use abstractions  |
-| CLI flags       | `cli-verification`        | S    | verify flags before completion       |
+<!-- prettier-ignore-start -->
+| Domain | Skill | Type | Notes |
+| --- | --- | --- | --- |
+| Code | `code` | O | languages, debug, test, review, security, build |
+| Conda | `conda` | O | envs, project-init, packaging, tools |
+| Planning | `planning` | L | plans before code |
+| Context | `token-efficiency` | L | compression, budgets, caching |
+| Artifacts | `artifacts` | L | images, mermaid |
+| Markdown | (hook: prettier) | - | auto-format on edit |
+| Code search | `code-index` | L | semantic search; run before new code |
+| Research | `research` | L | papers, notes, sources |
+| Writing | `writing` | O | all text for people; nodes in skill |
+| Trust bounds | `trust-boundaries` | L | secrets/devices crossing isolation |
+| Skill authoring | `skill-authoring` | L | one job; concept → rule → example |
+| Accessibility | `accessibility` | L | a11y |
+| Verification | `verify` | L | verify claims |
+| Commits | `git-commit` | L | staging, attribution |
+<!-- prettier-ignore-end -->
 
 **Artifact routing**: skills declare `extensions:` + `keywords:` in SKILL.md frontmatter. Before write/edit, load
 matching skill if not loaded. No match → proceed. New domains → author skill, never grow this file. Handoff:
@@ -93,9 +77,9 @@ matching skill if not loaded. No match → proceed. New domains → author skill
 
 **Skills** are documentation/procedures loaded into context. They load automatically:
 
-- By file extension: edit `.py` → `python` skill loads
-- By keyword: mention "pytest" → `python/testing` may load
-- By agent decision: debugging task → load `debugging` skill
+- By file extension: edit `.py` → `code` loads and routes to `code/python`
+- By keyword: mention "pytest" → `code` loads and routes to `code/python/testing`
+- By agent decision: debugging task → load `code`, follow it to `code/debugging`
 
 **Agents** (in `agents/`) are for internal delegation — users don't invoke them directly:
 

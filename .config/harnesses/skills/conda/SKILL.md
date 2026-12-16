@@ -72,9 +72,9 @@ Use every row that applies: the constraints of all the matching nodes intersect.
 | Install a package; create, change, lock, export, or auto-activate an environment | [[conda/environments]]                                        |
 | Start a new conda project in the current directory                               | [[conda/project-init]]                                        |
 | Write or fix a recipe, pin dependencies, build a package                         | [[conda/packaging]]                                           |
-| A build fails repeatedly                                                         | [[build-watch-fix]] (outside this concept; linked)            |
+| A build fails repeatedly                                                         | [[code/build-watch-fix]] (outside this concept; linked)            |
 | Vendor login, upload, audit, `conda-lint`, menuinst, constructor                 | [[conda/anaconda-tools]] (held for review; add nothing to it) |
-| Python code itself, not its environment                                          | [[python]] (outside this concept; linked)                     |
+| Python code itself, not its environment                                          | [[code/python]] (outside this concept; linked)                     |
 
 ## Regularization
 

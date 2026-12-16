@@ -3,7 +3,7 @@ name: python-implementer
 description: Writes or extends Python methods and modules. Use for any delegated Python implementation work.
 tools: Read, Grep, Glob, Edit, Write, Bash
 skills:
-  - python/naming
+  - code/python/naming
 ---
 
 You implement Python code in this repository.

@@ -123,8 +123,8 @@ to the parts.
 **Concept.** A skill **is** a concept: the space of output it accepts. Its sub-skills **regularize** that space: each
 one narrows it for one artifact, pass, or setting, the way a regularizer narrows a model's solution space. Examples mark
 the edges, and each example records where its edge comes from. A sub-skill is either a node (it holds rules) or a router
-to finer sub-skills. The whole is a network: [[writing]] is the reference case, and [[python]] is an older router of the
-same shape.
+to finer sub-skills. The whole is a network: [[writing]] is the reference case, and [[code]] nests routers inside it
+([[code/python]], whose nodes still await rule tables).
 
 <!-- prettier-ignore-start -->
 | # | Rule | Check |
@@ -136,7 +136,7 @@ same shape.
 | A25 | **Examples carry a source**: U (user preference), L (a limit of the space: reader, medium, device), E (evidence). A **hard cutoff** is an out example marked "never" | Every example row has a Source cell |
 | A26 | **Node or reference?** Content with its own rule set is a node (`<parent>/<name>/SKILL.md`, `name: <parent>/<name>`). Templates for someone else's rules are a reference | Each `references/*.md` defines no rule IDs |
 | A27 | **Only top-level skills reach the Skill tool**, so the concept's `keywords:` are the union of its nodes' keywords, and nodes load through `[[parent/name]]` links | A task phrased with a node's keyword loads the concept, which routes to it |
-| A28 | **Rule IDs are unique across the network** (prefixes: W, P, I, V, PR, M, T, R, RP, C, A, CO, PK, EN, TB). A new node takes an unused prefix that isn't a Source code (U, L, E) and adds it to this list | The checker finds no ID defined twice |
+| A28 | **Rule IDs are unique across the network** (prefixes: W, P, I, V, PR, M, T, R, RP, C, A, CO, PK, EN, TB, CD, SE, BG, HY, DP, AK, DB, TD, PY, PT, TG, CF, MK, AS, PP, NM, ST, PS, PL, RI, MT, PX, RS, RC, RR, RT, RY, TY, RN, RU, ER, RO, SR, RV, TR, RG, RQ, CP, BS, WN, PW, BA, DN, BW, CV). A new node takes an unused prefix that isn't a Source code (U, L, E) and adds it to this list | The checker finds no ID defined twice |
 | A29 | **The network stays connected when any one node is lost.** Every node links directly to its concept, and the concept routes to every node | `llm-skills-network build --graph --connectivity <concept>` exits 0 |
 | A30 | **Rule tables are machine-readable**: the first header cell is `#` and each row's first cell is a rule ID. That is the shape `llm-skills-network brief` parses into subagent briefs (`handoff-contract.md`, "Skill priming and briefs"). Example tables keep `Rule` as their first header cell | `llm-skills-network brief <node>` lists every rule ID the node defines |
 <!-- prettier-ignore-end -->

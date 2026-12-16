@@ -4,7 +4,7 @@
 
 import { readFile } from "node:fs/promises";
 
-const GATES = `${process.env.HOME}/.config/harnesses/skills/polars/scripts/polars_gates.py`;
+const GATES = `${process.env.HOME}/.config/harnesses/skills/code/python/polars/scripts/polars_gates.py`;
 const CRUN = `${process.env.HOME}/.config/harnesses/scripts/crun`;
 const EDIT_TOOLS = new Set(["edit", "write", "multiedit"]);
 const MARKER = "[polars-gates]";

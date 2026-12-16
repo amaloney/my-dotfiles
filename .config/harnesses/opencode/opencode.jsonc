@@ -8,7 +8,7 @@
   "permission": {
     "bash": {
       ".config/harnesses/skills/code-index/scripts/harness-refresh.sh *": "allow",
-      ".config/harnesses/skills/debugging/scripts/find-polluter.sh *": "allow",
+      ".config/harnesses/skills/code/debugging/scripts/find-polluter.sh *": "allow",
       ".config/harnesses/scripts/check-pronouns.sh *": "allow",
       "bash *": "allow",
       "chmod *": "allow",

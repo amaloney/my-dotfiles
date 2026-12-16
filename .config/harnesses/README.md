@@ -244,38 +244,40 @@ mkdir -p "$KILO_CONFIG_DIR"
 
 ## Content ownership (single owner; others link)
 
-| Content                                       | Owner                                                             |
-| --------------------------------------------- | ----------------------------------------------------------------- |
-| Python bug patterns + shared detection        | `skills/debugging/references/python.md`                           |
-| Rust bug patterns + debug tooling             | `skills/debugging/references/rust.md`                             |
-| Security patterns (vulns, insecure defaults)  | `skills/python/security`                                          |
-| Rust security patterns (unsafe, supply chain) | `skills/rust/security`                                            |
-| Hygiene rules (types, naming, structure)      | `skills/python/{types,naming,structure}`                          |
-| Rust hygiene rules (types, naming, structure) | `skills/rust/{types,naming,structure}`                            |
-| Rust lint selection (ast-check → clippy)      | `skills/ast-check/references/rust-clippy.md`                      |
-| Edge/IO patterns                              | `skills/bug`                                                      |
-| Code-index tooling, flywheel + graph theory   | `skills/code-index/scripts/` (Rust extraction: `extract_rust.py`) |
-| Python repo bootstrap                         | `skills/python/repo-init`                                         |
-| Rust repo bootstrap                           | `skills/rust/repo-init`                                           |
-| Polars performance/memory rules, DuckDB gate  | `skills/polars`                                                   |
-| Conda concept: axioms CO1–CO7, routing, map   | `skills/conda`                                                    |
-| Conda environments, lockfiles, direnv         | `skills/conda/environments`                                       |
-| Conda project scaffold (script + templates)   | `skills/conda/project-init` (templates: `conda/`)                 |
-| Conda recipes, pin policy PK1–PK6             | `skills/conda/packaging`                                          |
-| Vendor conda tooling (held for review)        | `skills/conda/anaconda-tools`                                     |
-| Writing concept: axioms W1–W9, routing, map   | `skills/writing`                                                  |
-| Audience block (incl. `limits`)               | `skills/writing/audience`                                         |
-| Sentence patterns, linter, scoring            | `skills/writing/prose` (linter: `skills/writing/scripts/`)        |
-| Document shape: conclusion first, titles      | `skills/writing/structure`                                        |
-| Agent replies: output style, banned phrases   | `skills/writing/chat`                                             |
-| Reports: sourcing, verdicts, md + PDF         | `skills/writing/report`                                           |
-| Hands-on steps, recovery                      | `skills/writing/instructions` (+ `visuals`, `print`)              |
-| README screenshots, image links, form tables  | `skills/writing/readme`                                           |
-| Software messages (dialogs, errors, CLI)      | `skills/writing/ui-messages`                                      |
-| Persona reader tests                          | `skills/writing/reader-test`                                      |
-| Trust boundaries (secrets crossing isolation) | `skills/trust-boundaries`                                         |
-| Skill authoring, hierarchy, concept → rule    | `skills/skill-authoring`                                          |
-| Context management, compression               | `skills/token-efficiency`                                         |
+| Content                                              | Owner                                                             |
+| ---------------------------------------------------- | ----------------------------------------------------------------- |
+| Python bug patterns + shared detection               | `skills/code/debugging/references/python.md`                      |
+| Rust bug patterns + debug tooling                    | `skills/code/debugging/references/rust.md`                        |
+| Code axioms (CD1–CD9), routing for all coding skills | `skills/code/SKILL.md`                                            |
+| Cross-language security rules (SE1–SE10)             | `skills/code/security`                                            |
+| Python security patterns (vulns, detection)          | `skills/code/python/security`                                     |
+| Rust security patterns (unsafe, supply chain)        | `skills/code/rust/security`                                       |
+| Python hygiene rules (naming, structure)             | `skills/code/python/{naming,structure}`                           |
+| Rust hygiene rules (types, naming, structure)        | `skills/code/rust/{types,naming,structure}`                       |
+| Rust lint selection (ast-check → clippy)             | `skills/code/ast-check/references/rust-clippy.md`                 |
+| Edge/IO patterns                                     | `skills/code/bug`                                                 |
+| Code-index tooling, flywheel + graph theory          | `skills/code-index/scripts/` (Rust extraction: `extract_rust.py`) |
+| Python repo bootstrap                                | `skills/code/python/repo-init`                                    |
+| Rust repo bootstrap                                  | `skills/code/rust/repo-init`                                      |
+| Polars performance/memory rules, DuckDB gate         | `skills/code/python/polars`                                       |
+| Conda concept: axioms CO1–CO7, routing, map          | `skills/conda`                                                    |
+| Conda environments, lockfiles, direnv                | `skills/conda/environments`                                       |
+| Conda project scaffold (script + templates)          | `skills/conda/project-init` (templates: `conda/`)                 |
+| Conda recipes, pin policy PK1–PK6                    | `skills/conda/packaging`                                          |
+| Vendor conda tooling (held for review)               | `skills/conda/anaconda-tools`                                     |
+| Writing concept: axioms W1–W9, routing, map          | `skills/writing`                                                  |
+| Audience block (incl. `limits`)                      | `skills/writing/audience`                                         |
+| Sentence patterns, linter, scoring                   | `skills/writing/prose` (linter: `skills/writing/scripts/`)        |
+| Document shape: conclusion first, titles             | `skills/writing/structure`                                        |
+| Agent replies: output style, banned phrases          | `skills/writing/chat`                                             |
+| Reports: sourcing, verdicts, md + PDF                | `skills/writing/report`                                           |
+| Hands-on steps, recovery                             | `skills/writing/instructions` (+ `visuals`, `print`)              |
+| README screenshots, image links, form tables         | `skills/writing/readme`                                           |
+| Software messages (dialogs, errors, CLI)             | `skills/writing/ui-messages`                                      |
+| Persona reader tests                                 | `skills/writing/reader-test`                                      |
+| Trust boundaries (secrets crossing isolation)        | `skills/trust-boundaries`                                         |
+| Skill authoring, hierarchy, concept → rule           | `skills/skill-authoring`                                          |
+| Context management, compression                      | `skills/token-efficiency`                                         |
 
 ## Per-harness duplication
 
