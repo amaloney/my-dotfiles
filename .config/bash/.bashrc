@@ -1,136 +1,112 @@
 # ======================================================================================================================
 # ~/.bashrc
 # ======================================================================================================================
-# Environment and PATH come first so non-interactive shells (`bash -lc`, IDEs) still get them; everything after the
-# interactive guard is for interactive shells only.
+# Shared by macOS and Linux. A setting that only works on one of them goes in .bashrc-darwin or .bashrc-linux.
+# Environment and PATH come first so non-interactive shells (`bash -lc`, IDEs) get them too.
 
-# shared bash functions (append_path/prepend_path are needed by ~/.bashrc-local and the PATH section)
-[[ -f ~/.bashrc-functions ]] &&
+# defines append_path and prepend_path, used below and in the OS files
+[[ -r ~/.bashrc-functions ]] &&
     source ~/.bashrc-functions
 
-# Claude Code privacy/credential-scrub settings; resolved next to the real (symlinked) .bashrc
-BASH_CONFIG_DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
-[[ -f $BASH_CONFIG_DIR/claude-code-privacy.sh ]] &&
-    source "$BASH_CONFIG_DIR/claude-code-privacy.sh"
-unset BASH_CONFIG_DIR
+# Set on macOS too, because install.sh links configs into ~/.config there. Values already set (e.g. by direnv) win.
+# XDG_DATA_DIRS and XDG_CONFIG_DIRS are left to the system so flatpak/snap entries survive. User folders such as
+# Desktop and Downloads belong in ~/.config/user-dirs.dirs.
+export XDG_CACHE_HOME=${XDG_CACHE_HOME:-$HOME/.cache}
+export XDG_CONFIG_HOME=${XDG_CONFIG_HOME:-$HOME/.config}
+export XDG_DATA_HOME=${XDG_DATA_HOME:-$HOME/.local/share}
+export XDG_STATE_HOME=${XDG_STATE_HOME:-$HOME/.local/state}
 
-# readline configuration
-export INPUTRC=$HOME/.inputrc
+# ~/.bashrc is a symlink; the files sourced here sit next to the real one. macOS before 12.3 has no `readlink -f`.
+# A relative result is ignored: it would source files from whatever folder the shell starts in.
+BASH_CONFIG_DIR="$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || readlink "${BASH_SOURCE[0]}" 2>/dev/null)"
+BASH_CONFIG_DIR="${BASH_CONFIG_DIR%/*}"
+BASH_OS_CONFIG=""
+if [[ $BASH_CONFIG_DIR == /* ]]; then
+    [[ -r $BASH_CONFIG_DIR/claude-code-privacy.sh ]] &&
+        source "$BASH_CONFIG_DIR/claude-code-privacy.sh"
 
-# pager and editor environment variables
-export EDITOR=nvim
-export MANPAGER="nvim +Man!"
-export PAGER=less
-export VISUAL=nvim
+    case $OSTYPE in
+    darwin*) BASH_OS_CONFIG=$BASH_CONFIG_DIR/.bashrc-darwin ;;
+    linux*) BASH_OS_CONFIG=$BASH_CONFIG_DIR/.bashrc-linux ;;
+    esac
+    [[ -r $BASH_OS_CONFIG ]] &&
+        source "$BASH_OS_CONFIG"
+fi
+unset BASH_CONFIG_DIR BASH_OS_CONFIG
 
-# prevent conda from modifying prompt (let starship handle it)
-export CONDA_CHANGEPS1=false
-
-# PATH updates
-CARGO_HOME=$HOME/.cargo
-LOCAL_HOME=$HOME/.local
-MINICONDA=$HOME/miniconda3
-GEM_HOME=""
+# after the OS file, so a Homebrew ruby is found
+append_path "$HOME/.cargo/bin"
+append_path "$HOME/.local/bin"
 if command -v ruby &>/dev/null; then
-    GEM_HOME="$(ruby -e 'puts Gem.user_dir')"
+    GEM_USER_DIR="$(ruby -e 'puts Gem.user_dir' 2>/dev/null)"
+    [[ -n $GEM_USER_DIR ]] &&
+        append_path "$GEM_USER_DIR/bin"
+    unset GEM_USER_DIR
 fi
-
-# macOS
-if [[ $OSTYPE == darwin* ]]; then
-    # turn off brew analytics
-    export HOMEBREW_NO_ANALYTICS=1
-
-    # choose the shell from brew
-    export SHELL=/opt/homebrew/bin/bash
-
-    # Make ls more sane
-    export LSCOLORS=GxFxCxDxBxegedabagaced
-
-    # flags
-    export CPPFLAGS="-I/opt/homebrew/include"
-    export LDFLAGS="-L/opt/homebrew/lib"
-
-    # PATH
-    HOMEBREW=/opt/homebrew
-    prepend_path "$HOMEBREW/bin:$HOMEBREW/sbin"
-    PERL="/opt/homebrew/Cellar/perl/5.42.2"
-    prepend_path "$PERL/bin"
-fi
-
-# Linux
-if [[ $OSTYPE == linux* ]]; then
-    # PATH
-    # TEX_HOME=/usr/local/texlive/2025/bin/x86_64-linux
-    # append_path $TEX_HOME
-
-    # XDG_DATA_DIRS/XDG_CONFIG_DIRS are left to the system so flatpak/snap entries survive; user folders such as
-    # Desktop and Downloads belong in ~/.config/user-dirs.dirs.
-    export SHELL=/usr/bin/bash
-    export XDG_CACHE_HOME=$HOME/.cache
-    export XDG_CONFIG_HOME=$HOME/.config
-    export XDG_DATA_HOME=$HOME/.local/share
-    export XDG_STATE_HOME=$HOME/.local/state
-fi
-
-append_path "$CARGO_HOME"/bin
-append_path "$LOCAL_HOME"/bin
-[[ -n $GEM_HOME ]] &&
-    append_path "$GEM_HOME"/bin
 export PATH
+
+# pointing INPUTRC at a missing file would hide the system-wide /etc/inputrc
+[[ -r ~/.inputrc ]] &&
+    export INPUTRC=$HOME/.inputrc
+
+if command -v nvim &>/dev/null; then
+    export EDITOR=nvim
+    export MANPAGER="nvim +Man!"
+else
+    export EDITOR=vi
+fi
+export PAGER=less
+export VISUAL=$EDITOR
+
+# explicit because eza's default folder differs on macOS
+export EZA_CONFIG_DIR=$XDG_CONFIG_HOME/eza
 
 # stop here for non-interactive shells (scp, rsync, `ssh host cmd`): no output, no slow init
 [[ $- != *i* ]] && return
 
-# local machine bash preferences
-[[ -f ~/.bashrc-local ]] &&
+# settings for this machine only, not in the repo
+[[ -r ~/.bashrc-local ]] &&
     source ~/.bashrc-local
 
-# conda functions
-[[ -f ~/useful-conda-functions ]] &&
+[[ -r ~/useful-conda-functions ]] &&
     source ~/useful-conda-functions
 
-# bash completion(s)
-[[ $OSTYPE == darwin* && -r /opt/homebrew/etc/profile.d/bash_completion.sh ]] &&
-    source /opt/homebrew/etc/profile.d/bash_completion.sh
-# git
-[[ -f /usr/share/bash-completion/completions/git ]] &&
-    source /usr/share/bash-completion/completions/git
-[[ -f /usr/share/git/completion/git-prompt.sh ]] &&
-    source /usr/share/git/completion/git-prompt.sh
-
-# bash alias(es)
-[[ -f ~/.bash-aliases ]] &&
+[[ -r ~/.bash-aliases ]] &&
     source ~/.bash-aliases
 
-# bash history
+# exported so a nested `bash --norc` does not cut the history file down to its default 500 lines
 export HISTCONTROL=ignoreboth:erasedups
 export HISTFILE=~/.bash_history
-export HISTFILESIZE=-1
-export HISTSIZE=-1
+if ((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] >= 403)); then
+    export HISTFILESIZE=-1
+    export HISTSIZE=-1
+else
+    # -1 means unlimited only from bash 4.3; macOS ships 3.2
+    export HISTFILESIZE=1000000
+    export HISTSIZE=1000000
+fi
 export HISTTIMEFORMAT="%F %T "
 # history is unlimited, so keep commands that inline credentials out of it
 export HISTIGNORE='*PASSWORD=*:*PASSWD=*:*TOKEN=*:*SECRET=*:*_KEY=*:*password=*:*token=*:*[Bb]earer *'
 shopt -s histappend
 
-# check the window size after each command and, if necessary, update the values of LINES and COLUMNS.
+# update LINES and COLUMNS after each command, in case the window was resized
 shopt -s checkwinsize
 
-# conda
+MINICONDA=$HOME/miniconda3
 if __conda_setup="$("$MINICONDA/bin/conda" shell.bash hook 2>/dev/null)"; then
     eval "$__conda_setup"
-elif [[ -f $MINICONDA/etc/profile.d/conda.sh ]]; then
+elif [[ -r $MINICONDA/etc/profile.d/conda.sh ]]; then
     source "$MINICONDA/etc/profile.d/conda.sh"
-else
+elif [[ -d $MINICONDA/bin ]]; then
     prepend_path "$MINICONDA/bin"
 fi
 unset __conda_setup
 
-# direnv
 if command -v direnv &>/dev/null; then
     eval "$(direnv hook bash)"
 fi
 
-# start starship
 if command -v starship &>/dev/null; then
     export STARSHIP_CONFIG=$HOME/.config/starship.toml
     eval "$(starship init bash)"

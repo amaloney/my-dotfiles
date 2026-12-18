@@ -1,0 +1,44 @@
+# vim: set filetype=bash:
+# ======================================================================================================================
+# .bashrc-darwin
+# ======================================================================================================================
+# Settings that only work on macOS, sourced by ~/.bashrc. The Linux counterpart is .bashrc-linux.
+
+# Homebrew lives in /opt/homebrew on Apple silicon and /usr/local on Intel
+if [[ -z ${HOMEBREW_PREFIX:-} ]]; then
+    if [[ -x /opt/homebrew/bin/brew ]]; then
+        HOMEBREW_PREFIX=/opt/homebrew
+    elif [[ -x /usr/local/bin/brew ]]; then
+        HOMEBREW_PREFIX=/usr/local
+    fi
+fi
+
+if [[ -d ${HOMEBREW_PREFIX:-} ]]; then
+    export HOMEBREW_PREFIX
+
+    export HOMEBREW_NO_ANALYTICS=1
+
+    # macOS's own bash is 3.2
+    [[ -x $HOMEBREW_PREFIX/bin/bash ]] &&
+        export SHELL=$HOMEBREW_PREFIX/bin/bash
+
+    # let compilers find Homebrew's headers and libraries
+    export CPPFLAGS="-I$HOMEBREW_PREFIX/include"
+    export LDFLAGS="-L$HOMEBREW_PREFIX/lib"
+
+    # opt/perl follows the installed version; a Cellar path breaks on upgrade
+    prepend_path "$HOMEBREW_PREFIX/sbin"
+    prepend_path "$HOMEBREW_PREFIX/bin"
+    [[ -d $HOMEBREW_PREFIX/opt/perl/bin ]] &&
+        prepend_path "$HOMEBREW_PREFIX/opt/perl/bin"
+fi
+
+# interactive shells only from here on
+[[ $- != *i* ]] && return
+
+[[ -r ${HOMEBREW_PREFIX:-}/etc/profile.d/bash_completion.sh ]] &&
+    source "$HOMEBREW_PREFIX/etc/profile.d/bash_completion.sh"
+
+# fallback for BSD ls; ~/.bash-aliases switches to eza if it is installed
+export LSCOLORS=GxFxCxDxBxegedabagaced
+alias ls='ls -G'

@@ -1,6 +1,16 @@
 # ============================================================================
 # PowerShell Profile
 # ============================================================================
+# Mirrors the bash setup in .config/bash (.bashrc and .bash-aliases), so change both together.
+
+# Claude Code privacy settings, copied from .config/bash/claude-code-privacy.sh, which explains each one
+$env:DISABLE_TELEMETRY = "1"
+$env:DISABLE_ERROR_REPORTING = "1"
+$env:DO_NOT_TRACK = "1"
+$env:CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY = "1"
+$env:DISABLE_FEEDBACK_COMMAND = "1"
+$env:CLAUDE_CODE_SEND_FEEDBACK = "0"
+$env:CLAUDE_CODE_SUBPROCESS_ENV_SCRUB = "1"
 
 # PSReadLine - history search with arrow keys (like bash .inputrc)
 Set-PSReadLineOption -EditMode Emacs
@@ -8,29 +18,49 @@ Set-PSReadLineOption -HistorySearchCursorMovesToEnd
 Set-PSReadLineKeyHandler -Key UpArrow -Function HistorySearchBackward
 Set-PSReadLineKeyHandler -Key DownArrow -Function HistorySearchForward
 
-# History settings
+# Bash history is unlimited; PSReadLine needs a number. It limits what can be recalled, not the history file.
 Set-PSReadLineOption -HistoryNoDuplicates
-Set-PSReadLineOption -MaximumHistoryCount 10000
+Set-PSReadLineOption -MaximumHistoryCount 100000
 
-# Editor
-$env:EDITOR = "nvim"
-$env:VISUAL = "nvim"
+if (Get-Command nvim -ErrorAction SilentlyContinue) {
+    $env:EDITOR = "nvim"
+    $env:VISUAL = "nvim"
+    Set-Alias -Name vim -Value nvim
+    Set-Alias -Name vi -Value nvim
+}
+if (Get-Command less -ErrorAction SilentlyContinue) {
+    $env:PAGER = "less"
+    Set-Alias -Name more -Value less
+}
 
 # Prevent conda from modifying prompt (let starship handle it)
 $env:CONDA_CHANGEPS1 = "false"
 
-# Aliases
-Set-Alias -Name vim -Value nvim
-Set-Alias -Name vi -Value nvim
-
-# eza (if installed)
+# Same flags as .bash-aliases
 if (Get-Command eza -ErrorAction SilentlyContinue) {
     $env:EZA_CONFIG_DIR = "$env:APPDATA\eza"
     Remove-Item Alias:ls -ErrorAction SilentlyContinue
-    function ls { eza --icons=auto @args }
-    function ll { eza -la --icons=auto @args }
-    function la { eza -a --icons=auto @args }
-    function lt { eza --tree --icons=auto @args }
+    function ls { eza --almost-all --icons --group-directories-first --git -G @args }
+    function ll { ls '-1' @args }
+    function la { ls '-lha' @args }
+    function tree { eza --tree --level 2 @args }
+    Set-Alias -Name lt -Value tree
+}
+
+# Open yazi, then change to the folder it was in on exit
+if (Get-Command yazi -ErrorAction SilentlyContinue) {
+    function y {
+        $tmp = [System.IO.Path]::GetTempFileName()
+        try {
+            yazi @args "--cwd-file=$tmp"
+            $cwd = Get-Content -LiteralPath $tmp -Encoding UTF8
+            if ($cwd -and $cwd -ne $PWD.ProviderPath) {
+                Set-Location -LiteralPath $cwd
+            }
+        } finally {
+            Remove-Item -LiteralPath $tmp -ErrorAction SilentlyContinue
+        }
+    }
 }
 
 # Activate pixi in current shell (preserves readline, unlike `pixi shell`)

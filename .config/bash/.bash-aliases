@@ -1,12 +1,28 @@
+# vim: set filetype=bash:
 # ======================================================================================================================
-# ~/.bash_aliases
+# ~/.bash-aliases
 # ======================================================================================================================
+# Aliases for macOS and Linux. The PowerShell profile (.config/powershell) repeats most of them: change both together.
+# An alias that only works on one OS goes in .bashrc-darwin or .bashrc-linux.
+
 # single quotes: $PAGER is read when the alias runs, not when this file is sourced
 alias more='$PAGER'
-alias ls='eza --almost-all --icons --group-directories-first --git -G'
+
+if command -v nvim &>/dev/null; then
+    alias vi=nvim
+    alias vim=nvim
+fi
+
+# without eza, ls keeps the alias from the OS file
+if command -v eza &>/dev/null; then
+    alias ls='eza --almost-all --icons --group-directories-first --git -G'
+    alias tree='eza --tree --level 2'
+    alias lt=tree
+fi
 alias ll='ls -1'
 alias la='ls -lha'
-alias tree='eza --tree --level 2'
+
 alias grep="grep --color=auto --ignore-case"
-alias diff='diff --color=auto'
-alias ip='ip -color=auto'
+# older macOS diff has no --color
+diff --color=auto /dev/null /dev/null &>/dev/null &&
+    alias diff='diff --color=auto'

@@ -1,0 +1,25 @@
+# vim: set filetype=bash:
+# ======================================================================================================================
+# .bashrc-linux
+# ======================================================================================================================
+# Settings that only work on Linux, sourced by ~/.bashrc. The macOS counterpart is .bashrc-darwin.
+
+[[ -x /usr/bin/bash ]] &&
+    export SHELL=/usr/bin/bash
+
+# Uncomment for a TeX Live installed outside the package manager
+# append_path /usr/local/texlive/2025/bin/x86_64-linux
+
+# interactive shells only from here on
+[[ $- != *i* ]] && return
+
+[[ -r /usr/share/bash-completion/completions/git ]] &&
+    source /usr/share/bash-completion/completions/git
+[[ -r /usr/share/git/completion/git-prompt.sh ]] &&
+    source /usr/share/git/completion/git-prompt.sh
+
+# fallback for GNU ls; ~/.bash-aliases switches to eza if it is installed
+alias ls='ls --color=auto'
+
+# macOS has no ip command
+alias ip='ip -color=auto'

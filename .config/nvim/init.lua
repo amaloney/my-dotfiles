@@ -145,7 +145,4 @@ vim.api.nvim_set_hl(0, "DiffChange", { bg = "#2a2a3a", fg = "NONE" })
 vim.api.nvim_set_hl(0, "DiffText", { bg = "#4a4a5a", fg = "NONE", bold = true })
 vim.api.nvim_set_hl(0, "BlinkCmpSignatureHelpActiveParameter", { link = "CursorLine" })
 
--- Register batch parser for .bat/.cmd files and markdown injections
-vim.treesitter.language.register("batch", { "dosbatch", "bat", "cmd" })
-
 vim.opt.foldenable = false

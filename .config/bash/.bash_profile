@@ -1,6 +1,6 @@
 # ======================================================================================================================
 # ~/.bash_profile
 # ======================================================================================================================
-# conda and direnv are initialised in ~/.bashrc so non-login interactive shells get them too.
+# conda and direnv are initialized in ~/.bashrc so non-login interactive shells get them too.
 [[ -f ~/.bashrc ]] &&
     source ~/.bashrc
