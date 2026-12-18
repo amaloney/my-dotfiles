@@ -18,6 +18,11 @@ if [[ -d ${HOMEBREW_PREFIX:-} ]]; then
 
     export HOMEBREW_NO_ANALYTICS=1
 
+    # Refuse downloads that fall back to HTTP, and casks without a checksum. If one you trust fails, override it once:
+    # `env -u HOMEBREW_NO_INSECURE_REDIRECT brew ...` or `HOMEBREW_CASK_OPTS= brew ...`
+    export HOMEBREW_NO_INSECURE_REDIRECT=1
+    export HOMEBREW_CASK_OPTS="--require-sha"
+
     # macOS's own bash is 3.2
     [[ -x $HOMEBREW_PREFIX/bin/bash ]] &&
         export SHELL=$HOMEBREW_PREFIX/bin/bash

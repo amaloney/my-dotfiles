@@ -1,5 +1,8 @@
 [init]
     defaultBranch = main
+[transfer]
+    # check downloaded objects for corruption; for an old repo that fails: git -c transfer.fsckObjects=false clone ...
+    fsckObjects = true
 [user]
     name = Andy Maloney
     email = amaloney@mailbox.org

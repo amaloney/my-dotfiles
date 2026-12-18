@@ -22,6 +22,21 @@ Set-PSReadLineKeyHandler -Key DownArrow -Function HistorySearchForward
 Set-PSReadLineOption -HistoryNoDuplicates
 Set-PSReadLineOption -MaximumHistoryCount 100000
 
+# Keep commands that inline credentials out of history, like HISTIGNORE in .bashrc. Setting a handler replaces
+# PSReadLine's own filter (password, token, secret...), so call that too; old versions don't offer it.
+$hasDefaultHistoryFilter = $null -ne [Microsoft.PowerShell.PSConsoleReadLine].GetMethod("GetDefaultAddToHistoryOption")
+Set-PSReadLineOption -AddToHistoryHandler {
+    param([string]$line)
+    # assignments, except from a prompt or a command such as Get-Secret
+    if ($line -match '(pass(wd|word|phrase)?|_key|apikey)\s*=(?!\s*(Read-Host|Get-))') { return $false }
+    # login headers, user:password@host in a URL, and curl's login option
+    if ($line -match 'bearer |authorization|//[^/\s]*@|curl.*\s(-u|--user\s)') { return $false }
+    if ($hasDefaultHistoryFilter) {
+        return [Microsoft.PowerShell.PSConsoleReadLine]::GetDefaultAddToHistoryOption($line)
+    }
+    return $line -notmatch 'password|asplaintext|token|apikey|secret'
+}
+
 if (Get-Command nvim -ErrorAction SilentlyContinue) {
     $env:EDITOR = "nvim"
     $env:VISUAL = "nvim"

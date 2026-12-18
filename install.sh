@@ -274,6 +274,11 @@ install_user_configs() {
     # Copied: each machine adds its own channels and auth to ~/.condarc
     copy_file "$DOTFILES/.config/conda/.condarc" "$HOME/.condarc"
 
+    echo "${CYAN}:: ~/.config/git/config${NORMAL}";
+    # Copied: without a ~/.gitconfig, `git config --global` writes here, and a link would put that in the repo.
+    # ~/.gitconfig is left alone; git reads both, and it wins where they differ.
+    copy_file "$DOTFILES/.config/git/config" "$HOME/.config/git/config"
+
     # Keeps every repo's .harness/ out of git status
     echo "${CYAN}:: ~/.gitignore${NORMAL}";
     symlink "$DOTFILES/.config/git/ignore" "$HOME/.config/git/ignore"

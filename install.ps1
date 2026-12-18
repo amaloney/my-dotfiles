@@ -148,6 +148,36 @@ function New-Junction {
     }
 }
 
+# Copy (not link) a file whose installed copy may diverge locally. A copy that differs is only replaced with -Force.
+function Copy-ConfigFile {
+    param(
+        [string]$Source,
+        [string]$Destination
+    )
+
+    if (-not (Test-Path $Source)) {
+        Write-Host "   ERROR: Source not found: $Source" -ForegroundColor Red
+        return
+    }
+    if (Test-Path $Destination) {
+        if ((Get-FileHash $Source).Hash -eq (Get-FileHash $Destination).Hash) {
+            Write-Skip "$Destination already up to date"
+            return
+        }
+        if (-not $Force) {
+            Write-Skip "$Destination exists (use -Force to overwrite)"
+            return
+        }
+    }
+    if ($DryRun) {
+        Write-Host "   Would copy: $Source -> $Destination" -ForegroundColor Gray
+        return
+    }
+    New-Item -ItemType Directory -Path (Split-Path -Parent $Destination) -Force | Out-Null
+    Copy-Item $Source $Destination -Force
+    Write-Done "Copied to $Destination"
+}
+
 # Check admin for system-wide or admin-user install
 if ($System -and -not (Test-IsAdmin)) {
     Write-Host "Error: -System requires admin privileges. Run PowerShell as Administrator." -ForegroundColor Red
@@ -426,6 +456,10 @@ if (-not (Test-Path $condaSource)) {
         }
     }
 }
+
+# %USERPROFILE%\.gitconfig is left alone; git reads both files, and .gitconfig wins where they differ
+Write-Status "Git Config"
+Copy-ConfigFile -Source "$dotfiles\.config\git\config" -Destination "$env:USERPROFILE\.config\git\config"
 
 # Claude Code config (junctions to %USERPROFILE%\.claude)
 # Source: .config/harnesses/ (AGENTS.md, skills/, scripts/, agents/, README.md)

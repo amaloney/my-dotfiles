@@ -86,8 +86,13 @@ else
     export HISTSIZE=1000000
 fi
 export HISTTIMEFORMAT="%F %T "
-# history is unlimited, so keep commands that inline credentials out of it
-export HISTIGNORE='*PASSWORD=*:*PASSWD=*:*TOKEN=*:*SECRET=*:*_KEY=*:*password=*:*token=*:*[Bb]earer *'
+# History is unlimited, so keep commands that inline credentials out of it. The PowerShell profile has the same filter.
+# Patterns are separated by `:`, so none can contain one: `*://*` would turn into `*` and drop every command.
+HISTIGNORE='*[Pp][Aa][Ss][Ss]*=*:*[Tt][Oo][Kk][Ee][Nn]*=*:*[Ss][Ee][Cc][Rr][Ee][Tt]*=*:*_[Kk][Ee][Yy]=*'
+HISTIGNORE+=':*--*password *:*--*token *:*--*secret *:*[Bb]earer *:*[Aa]uthorization*'
+# user:password@host in a URL, and curl's login option
+HISTIGNORE+=':*//*@*:*curl* -u*:*curl* --user *'
+export HISTIGNORE
 shopt -s histappend
 
 # update LINES and COLUMNS after each command, in case the window was resized
