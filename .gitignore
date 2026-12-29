@@ -10,3 +10,14 @@ __pycache__
 
 # Chroma server log for skill vectors (chroma_server.py writes it beside vectors/)
 .config/harnesses/chroma.log
+/harnesses/chroma.log
+
+# Private notes about the home network; never in the repo
+/home-lab/
+
+# Written by tools, not by hand: Claude's skill sync, and install.sh's copy of agents/ in Kilo's format
+/harnesses/skills/synced/
+/harnesses/kilo/agents/
+
+# Third-party extension, installed separately
+/config/linux/local/share/nautilus-python/extensions/nautilus_my_computer/

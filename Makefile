@@ -15,7 +15,9 @@ export CONDARC := $(CURDIR)/.condarc
 
 # Shared code-index services: rootless Podman containers run as systemd user units (Quadlet); settings in embedding.env
 # Unit templates and embedding.env ship as the package's resources, so the pins match the client that reads them
-CODE_INDEX_SERVICES := $(CURDIR)/packages/code-index/src/code_index/resources
+# code-index is a separate repo, cloned beside this one; override with `make CODE_INDEX_REPO=<path> ...`
+CODE_INDEX_REPO ?= $(abspath $(CURDIR)/../code-index)
+CODE_INDEX_SERVICES := $(CODE_INDEX_REPO)/src/code_index/resources
 CODE_INDEX_UNITS := code-index-chroma code-index-embed code-index-rerank
 CODE_INDEX_DATA := $(CURDIR)/.harness/code-index/chroma_db
 EMBED_CACHE := $(HOME)/.cache/code-index/tei
@@ -23,7 +25,7 @@ EMBED_CACHE := $(HOME)/.cache/code-index/tei
 CODE_INDEX_CHANNEL := $(CURDIR)/.conda/conda-bld
 
 .PHONY: help env lock sync update clean code-index-package code-index-models code-index-install code-index-up \
-	code-index-down code-index-status code-index-logs
+	code-index-down code-index-status code-index-logs code-index-repo
 .DEFAULT_GOAL := help
 
 help:
@@ -103,17 +105,22 @@ update:
 clean:
 	rm -rf $(PREFIX)
 
+code-index-repo:
+	@test -f $(CODE_INDEX_REPO)/conda.recipe/meta.yaml || { \
+		echo "code-index repo not found at $(CODE_INDEX_REPO)."; \
+		echo "Clone it there, or run: make CODE_INDEX_REPO=<path> <target>"; exit 1; }
+
 # Separate from env, so a failed package build or install leaves the environment as it was. A rebuilt environment
 # starts without code-index: run this again after `make env`
-code-index-package:
-	$(HOME)/.config/harnesses/scripts/crun conda-build packages/code-index/conda.recipe --croot $(CODE_INDEX_CHANNEL)
+code-index-package: code-index-repo
+	$(HOME)/.config/harnesses/scripts/crun conda-build $(CODE_INDEX_REPO)/conda.recipe --croot $(CODE_INDEX_CHANNEL)
 	$(HOME)/.config/harnesses/scripts/crun conda install --yes --force-reinstall --prefix $(PREFIX) \
 		"file://$(CODE_INDEX_CHANNEL)::code-index"
 
 # Fetched here, not by TEI on first start: TEI downloads silently and the services only report "not answering"
-code-index-models:
+code-index-models: code-index-repo
 	@mkdir -p $(EMBED_CACHE)
-	$(HOME)/.config/harnesses/scripts/crun python $(CURDIR)/.config/harnesses/scripts/download_code_index_models.py \
+	$(HOME)/.config/harnesses/scripts/crun python $(HOME)/.config/harnesses/scripts/download_code_index_models.py \
 		--cache-dir $(EMBED_CACHE) --env $(CODE_INDEX_SERVICES)/embedding.env
 
 # Renders the package's unit templates with embedding.env and the paths above; run it again after changing embedding.env

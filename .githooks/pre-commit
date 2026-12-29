@@ -8,9 +8,10 @@
 set -o errexit -o nounset -o pipefail
 
 root="$(git rev-parse --show-toplevel)"
-conf="$root/etc/nas-mounts.conf"
+conf="$root/config/linux/etc/nas-mounts.conf"
+[[ -f "$conf" ]] || conf="$root/etc/nas-mounts.conf"
 extra="$(git rev-parse --git-path info/private-strings)"
-private_files=(etc/nas-mounts.conf etc/fstab etc/borgmatic/passphrase)
+private_files=({config/linux/,}etc/{nas-mounts.conf,fstab,borgmatic/passphrase})
 
 red=$'\e[31m' reset=$'\e[0m'
 [[ -t 2 ]] || red='' reset=''
