@@ -3,7 +3,7 @@
 Claude-specific pieces of the harness setup.
 
 Shared architecture: [../README.md](../README.md) · Skill authoring: [../skills/README.md](../skills/README.md) ·
-Code-index theory + CLI: [../../../packages/code-index/README.md](../../../packages/code-index/README.md)
+Code-index theory + CLI: `README.md` in the separate `code-index` repo
 
 ## Files
 
@@ -12,8 +12,9 @@ Code-index theory + CLI: [../../../packages/code-index/README.md](../../../packa
 
 ## Hooks (settings.json)
 
-- `SessionStart` + `PostToolUse(Edit|Write)`: `code-index-refresh.sh` runs `code-index refresh` when due — keeps the repo's `.harness/code-index/` fresh. Kilo
-  achieves the same via `../plugins/harness-refresh.js`; both exist by design (different mechanism per harness).
+- `SessionStart` + `PostToolUse(Edit|Write)`: `code-index-refresh.sh` runs `code-index refresh` when due — keeps the
+  repo's `.harness/code-index/` fresh. Kilo achieves the same via `../plugins/harness-refresh.js`; both exist by design
+  (different mechanism per harness).
 - `MessageDisplay`: `check-pronouns.sh`.
 - `SessionEnd` + `SessionStart`: `plan-archive.sh` — plan mode writes to `<repo>/.harness/plans/.claude/`
   (`plansDirectory`); the hook files each plan as `.harness/plans/<YYYY-MM-DD>/<name>.md` when the session ends. The

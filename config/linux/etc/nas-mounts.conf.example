@@ -1,5 +1,5 @@
 # NAS mounts: every site-specific value lives here, nowhere else.
-# Copy to etc/nas-mounts.conf (git-ignored), fill in, then: sudo bash install.sh --system --skip-tools
+# Copy to config/linux/etc/nas-mounts.conf (git-ignored), fill in, then: sudo bash install.sh --system --skip-tools
 # Installed to /etc/nas-mounts.conf (root:root 644). Read by:
 #   /etc/NetworkManager/dispatcher.d/50-nas-mounts  (and nas-mounts-watch.service)
 #   /usr/local/bin/nas-mount

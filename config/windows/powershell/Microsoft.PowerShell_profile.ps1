@@ -1,9 +1,9 @@
 # ============================================================================
 # PowerShell Profile
 # ============================================================================
-# Mirrors the bash setup in .config/bash (.bashrc and .bash-aliases), so change both together.
+# Mirrors the bash setup in config/shared/bash (.bashrc and .bash-aliases), so change both together.
 
-# Claude Code privacy settings, copied from .config/bash/claude-code-privacy.sh, which explains each one
+# Claude Code privacy settings, copied from config/shared/bash/claude-code-privacy.sh, which explains each one
 $env:DISABLE_TELEMETRY = "1"
 $env:DISABLE_ERROR_REPORTING = "1"
 $env:DO_NOT_TRACK = "1"

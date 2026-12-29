@@ -16,7 +16,7 @@ DAY_SECONDS = 24 * 60 * 60
 def dotfiles(tmp_path: Path) -> Path:
     """A dotfiles checkout holding the script and a stand-in `code-index` that records its arguments."""
     root = tmp_path / "dotfiles"
-    scripts = root / ".config" / "harnesses" / "scripts"
+    scripts = root / "harnesses" / "scripts"
     scripts.mkdir(parents=True)
     shutil.copy2(SCRIPT, scripts)
     command = root / ".conda" / "dev" / "bin" / "code-index"
@@ -46,7 +46,7 @@ def run_hook(dotfiles: Path, folder: Path, *arguments: str) -> subprocess.Comple
     Returns:
         The finished process.
     """
-    script = dotfiles / ".config" / "harnesses" / "scripts" / SCRIPT.name
+    script = dotfiles / "harnesses" / "scripts" / SCRIPT.name
     return subprocess.run([str(script), *arguments], cwd=folder, capture_output=True, text=True, check=False)  # noqa: S603
 
 

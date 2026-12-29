@@ -24,7 +24,7 @@ WIDE_TABLE_CHARS = 175
 
 MARKDOWN_SUFFIXES = {".md", ".markdown"}
 
-# Same flags as conform.nvim in .config/nvim/lua/plugins/code/formatting.lua, so
+# Same flags as conform.nvim in config/shared/nvim/lua/plugins/code/formatting.lua, so
 # the hook and the editor agree.
 PRETTIER_ARGS = ["--single-quote=false", "--print-width=120", "--prose-wrap=always"]
 

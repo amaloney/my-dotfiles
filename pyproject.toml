@@ -63,13 +63,13 @@ addopts = ["-ra", "--strict-markers", "--strict-config"]
 python-version = "3.11"
 project-includes = ["src/**/*.py", "tests/**/*.py"]
 # harness scripts import llm_skills_network from here (added to sys.path at runtime)
-search-path = [".", ".config/harnesses/scripts", ".config/harnesses/skills/code-index/scripts"]
+search-path = [".", "harnesses/scripts", "harnesses/skills/code-index/scripts"]
 
 [tool.pyrefly.overrides]
 "tests/**" = { ignore_errors = ["*"] }
 
 # One Chroma collection per folder; repos without this table get a single code_entities collection
 [tool.code-index.collections]
-harnesses = ".config/harnesses"
-home-lab = ".config/home-lab"
-nvim = ".config/nvim"
+harnesses = "harnesses"
+home-lab = "home-lab"
+config = "config"

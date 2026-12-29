@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Refuse commits that would publish private site values or private files.
 # Values blocked (case-insensitive, anywhere in an added line):
-#   - NAS_HOST, HOME_CONNECTIONS and PRIVATE_STRINGS from etc/nas-mounts.conf (git-ignored)
+#   - NAS_HOST, HOME_CONNECTIONS and PRIVATE_STRINGS from config/linux/etc/nas-mounts.conf (git-ignored)
 #   - this machine's hostname
 #   - one string per line in .git/info/private-strings (optional; never pushed)
 # Enabled by install.sh (git config core.hooksPath .githooks). Bypass at your own risk: git commit --no-verify
@@ -9,9 +9,8 @@ set -o errexit -o nounset -o pipefail
 
 root="$(git rev-parse --show-toplevel)"
 conf="$root/config/linux/etc/nas-mounts.conf"
-[[ -f "$conf" ]] || conf="$root/etc/nas-mounts.conf"
 extra="$(git rev-parse --git-path info/private-strings)"
-private_files=({config/linux/,}etc/{nas-mounts.conf,fstab,borgmatic/passphrase})
+private_files=(config/linux/etc/{nas-mounts.conf,fstab,borgmatic/passphrase})
 
 red=$'\e[31m' reset=$'\e[0m'
 [[ -t 2 ]] || red='' reset=''
@@ -54,7 +53,7 @@ if ((${#patterns[@]})); then
         for value in "${patterns[@]}"; do
             if grep --quiet --ignore-case --fixed-strings -- "$value" <<<"$added"; then
                 # Say which value without echoing the whole line
-                block "$file adds a private value (${value:0:3}…, from etc/nas-mounts.conf, hostname or $extra)"
+                block "$file adds a private value (${value:0:3}…, from config/linux/etc/nas-mounts.conf, hostname or $extra)"
                 break
             fi
         done
@@ -62,6 +61,6 @@ if ((${#patterns[@]})); then
 fi
 
 if $blocked; then
-    echo "Move the value into etc/nas-mounts.conf (or another git-ignored file) and use a placeholder." >&2
+    echo "Move the value into config/linux/etc/nas-mounts.conf (or another git-ignored file) and use a placeholder." >&2
     exit 1
 fi

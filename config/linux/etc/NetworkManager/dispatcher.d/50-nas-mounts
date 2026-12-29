@@ -5,7 +5,7 @@
 # (print them with: nas-mount --fstab).
 #
 # Site values (NAS host, home connections, shares) come from /etc/nas-mounts.conf; see
-# etc/nas-mounts.conf.example. Without that file this script does nothing.
+# config/linux/etc/nas-mounts.conf.example. Without that file this script does nothing.
 #
 # Two entry points:
 #   <interface> <action>  NetworkManager connection events: fast path on joining/leaving the home network.
@@ -34,7 +34,7 @@ log() {
 load_conf() {
     local owner mode share mountpoint
     if [[ ! -f "$NAS_CONF" ]]; then
-        log "no $NAS_CONF: nothing to do (template: etc/nas-mounts.conf.example)"
+        log "no $NAS_CONF: nothing to do (template: config/linux/etc/nas-mounts.conf.example)"
         return 1
     fi
     read -r owner mode < <(stat --format='%u %a' "$NAS_CONF")

@@ -6,7 +6,9 @@ set -o errexit -o nounset -o pipefail
 
 DOTFILES="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly DOTFILES
-readonly HARNESSES="$DOTFILES/.config/harnesses"
+readonly SHARED="$DOTFILES/config/shared"
+readonly LINUX="$DOTFILES/config/linux"
+readonly HARNESSES="$DOTFILES/harnesses"
 # Generated from $HARNESSES/agents: Kilo and Claude Code disagree on the frontmatter shape of `tools`
 readonly KILO_AGENTS="$HARNESSES/kilo/agents"
 
@@ -68,7 +70,10 @@ symlink() {
         echo "   ${YELLOW}SKIP: $link already linked correctly${NORMAL}";
         return 0
     fi
-    if [[ -L "$link" || -e "$link" ]]; then
+    # A link into this repo is ours: it follows files that move here, without --force
+    if [[ -L "$link" && "$(readlink "$link")" == "$DOTFILES/"* ]]; then
+        $DRY_RUN || rm -f "$link"
+    elif [[ -L "$link" || -e "$link" ]]; then
         clear_existing "$link" || return 0
     fi
 
@@ -217,7 +222,7 @@ print_banner() {
     echo "${MAGENTA}$heading${NORMAL}"
     echo "${MAGENTA}${heading//?/=}${NORMAL}"
     echo "Source: $DOTFILES"
-    echo "Config: $DOTFILES/.config"
+    echo "Config: $DOTFILES/config"
     echo "Method: Symlinks"
     if $DRY_RUN; then
         echo "${YELLOW}(DRY RUN - no changes will be made)${NORMAL}";
@@ -250,59 +255,72 @@ prompt_overwrite() {
 
 install_app_configs() {
     echo "${CYAN}:: Neovim${NORMAL}";
-    symlink "$DOTFILES/.config/nvim" "$CONFIG_BASE/nvim"
+    symlink "$SHARED/nvim" "$CONFIG_BASE/nvim"
 
     echo "${CYAN}:: yazi${NORMAL}";
-    symlink "$DOTFILES/.config/yazi" "$CONFIG_BASE/yazi"
+    symlink "$SHARED/yazi" "$CONFIG_BASE/yazi"
 
     echo "${CYAN}:: Eza${NORMAL}";
-    symlink "$DOTFILES/.config/eza" "$CONFIG_BASE/eza"
+    symlink "$SHARED/eza" "$CONFIG_BASE/eza"
 
     echo "${CYAN}:: Starship Config${NORMAL}";
-    symlink "$DOTFILES/.config/starship/starship.toml" "$CONFIG_BASE/starship.toml"
+    symlink "$SHARED/starship/starship.toml" "$CONFIG_BASE/starship.toml"
 
     echo "${CYAN}:: Pixi Config${NORMAL}";
-    symlink "$DOTFILES/.config/pixi" "$CONFIG_BASE/pixi"
+    symlink "$SHARED/pixi" "$CONFIG_BASE/pixi"
 
     echo "${CYAN}:: Ruff Config${NORMAL}";
-    symlink "$DOTFILES/.config/ruff" "$CONFIG_BASE/ruff"
+    symlink "$SHARED/ruff" "$CONFIG_BASE/ruff"
+
+    echo "${CYAN}:: Ghostty${NORMAL}";
+    symlink "$SHARED/ghostty" "$CONFIG_BASE/ghostty"
 }
 
 # User only, not system-wide
 install_user_configs() {
     echo "${CYAN}:: ~/.condarc${NORMAL}";
     # Copied: each machine adds its own channels and auth to ~/.condarc
-    copy_file "$DOTFILES/.config/conda/.condarc" "$HOME/.condarc"
+    copy_file "$SHARED/conda/.condarc" "$HOME/.condarc"
 
     echo "${CYAN}:: ~/.config/git/config${NORMAL}";
     # Copied: without a ~/.gitconfig, `git config --global` writes here, and a link would put that in the repo.
     # ~/.gitconfig is left alone; git reads both, and it wins where they differ.
-    copy_file "$DOTFILES/.config/git/config" "$HOME/.config/git/config"
+    copy_file "$SHARED/git/config" "$HOME/.config/git/config"
 
     # Keeps every repo's .harness/ out of git status
     echo "${CYAN}:: ~/.gitignore${NORMAL}";
-    symlink "$DOTFILES/.config/git/ignore" "$HOME/.config/git/ignore"
+    symlink "$SHARED/git/ignore" "$HOME/.config/git/ignore"
 
     echo "${CYAN}:: ~/.bash_profile${NORMAL}";
-    symlink "$DOTFILES/.config/bash/.bash_profile" "$HOME/.bash_profile"
+    symlink "$SHARED/bash/.bash_profile" "$HOME/.bash_profile"
 
     echo "${CYAN}:: ~/.bashrc${NORMAL}";
-    symlink "$DOTFILES/.config/bash/.bashrc" "$HOME/.bashrc"
+    symlink "$SHARED/bash/.bashrc" "$HOME/.bashrc"
+
+    echo "${CYAN}:: ~/.bash_logout${NORMAL}";
+    symlink "$SHARED/bash/.bash_logout" "$HOME/.bash_logout"
 
     echo "${CYAN}:: ~/.bash-aliases${NORMAL}";
-    symlink "$DOTFILES/.config/bash/.bash-aliases" "$HOME/.bash-aliases"
+    symlink "$SHARED/bash/.bash-aliases" "$HOME/.bash-aliases"
 
     echo "${CYAN}:: ~/.bashrc-functions${NORMAL}";
-    symlink "$DOTFILES/.config/bash/.bashrc-functions" "$HOME/.bashrc-functions"
+    symlink "$SHARED/bash/.bashrc-functions" "$HOME/.bashrc-functions"
 
     echo "${CYAN}:: ~/.inputrc${NORMAL}";
-    symlink "$DOTFILES/.config/input/.inputrc" "$HOME/.inputrc"
+    symlink "$SHARED/input/.inputrc" "$HOME/.inputrc"
 
     if ! is_macos; then
         echo "${CYAN}:: ~/.local/bin/display-off, display-wake, display-reapply${NORMAL}";
-        symlink "$DOTFILES/.local/bin/display-off" "$HOME/.local/bin/display-off"
-        symlink "$DOTFILES/.local/bin/display-wake" "$HOME/.local/bin/display-wake"
-        symlink "$DOTFILES/.local/bin/display-reapply" "$HOME/.local/bin/display-reapply"
+        symlink "$LINUX/local/bin/display-off" "$HOME/.local/bin/display-off"
+        symlink "$LINUX/local/bin/display-wake" "$HOME/.local/bin/display-wake"
+        symlink "$LINUX/local/bin/display-reapply" "$HOME/.local/bin/display-reapply"
+
+        echo "${CYAN}:: Nautilus extensions${NORMAL}";
+        symlink "$LINUX/local/share/nautilus-python" "$HOME/.local/share/nautilus-python"
+
+        echo "${CYAN}:: GNOME extension (vim-app-switcher)${NORMAL}";
+        local extension="gnome-shell/extensions/vim-app-switcher@my-dotfiles"
+        symlink "$LINUX/local/share/$extension" "$HOME/.local/share/$extension"
     fi
 }
 
@@ -365,9 +383,6 @@ install_harness_configs() {
     echo "${CYAN}:: Kilo - plugins (shared)${NORMAL}";
     symlink "$HARNESSES/plugins" "$HOME/.config/kilo/plugins"
 
-    echo "${CYAN}:: Git pre-commit hook (skill graph gate)${NORMAL}";
-    symlink "$HARNESSES/scripts/pre-commit" "$DOTFILES/.git/hooks/pre-commit"
-
     # Kilo loads skills from ~/.config/kilo/skills/: link each shared skill in
     echo "${CYAN}:: Kilo - skills (shared)${NORMAL}";
     local skill_dir name
@@ -382,7 +397,7 @@ install_harness_configs() {
     prune_stale_links "$HOME/.claude" "$HOME/.config/kilo" "$HOME/.config/kilo/skills"
 }
 
-# Pre-commit hook that blocks private site values (etc/nas-mounts.conf, hostname) from being committed
+# Pre-commit hook that blocks private site values (config/linux/etc/nas-mounts.conf, hostname) from being committed
 install_git_hooks() {
     echo "${CYAN}:: Git hooks${NORMAL}";
     if [[ "$(git -C "$DOTFILES" config core.hooksPath 2>/dev/null || true)" == ".githooks" ]]; then
@@ -589,21 +604,21 @@ render_template() {
     printf '%s\n' "$rendered"
 }
 
-# NAS mounts + borgmatic backups. Packages and one-time steps: etc/README.md
-# Site values come from etc/nas-mounts.conf (git-ignored; template etc/nas-mounts.conf.example)
+# NAS mounts + borgmatic backups. Packages and one-time steps: config/linux/etc/README.md
+# Site values come from config/linux/etc/nas-mounts.conf (git-ignored; template config/linux/etc/nas-mounts.conf.example)
 install_nas_backup() {
     echo "${CYAN}:: NAS mounts + backups (borgmatic)${NORMAL}";
-    local conf="$DOTFILES/etc/nas-mounts.conf"
+    local conf="$LINUX/etc/nas-mounts.conf"
     if [[ ! -f "$conf" ]]; then
-        echo "   ${YELLOW}MANUAL: create $conf from etc/nas-mounts.conf.example, then run this again (etc/README.md)${NORMAL}";
+        echo "   ${YELLOW}MANUAL: create $conf from config/linux/etc/nas-mounts.conf.example, then run this again (config/linux/etc/README.md)${NORMAL}";
         return 0
     fi
     install_root_file "$conf" /etc/nas-mounts.conf 644
-    install_root_file "$DOTFILES/etc/NetworkManager/dispatcher.d/50-nas-mounts" \
+    install_root_file "$LINUX/etc/NetworkManager/dispatcher.d/50-nas-mounts" \
         /etc/NetworkManager/dispatcher.d/50-nas-mounts 755
-    install_root_file "$DOTFILES/etc/systemd/system/nas-mounts-watch.service" \
+    install_root_file "$LINUX/etc/systemd/system/nas-mounts-watch.service" \
         /etc/systemd/system/nas-mounts-watch.service 644
-    install_root_file "$DOTFILES/usr/local/bin/nas-mount" /usr/local/bin/nas-mount 755
+    install_root_file "$LINUX/usr/local/bin/nas-mount" /usr/local/bin/nas-mount 755
 
     # Subshell: the config only sets variables
     local backup_mount
@@ -611,16 +626,16 @@ install_nas_backup() {
     backup_mount="$(BACKUP_MOUNT="" && source "$conf" && printf '%s' "$BACKUP_MOUNT")"
     if [[ -n "$backup_mount" ]]; then
         local rendered_config rendered_service
-        rendered_config="$(render_template "$DOTFILES/etc/borgmatic/config.yaml" "$backup_mount")"
-        rendered_service="$(render_template "$DOTFILES/etc/systemd/system/borgmatic-nas.service" "$backup_mount")"
+        rendered_config="$(render_template "$LINUX/etc/borgmatic/config.yaml" "$backup_mount")"
+        rendered_service="$(render_template "$LINUX/etc/systemd/system/borgmatic-nas.service" "$backup_mount")"
         install_root_file "$rendered_config" /etc/borgmatic/config.yaml 600
         install_root_file "$rendered_service" /etc/systemd/system/borgmatic-nas.service 644
         rm --force "$rendered_config" "$rendered_service"
-        install_root_file "$DOTFILES/etc/systemd/system/borgmatic-nas.timer" \
+        install_root_file "$LINUX/etc/systemd/system/borgmatic-nas.timer" \
             /etc/systemd/system/borgmatic-nas.timer 644
         local helper
         for helper in due.sh run.sh notify.sh; do
-            install_root_file "$DOTFILES/usr/local/lib/borgmatic-nas/$helper" \
+            install_root_file "$LINUX/usr/local/lib/borgmatic-nas/$helper" \
                 "/usr/local/lib/borgmatic-nas/$helper" 755
         done
     else
@@ -657,7 +672,7 @@ install_nas_backup() {
     if [[ -z "$backup_mount" ]]; then
         return 0
     elif [[ ! -f /etc/borgmatic/passphrase ]]; then
-        echo "   ${YELLOW}MANUAL: finish the one-time setup in etc/README.md (NAS squash, passphrase, repository)${NORMAL}";
+        echo "   ${YELLOW}MANUAL: finish the one-time setup in config/linux/etc/README.md (NAS squash, passphrase, repository)${NORMAL}";
     elif $DRY_RUN; then
         echo "   Would run: systemctl start borgmatic-nas.timer";
     else
@@ -665,10 +680,10 @@ install_nas_backup() {
     fi
 }
 
-# HDMI/USB KVM: switching away drops the monitor, so the closed lid would suspend. Stay awake on AC; etc/README.md
+# HDMI/USB KVM: switching away drops the monitor, so the closed lid would suspend. Stay awake on AC; config/linux/etc/README.md
 install_kvm_lid() {
     echo "${CYAN}:: KVM lid switch (logind)${NORMAL}";
-    install_root_file "$DOTFILES/etc/systemd/logind.conf.d/50-kvm-lid.conf" \
+    install_root_file "$LINUX/etc/systemd/logind.conf.d/50-kvm-lid.conf" \
         /etc/systemd/logind.conf.d/50-kvm-lid.conf 644
     # Restarting logind would end the session; HUP reloads its config in place
     echo "   ${YELLOW}MANUAL: apply now with: sudo systemctl kill -s HUP systemd-logind (or reboot)${NORMAL}";

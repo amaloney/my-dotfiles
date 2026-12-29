@@ -109,17 +109,21 @@ function New-Junction {
         }
     }
 
-    if (Test-Path $Link) {
-        $existing = Get-Item $Link -Force
+    # Not Test-Path: it can miss a junction whose target has moved
+    $existing = Get-Item $Link -Force -ErrorAction SilentlyContinue
+    $isOurs = $false
+    if ($existing) {
         if ($existing.LinkType -eq "Junction") {
             $currentTarget = $existing.Target
             if ($currentTarget -eq $Target) {
                 Write-Skip "$Link already linked correctly"
                 return
             }
+            # A junction into this repo is ours: it follows folders that move here, without -Force
+            $isOurs = "$currentTarget".StartsWith("$dotfiles\", [StringComparison]::OrdinalIgnoreCase)
         }
 
-        if ($Force) {
+        if ($Force -or $isOurs) {
             if ($DryRun) {
                 Write-Host "   Would remove: $Link" -ForegroundColor Gray
             } else {
@@ -196,7 +200,7 @@ Write-Host ""
 Write-Host "Dotfiles Installer for Windows" -ForegroundColor Magenta
 Write-Host "===============================" -ForegroundColor Magenta
 Write-Host "Source: $dotfiles"
-Write-Host "Config: $dotfiles\.config"
+Write-Host "Config: $dotfiles\config"
 Write-Host "Method: Directory junctions (no admin required)"
 if ($DryRun) { Write-Host "(DRY RUN - no changes will be made)" -ForegroundColor Yellow }
 if ($Update) { Write-Host "(UPDATE MODE - settings only, no tool installation)" -ForegroundColor Yellow }
@@ -232,7 +236,7 @@ if ($System) {
 
 # Neovim
 Write-Status "Neovim"
-$nvimSource = "$dotfiles\.config\nvim"
+$nvimSource = "$dotfiles\config\shared\nvim"
 if (-not (Test-Path $nvimSource)) {
     Write-Host "   ERROR: Source not found: $nvimSource" -ForegroundColor Red
 } else {
@@ -241,7 +245,7 @@ if (-not (Test-Path $nvimSource)) {
 
 # Yazi file manager
 Write-Status "Yazi"
-$yaziSource = "$dotfiles\.config\yazi"
+$yaziSource = "$dotfiles\config\shared\yazi"
 if (-not (Test-Path $yaziSource)) {
     Write-Host "   ERROR: Source not found: $yaziSource" -ForegroundColor Red
 } else {
@@ -255,7 +259,7 @@ if (-not (Test-Path $yaziSource)) {
 
 # Eza (ls replacement)
 Write-Status "Eza"
-$ezaSource = "$dotfiles\.config\eza"
+$ezaSource = "$dotfiles\config\shared\eza"
 if (-not (Test-Path $ezaSource)) {
     Write-Host "   ERROR: Source not found: $ezaSource" -ForegroundColor Red
 } else {
@@ -265,7 +269,7 @@ if (-not (Test-Path $ezaSource)) {
 # PowerShell profile (copy, since symlinks require admin)
 # Use $PROFILE to get correct path for both Windows PowerShell (5.x) and PowerShell Core (7+)
 Write-Status "PowerShell Profile"
-$psProfileSource = "$dotfiles\.config\powershell\Microsoft.PowerShell_profile.ps1"
+$psProfileSource = "$dotfiles\config\windows\powershell\Microsoft.PowerShell_profile.ps1"
 $psProfilePath = $PROFILE
 $psProfileDir = Split-Path -Parent $psProfilePath
 if (-not (Test-Path $psProfileSource)) {
@@ -305,7 +309,7 @@ if (-not (Test-Path $psProfileSource)) {
 
 # Starship config (copy, since symlinks require admin)
 Write-Status "Starship Config"
-$starshipSource = "$dotfiles\.config\starship\starship.toml"
+$starshipSource = "$dotfiles\config\shared\starship\starship.toml"
 $starshipPath = "$env:USERPROFILE\.config\starship.toml"
 $starshipDir = "$env:USERPROFILE\.config"
 if (-not (Test-Path $starshipSource)) {
@@ -345,7 +349,7 @@ if (-not (Test-Path $starshipSource)) {
 
 # Pixi config (copy to %APPDATA%\pixi)
 Write-Status "Pixi Config"
-$pixiSource = "$dotfiles\.config\pixi\config.toml"
+$pixiSource = "$dotfiles\config\shared\pixi\config.toml"
 $pixiDir = "$env:APPDATA\pixi"
 $pixiPath = "$pixiDir\config.toml"
 if (-not (Test-Path $pixiSource)) {
@@ -385,7 +389,7 @@ if (-not (Test-Path $pixiSource)) {
 
 # psmux config (copy to %USERPROFILE%\.psmux.conf)
 Write-Status "psmux Config"
-$psmuxSource = "$dotfiles\.config\psmux\psmux.conf"
+$psmuxSource = "$dotfiles\config\windows\psmux\psmux.conf"
 $psmuxPath = "$env:USERPROFILE\.psmux.conf"
 if (-not (Test-Path $psmuxSource)) {
     Write-Host "   ERROR: Source not found: $psmuxSource" -ForegroundColor Red
@@ -417,7 +421,7 @@ if (-not (Test-Path $psmuxSource)) {
 
 # Conda config (copy to %USERPROFILE%\.condarc): copied, never linked, because each machine adds its own channels and auth
 Write-Status "Condarc"
-$condaSource = "$dotfiles\.config\conda\.condarc"
+$condaSource = "$dotfiles\config\shared\conda\.condarc"
 $condaPath = "$env:USERPROFILE\.condarc"
 if (-not (Test-Path $condaSource)) {
     Write-Host "   ERROR: Source not found: $condaSource" -ForegroundColor Red
@@ -459,13 +463,13 @@ if (-not (Test-Path $condaSource)) {
 
 # %USERPROFILE%\.gitconfig is left alone; git reads both files, and .gitconfig wins where they differ
 Write-Status "Git Config"
-Copy-ConfigFile -Source "$dotfiles\.config\git\config" -Destination "$env:USERPROFILE\.config\git\config"
+Copy-ConfigFile -Source "$dotfiles\config\shared\git\config" -Destination "$env:USERPROFILE\.config\git\config"
 
 # Claude Code config (junctions to %USERPROFILE%\.claude)
-# Source: .config/harnesses/ (AGENTS.md, skills/, scripts/, agents/, README.md)
-#         .config/harnesses/claude/ (settings.json, keybindings.json)
+# Source: harnesses/ (AGENTS.md, skills/, scripts/, agents/, README.md)
+#         harnesses/claude/ (settings.json, keybindings.json)
 $claudeBase = "$env:USERPROFILE\.claude"
-$harnessBase = "$dotfiles\.config\harnesses"
+$harnessBase = "$dotfiles\harnesses"
 if (-not (Test-Path $claudeBase)) {
     if (-not $DryRun) {
         New-Item -ItemType Directory -Path $claudeBase -Force | Out-Null

@@ -1,7 +1,7 @@
 # borgmatic 2.x — whole-machine backup to the Synology share mounted at @BACKUP_MOUNT@.
 # Template: `sudo bash install.sh --system` fills in the @…@ placeholders (BACKUP_MOUNT from
 # /etc/nas-mounts.conf, and the hostname) and installs the result to /etc/borgmatic/config.yaml (root, 600).
-# The passphrase lives only in /etc/borgmatic/passphrase — never in this repo (see etc/README.md).
+# The passphrase lives only in /etc/borgmatic/passphrase — never in this repo (see config/linux/etc/README.md).
 # Validate after edits: sudo borgmatic config validate
 
 source_directories:

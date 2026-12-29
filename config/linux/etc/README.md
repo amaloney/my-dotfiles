@@ -7,7 +7,7 @@ shares by hand with `nas-mount` ([Other machines](#other-machines)).
 
 ## Site config: the only private file
 
-Everything specific to one home network lives in one file, `etc/nas-mounts.conf` (git-ignored):
+Everything specific to one home network lives in one file, `config/linux/etc/nas-mounts.conf` (git-ignored):
 
 | Setting            | Example                                  | Used for                                                    |
 | ------------------ | ---------------------------------------- | ----------------------------------------------------------- |
@@ -20,7 +20,7 @@ Everything specific to one home network lives in one file, `etc/nas-mounts.conf`
 Create it once from the template, then fill it in:
 
 ```bash
-cp etc/nas-mounts.conf.example etc/nas-mounts.conf
+cp config/linux/etc/nas-mounts.conf.example config/linux/etc/nas-mounts.conf
 nmcli --fields NAME,TYPE connection show      # connection names for HOME_CONNECTIONS
 showmount -e nas.local                        # export paths for SHARES (use your NAS's name)
 ```
@@ -35,24 +35,25 @@ filled in at install time, so the tracked files hold no site values.
 source /etc/nas-mounts.conf
 ```
 
-The private files are `etc/nas-mounts.conf` and `etc/fstab` (this machine's disk UUIDs; template `etc/fstab.example`).
-See [Publishing safely](#publishing-safely) for how they are kept out of git.
+The private files are `config/linux/etc/nas-mounts.conf` and `config/linux/etc/fstab` (this machine's disk UUIDs;
+template `config/linux/etc/fstab.example`). See [Publishing safely](#publishing-safely) for how they are kept out of
+git.
 
 ## Files
 
-| Repo file                                        | Installed to (root-owned copy) | Role                                                                         |
-| ------------------------------------------------ | ------------------------------ | ---------------------------------------------------------------------------- |
-| `etc/nas-mounts.conf` (private)                  | `/etc/nas-mounts.conf`         | Site values: NAS host, home connections, shares, backup share                |
-| `etc/NetworkManager/dispatcher.d/50-nas-mounts`  | same path under `/`            | Mount shares on home connections; stop backup + unmount on `pre-down`        |
-| `etc/systemd/system/nas-mounts-watch.service`    | same path under `/`            | Runs the script with `--watch`: recover from [network drops](#network-drops) |
-| `etc/borgmatic/config.yaml` (template)           | `/etc/borgmatic/config.yaml`   | What to back up, retention, checks, notification hooks                       |
-| `etc/systemd/system/borgmatic-nas.service` (tpl) | same path under `/`            | Runs when the `BACKUP_MOUNT` share mounts                                    |
-| `etc/systemd/system/borgmatic-nas.timer`         | same path under `/`            | Daily attempt for days spent connected without a reconnect                   |
-| `usr/local/lib/borgmatic-nas/due.sh`             | same path under `/`            | Skip if the last success is under 20 h old                                   |
-| `usr/local/lib/borgmatic-nas/run.sh`             | same path under `/`            | Run borgmatic; progress → `/run/borgmatic-nas/status.json`                   |
-| `usr/local/lib/borgmatic-nas/notify.sh`          | same path under `/`            | Desktop notifications to the logged-in user                                  |
-| `usr/local/bin/nas-mount`                        | same path under `/`            | Mount or unmount the shares by hand: `nas-mount [--unmount] [SHARE...]`      |
-| `.githooks/pre-commit`                           | (enabled by `install.sh`)      | Blocks commits that add private values or private files                      |
+| Repo file                                                     | Installed to (root-owned copy) | Role                                                                         |
+| ------------------------------------------------------------- | ------------------------------ | ---------------------------------------------------------------------------- |
+| `config/linux/etc/nas-mounts.conf` (private)                  | `/etc/nas-mounts.conf`         | Site values: NAS host, home connections, shares, backup share                |
+| `config/linux/etc/NetworkManager/dispatcher.d/50-nas-mounts`  | same, from `etc/` or `usr/` on | Mount shares on home connections; stop backup + unmount on `pre-down`        |
+| `config/linux/etc/systemd/system/nas-mounts-watch.service`    | same, from `etc/` or `usr/` on | Runs the script with `--watch`: recover from [network drops](#network-drops) |
+| `config/linux/etc/borgmatic/config.yaml` (template)           | `/etc/borgmatic/config.yaml`   | What to back up, retention, checks, notification hooks                       |
+| `config/linux/etc/systemd/system/borgmatic-nas.service` (tpl) | same, from `etc/` or `usr/` on | Runs when the `BACKUP_MOUNT` share mounts                                    |
+| `config/linux/etc/systemd/system/borgmatic-nas.timer`         | same, from `etc/` or `usr/` on | Daily attempt for days spent connected without a reconnect                   |
+| `config/linux/usr/local/lib/borgmatic-nas/due.sh`             | same, from `etc/` or `usr/` on | Skip if the last success is under 20 h old                                   |
+| `config/linux/usr/local/lib/borgmatic-nas/run.sh`             | same, from `etc/` or `usr/` on | Run borgmatic; progress → `/run/borgmatic-nas/status.json`                   |
+| `config/linux/usr/local/lib/borgmatic-nas/notify.sh`          | same, from `etc/` or `usr/` on | Desktop notifications to the logged-in user                                  |
+| `config/linux/usr/local/bin/nas-mount`                        | same, from `etc/` or `usr/` on | Mount or unmount the shares by hand: `nas-mount [--unmount] [SHARE...]`      |
+| `.githooks/pre-commit`                                        | (enabled by `install.sh`)      | Blocks commits that add private values or private files                      |
 
 Files are copied, never symlinked: root must not run scripts from a user-writable repo.
 
@@ -113,14 +114,14 @@ The laptop mounts the shares through systemd, so each share needs a line in `/et
 config (once; check `/etc/fstab` does not have them already):
 
 ```bash
-bash usr/local/bin/nas-mount --fstab --config etc/nas-mounts.conf | sudo tee -a /etc/fstab
+bash config/linux/usr/local/bin/nas-mount --fstab --config config/linux/etc/nas-mounts.conf | sudo tee -a /etc/fstab
 sudo systemctl daemon-reload
 ```
 
 Then, on the home network:
 
 ```bash
-source etc/nas-mounts.conf
+source config/linux/etc/nas-mounts.conf
 findmnt "$BACKUP_MOUNT" || sudo systemctl start "$(systemd-escape --path --suffix=mount "$BACKUP_MOUNT")"
 sudo touch "$BACKUP_MOUNT/.write-test" && sudo rm "$BACKUP_MOUNT/.write-test"
 ```
@@ -151,8 +152,9 @@ sudo bash install.sh --system --skip-tools
 ```
 
 **You should see:** an `OK` or `SKIP` line for each file in the table at the top, `units enabled`, and then
-`MANUAL: finish the one-time setup in etc/README.md`. That last line is expected at this point: the backup timer starts
-in step 8, once the passphrase and repository exist. Until then the backup service skips itself instead of failing.
+`MANUAL: finish the one-time setup in config/linux/etc/README.md`. That last line is expected at this point: the backup
+timer starts in step 8, once the passphrase and repository exist. Until then the backup service skips itself instead of
+failing.
 
 ### 5. Create the passphrase
 
@@ -170,8 +172,8 @@ manager now.**
 it prints `600 root 45`, continue at step 6. Any other size means the file holds something else (often the exported key,
 about 800 bytes): go to [Reset](#reset-start-from-zero).
 
-`etc/.gitignore` and the pre-commit hook guard `etc/borgmatic/passphrase`, so the file cannot be committed to this repo
-by accident.
+`config/linux/etc/.gitignore` and the pre-commit hook guard `config/linux/etc/borgmatic/passphrase`, so the file cannot
+be committed to this repo by accident.
 
 ### 6. Create the repository
 
@@ -385,10 +387,11 @@ missing from the list, its volume is not mounted on the NAS. Fix these in DSM be
 nas-mount
 ```
 
-Before `install.sh` has installed it, run `sudo bash usr/local/bin/nas-mount --config etc/nas-mounts.conf` from this
-repository. It checks that the NAS answers, clears mounts that failed earlier, mounts every share, and prints why any
-share did not mount. Shares with an `/etc/fstab` line mount through systemd, like the dispatcher does, so mounting the
-backup share also starts the backup service again: if a backup is due, it runs in the background.
+Before `install.sh` has installed it, run
+`sudo bash config/linux/usr/local/bin/nas-mount --config config/linux/etc/nas-mounts.conf` from this repository. It
+checks that the NAS answers, clears mounts that failed earlier, mounts every share, and prints why any share did not
+mount. Shares with an `/etc/fstab` line mount through systemd, like the dispatcher does, so mounting the backup share
+also starts the backup service again: if a backup is due, it runs in the background.
 
 Another way to remount everything is to reconnect to the network (GNOME network menu, or
 `nmcli connection up "<connection name>"`). This runs the dispatcher, which unmounts and then mounts every share.
@@ -426,11 +429,11 @@ Test a restore of one `/etc` file and one `$HOME` file after the first backup.
 ## Other machines
 
 Any Arch Linux machine on the home network can mount the shares by hand. It needs two files from the laptop:
-`usr/local/bin/nas-mount` and the private `etc/nas-mounts.conf` (neither is in git for other machines to clone; the
-config must not be). Copy both over:
+`config/linux/usr/local/bin/nas-mount` and the private `config/linux/etc/nas-mounts.conf` (neither is in git for other
+machines to clone; the config must not be). Copy both over:
 
 ```bash
-scp usr/local/bin/nas-mount etc/nas-mounts.conf othermachine:
+scp config/linux/usr/local/bin/nas-mount config/linux/etc/nas-mounts.conf othermachine:
 ssh -t othermachine 'sudo bash ~/nas-mount --install --config ~/nas-mounts.conf && rm ~/nas-mounts.conf && nas-mount'
 ```
 
@@ -453,8 +456,9 @@ These machines do not get the dispatcher or watcher, so after a network drop run
 
 The repository can be public: the tracked files hold no site values. Three layers keep it that way:
 
-1. **Private files are git-ignored:** `etc/nas-mounts.conf` and `etc/fstab` (`etc/.gitignore`). The borg passphrase is
-   never in the repository at all. Agent plans and chat logs (`.harness/`) are ignored too.
+1. **Private files are git-ignored:** `config/linux/etc/nas-mounts.conf` and `config/linux/etc/fstab`
+   (`config/linux/etc/.gitignore`). The borg passphrase is never in the repository at all. Agent plans and chat logs
+   (`.harness/`) are ignored too.
 2. **Templates instead of values:** the backup unit and borgmatic config hold `@…@` placeholders, filled in by
    `install.sh`. Scripts read `/etc/nas-mounts.conf`.
 3. **The pre-commit hook** (`.githooks/pre-commit`, enabled by `bash install.sh`) refuses a commit that stages a private
@@ -463,7 +467,8 @@ The repository can be public: the tracked files hold no site values. Three layer
    `.git/info/private-strings`, which is never pushed.
 
 Check before the first push: `git config core.hooksPath` prints `.githooks`, and
-`git grep -i -F -f <(source etc/nas-mounts.conf; printf '%s\n' "$NAS_HOST" "${HOME_CONNECTIONS[@]}" "${PRIVATE_STRINGS[@]}" "$(uname -n)")` finds nothing.
+`git grep -i -F -f <(source config/linux/etc/nas-mounts.conf; printf '%s\n' "$NAS_HOST" "${HOME_CONNECTIONS[@]}" "${PRIVATE_STRINGS[@]}" "$(uname -n)")`
+finds nothing.
 
 Not covered by the hook: values in files committed before it was enabled (check with the `git grep` above), and what the
 share names say (photos, movies, …). The design itself is public too: someone who reads this README learns that root on
@@ -484,9 +489,9 @@ Keep `/etc/borgmatic/passphrase` and the exported key for as long as you want th
 
 # KVM lid switch (logind)
 
-| Repo file                                   | Installed to (root-owned copy) | Role                                           |
-| ------------------------------------------- | ------------------------------ | ---------------------------------------------- |
-| `etc/systemd/logind.conf.d/50-kvm-lid.conf` | same path under `/`            | Closed lid on AC: stay awake. Battery: suspend |
+| Repo file                                                | Installed to (root-owned copy) | Role                                           |
+| -------------------------------------------------------- | ------------------------------ | ---------------------------------------------- |
+| `config/linux/etc/systemd/logind.conf.d/50-kvm-lid.conf` | same, from `etc/` or `usr/` on | Closed lid on AC: stay awake. Battery: suspend |
 
 The laptop runs lid-closed behind an HDMI + USB switch. Switching the KVM away drops the monitor's hot-plug signal,
 `gsd-power` releases its lid-switch inhibitor, and logind's default `HandleLidSwitch=suspend` puts the machine into

@@ -22,7 +22,7 @@ mkdir -p "$repo/.harness"
 touch "$attempt"
 
 # The package is installed in the dotfiles environment only, so other repos use it from there, not through crun
-dotfiles=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../../.." && pwd)
+dotfiles=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)
 command="$dotfiles/.conda/dev/bin/code-index"
 if [[ ! -x "$command" ]]; then
     echo "harness: code-index is not installed, index skipped; run: make -C $dotfiles code-index-package"
