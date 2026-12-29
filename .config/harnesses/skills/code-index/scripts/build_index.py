@@ -15,11 +15,19 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from chroma_server import chroma_client, embedding_function
+from build_index_temporal import COMBINED_FACET, FUNCTION_TYPES, load_config, matches_pattern, split_documents
+from chroma_server import (
+    build_lock,
+    chroma_client,
+    collection_metadata,
+    embedding_function,
+    publish_collection,
+    repo_database,
+    staging_collection,
+)
 from extract_rust import EXCLUDE_DIRS_RUST, RUST_AVAILABLE, RUST_INSTALL_HINT, extract_rust
 
 SCRIPT_DIR = Path(__file__).parent
-CONFIG_PATH = SCRIPT_DIR / "index_config.json"
 DEFAULT_CONFIG = {
     "source_patterns": ["**/*.py", "**/*.rs"],
     "exclude_patterns": [
@@ -31,17 +39,6 @@ DEFAULT_CONFIG = {
     "exclude_dirs": sorted(EXCLUDE_DIRS_RUST),
     "collection_name": "code_entities",
 }
-
-
-def load_config() -> dict:
-    """Load configuration from index_config.json.
-
-    Returns:
-        The parsed config file, or DEFAULT_CONFIG when the file is absent.
-    """
-    if CONFIG_PATH.exists():
-        return json.loads(CONFIG_PATH.read_text())
-    return DEFAULT_CONFIG
 
 
 @dataclass
@@ -82,6 +79,16 @@ class CodeEntity:
         """
         key = f"{self.file_path}:{self.name}:{self.line_number}"
         return hashlib.md5(key.encode(), usedforsecurity=False).hexdigest()
+
+    def search_documents(self) -> dict[str, str]:
+        """Choose the entity's documents under the split layout shared with build_index_temporal.
+
+        Returns:
+            Facet mapped to the text embedded for it; one entry per Chroma row.
+        """
+        if self.entity_type in FUNCTION_TYPES:
+            return split_documents(self.entity_type, self.name, self.signature, self.docstring, self.source_code)
+        return {COMBINED_FACET: self.to_searchable_text()}
 
 
 class CodeExtractor(ast.NodeVisitor):
@@ -301,29 +308,16 @@ def extract_entities_from_file(file_path: Path) -> list[CodeEntity]:
         return []
 
 
-def matches_pattern(path: Path, patterns: list[str], root: Path) -> bool:
-    """Check if path matches any of the glob patterns.
+def build_index(project_root: Path, stats_path: Path, config: dict) -> None:
+    """Rebuild the Chroma collection from scratch and write its stats.
 
     Args:
-        path: File to test.
-        patterns: Glob patterns, matched against the root-relative path.
-        root: Directory the patterns are relative to.
-
-    Returns:
-        True when any pattern matches.
-    """
-    rel_path = path.relative_to(root)
-    return any(rel_path.match(pattern) for pattern in patterns)
-
-
-def build_index(project_root: Path, db_dir: Path, config: dict) -> None:
-    """Rebuild the Chroma collection from scratch and write stats.json next to it.
-
-    Args:
-        project_root: Directory scanned for source files.
-        db_dir: Chroma storage directory.
+        project_root: Directory scanned for source files; its repo names the Chroma database.
+        stats_path: Where the entity counts go.
         config: Patterns, excluded dirs, and collection name (see DEFAULT_CONFIG).
     """
+    # Checked before the scan so a stopped or mismatched embedding server fails in seconds
+    embedder = embedding_function()
     print(f"Scanning {project_root}...")
 
     all_entities: list[CodeEntity] = []
@@ -332,7 +326,8 @@ def build_index(project_root: Path, db_dir: Path, config: dict) -> None:
     for pattern in config.get("source_patterns", ["**/*.py"]):
         source_files.extend(project_root.glob(pattern))
 
-    exclude_patterns = config.get("exclude_patterns", [])
+    # This index has no graph to keep embed_exclude files in, so they are left out like exclude_patterns
+    exclude_patterns = [*config.get("exclude_patterns", []), *config.get("embed_exclude", [])]
     # Path.match `**` is not recursive, so build dirs (cargo target/) and hidden dirs (.harness/, .venv/) are
     # excluded by path component
     exclude_dirs = set(config.get("exclude_dirs", EXCLUDE_DIRS_RUST))
@@ -357,34 +352,35 @@ def build_index(project_root: Path, db_dir: Path, config: dict) -> None:
         if entities:
             print(f"  {src_file.relative_to(project_root)}: {len(entities)} entities")
 
-    # Scan before starting the server so it only runs while Chroma is in use
-    with chroma_client(db_dir) as client:
+    with chroma_client(repo_database(project_root), embedder.settings) as client:
         collection_name = config.get("collection_name", "code_entities")
-        with contextlib.suppress(Exception):
-            client.delete_collection(collection_name)
-            print("Cleared existing collection")
-
-        collection = client.create_collection(
-            name=collection_name,
-            metadata={"description": f"Code entities from {project_root.name}"},
-            # chromadb types EmbeddingFunction as invariant, so its own Documents-only function is rejected
-            embedding_function=embedding_function(),  # pyrefly: ignore[bad-argument-type]
-        )
+        # Built aside and swapped in on success, so concurrent queries keep answering from the previous build
+        metadata = collection_metadata(embedder.settings) | {"description": f"Code entities from {project_root.name}"}
+        collection = staging_collection(client, collection_name, metadata, embedder)
 
         if not all_entities:
+            publish_collection(client, collection, collection_name)
             print("No entities found!")
             return
 
         print(f"\nIndexing {len(all_entities)} entities...")
 
+        # Batched by entry, not entity, since one function contributes up to ENTRIES_PER_ENTITY rows
+        entries = [
+            (entity, facet, document)
+            for entity in all_entities
+            for facet, document in entity.search_documents().items()
+        ]
         batch_size = 100
-        for batch_start in range(0, len(all_entities), batch_size):
-            batch = all_entities[batch_start : batch_start + batch_size]
+        for batch_start in range(0, len(entries), batch_size):
+            batch = entries[batch_start : batch_start + batch_size]
             collection.add(
-                ids=[entity.get_id() for entity in batch],
-                documents=[entity.to_searchable_text() for entity in batch],
+                ids=[f"{entity.get_id()}:{facet}" for entity, facet, _ in batch],
+                documents=[document for _, _, document in batch],
                 metadatas=[
                     {
+                        "entity_id": entity.get_id(),
+                        "facet": facet,
                         "name": entity.name,
                         "type": entity.entity_type,
                         "file": entity.file_path,
@@ -393,9 +389,10 @@ def build_index(project_root: Path, db_dir: Path, config: dict) -> None:
                         "parent_class": entity.parent_class or "",
                         "decorators": ",".join(entity.decorators),
                     }
-                    for entity in batch
+                    for entity, facet, _ in batch
                 ],
             )
+        publish_collection(client, collection, collection_name)
 
     stats = {
         "classes": sum(1 for entity in all_entities if entity.entity_type == "class"),
@@ -405,7 +402,7 @@ def build_index(project_root: Path, db_dir: Path, config: dict) -> None:
         "files": len(source_files),
     }
 
-    (db_dir / "stats.json").write_text(json.dumps(stats, indent=2))
+    stats_path.write_text(json.dumps(stats, indent=2))
 
     print("\nIndex built successfully!")
     print(f"  Classes: {stats['classes']}")
@@ -415,12 +412,12 @@ def build_index(project_root: Path, db_dir: Path, config: dict) -> None:
 
 
 if __name__ == "__main__":
-    config = load_config()
+    config = load_config(DEFAULT_CONFIG)
     project_root = SCRIPT_DIR.parent.parent
-    db_dir = SCRIPT_DIR / "chroma_db"
-
     if not project_root.exists():
         print(f"Project root not found: {project_root}")
         sys.exit(1)
 
-    build_index(project_root, db_dir, config)
+    with build_lock(SCRIPT_DIR):
+        # stats.json in this folder belongs to build_index_temporal.py; query.py reads this file
+        build_index(project_root, SCRIPT_DIR / "build_index_stats.json", config)

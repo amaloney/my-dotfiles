@@ -48,6 +48,7 @@ worked out step by step.
 | TD6 | **Verify green on the full suite**, not just the new file; every other red test is reported and fixed now | The full-suite output is shown; no failure is left unreported |
 | TD7 | **Refactor only while green**: remove duplication, improve names, extract helpers. No new behavior | Tests are green before and after each refactor |
 | TD8 | **A good test names the break it catches and exercises the real thing** ([references/good-tests.md](references/good-tests.md)) | Each test's name says what breakage it catches |
+| TD10 | **Expected values come from the spec or an independent calculation**, never from running the code under test: an expectation copied from the output is an answer-key leak ([[models/holdout]] HO7) | Each expected value can be traced to the spec, a hand calculation, or a reference implementation |
 <!-- prettier-ignore-end -->
 
 ```typescript
@@ -65,6 +66,8 @@ worked out step by step.
 | TD6 | Same settlement with [[code/rust/testing]] TR1: one crate and test while iterating, the workspace once at green | `cargo test` at the workspace root after every edit | U |
 | TD6 | Same settlement with [[code/windows/dotnet-testing]] DN7: `dotnet test --filter` while iterating, a bare `dotnet test` once at green | A filtered run reported as the green verification | U |
 | TD7 | The duplicated parse lifted into one helper while every test stays green | A new option added during the refactor step | U |
+| TD10 | A checksum test whose expected digest was computed with `sha256sum` on the fixture file | The function run once, its output pasted into the assertion: the test now passes on whatever the code does | U |
+| TD10 | A gold set's draft signatures written from the request text alone | Draft signatures written while looking at the real signatures: a gain of 0.07 reported as 0.17 | E |
 <!-- prettier-ignore-end -->
 
 ## Bugs

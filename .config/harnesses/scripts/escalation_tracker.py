@@ -33,11 +33,26 @@ COMPILED_PATTERNS = [re.compile(pattern, re.IGNORECASE) for pattern in FRUSTRATI
 
 
 def state_path(session_id: str) -> Path:  # style:allow named for clarity, matches style_gates.py
+    """Build the temp-file path that stores a session's frustration count.
+
+    Args:
+        session_id (str): Session identifier. Empty values map to "default".
+
+    Returns:
+        Path: Path to `escalation-<session_id>.json` in the system temp directory.
+    """
     return Path(tempfile.gettempdir()) / f"escalation-{session_id or 'default'}.json"
 
 
 def load_state(session_id: str) -> dict:
-    """Load session state from temp file."""
+    """Load session state from temp file.
+
+    Args:
+        session_id (str): Session identifier used to locate the state file.
+
+    Returns:
+        dict: Saved state, or `{"frustration_count": 0}` if the file is missing or invalid.
+    """
     try:
         return json.loads(state_path(session_id).read_text())
     except (OSError, ValueError):
@@ -45,11 +60,26 @@ def load_state(session_id: str) -> dict:
 
 
 def save_state(session_id: str, state: dict) -> None:
-    """Persist session state to temp file."""
+    """Persist session state to temp file.
+
+    Args:
+        session_id (str): Session identifier used to locate the state file.
+        state (dict): State to save, serialized as JSON.
+
+    Raises:
+        OSError: If the state file cannot be written.
+    """
     state_path(session_id).write_text(json.dumps(state))
 
 
 def main() -> int:
+    """Count frustrated prompts and inject escalation guidance on the threshold.
+
+    Reads the UserPromptSubmit payload from stdin. Prints hook JSON when the count reaches ESCALATION_THRESHOLD.
+
+    Returns:
+        int: Always 0, so the hook never blocks the prompt.
+    """
     payload = json.load(sys.stdin)
     session_id = payload.get("session_id", "")
     prompt = payload.get("prompt", "")

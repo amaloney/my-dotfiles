@@ -7,16 +7,223 @@ Supports semantic search (ChromaDB) and temporal/relational queries (SQLite).
 import argparse
 import contextlib
 import json
+import os
 import sqlite3
-from collections.abc import Mapping
+import sys
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from chroma_server import chroma_client, embedding_function
+from build_index_temporal import DOCSTRING_FACETS, ENTRIES_PER_ENTITY, LEVELS, best_per_entity, identifier_terms
+from chroma_server import (
+    STAGING_SUFFIX,
+    EmbeddingSettings,
+    ModelMismatchError,
+    ServiceUnavailableError,
+    TeiEmbeddingFunction,
+    check_collection_model,
+    chroma_client,
+    embedding_function,
+    load_settings,
+    repo_database,
+    rerank,
+    reranker_port,
+)
 from chromadb.api import ClientAPI
 from chromadb.api.models.Collection import Collection
-from chromadb.api.types import Where
+from chromadb.api.types import Embeddings, Where
+
+TARGET_LEVELS = ("function", "method")
+CONTAINER_LEVELS = ("package", "module", "class")
+# Functions ranked before propagation re-orders them; eval_procedures tuned the weights at this depth
+POOL_SIZE = 50
+# On the blind gold set every package and module weight from 0 to 0.25 scored within noise (top-1 0.53 to 0.56), so
+# these are kept rather than re-chosen; class similarity never helped
+PROPAGATION_WEIGHTS = {"package": 0.1, "module": 0.1, "class": 0.0}
+# Stops a corrupt parent cycle, as the ancestors query does
+MAX_DEPTH = 64
+# Refs the gate weighs and prints; enough to show alternatives without burying the verdict
+GATE_RESULTS = 5
+# Modules the gate prints, as places a new function could go
+GATE_MODULES = 3
+# Standard RRF damping; keeps one list's top hit from drowning out agreement across lists
+RRF_K = 60
+# Cross-encoder pairs scored per query; each costs a model pass (about 0.2 s on CPU). On the blind gold set, 30 matched
+# 10 on top-1 and the gate at three times the time (median 16 s against 5 s)
+RERANK_POOL = 10
+
+
+@dataclass
+class RankedSearch:
+    """A propagated search: its refs, the modules they sit in, and why the reranker was skipped if it was."""
+
+    refs: list[dict]
+    modules: list[dict]
+    # None when reranking ran or was switched off
+    rerank_error: str | None
+
+
+@dataclass
+class EntityTree:
+    """Current entities of the index as a parent forest, keyed like eval_embeddings' corpus."""
+
+    key_by_id: dict[str, str]
+    parent_by_id: dict[str, str | None]
+    level_by_id: dict[str, str]
+
+
+def load_entity_tree(db_path: Path, repo: Path) -> EntityTree:
+    """Read every current entity's level, parent, and corpus key from the index database.
+
+    Args:
+        db_path: The index's code_graph.db.
+        repo: Repository root; the index stores absolute paths, the eval corpus repo-relative ones.
+
+    Returns:
+        The tree; a path outside repo keeps its stored form.
+    """
+    with contextlib.closing(sqlite3.connect(db_path)) as conn:
+        rows = conn.execute(
+            "SELECT id, entity_type, parent_id, file_path, qualified_name FROM current_entities"
+        ).fetchall()
+    tree = EntityTree(key_by_id={}, parent_by_id={}, level_by_id={})
+    for entity_id, level, parent_id, file_path, qualified_name in rows:
+        path = Path(file_path)
+        relative = path.relative_to(repo) if path.is_relative_to(repo) else path
+        tree.key_by_id[entity_id] = f"{relative.as_posix()}::{qualified_name}"
+        tree.parent_by_id[entity_id] = parent_id
+        tree.level_by_id[entity_id] = level
+    return tree
+
+
+def ancestor_ids(tree: EntityTree, entity_id: str) -> list[str]:
+    """Climb parent links from an entity.
+
+    Args:
+        tree: Entity tree.
+        entity_id: Starting entity, not included.
+
+    Returns:
+        Enclosing entity ids, innermost first.
+    """
+    ancestors: list[str] = []
+    parent_id = tree.parent_by_id.get(entity_id)
+    while parent_id is not None and len(ancestors) < MAX_DEPTH:
+        ancestors.append(parent_id)
+        parent_id = tree.parent_by_id.get(parent_id)
+    return ancestors
+
+
+def propagated_ranking(
+    function_similarities: list[tuple[str, float]],
+    container_similarities: dict[str, float],
+    tree: EntityTree,
+    weights: dict[str, float],
+) -> list[tuple[str, float]]:
+    """Re-rank the function pool by own similarity plus weighted similarity of the nearest ancestor per level.
+
+    Args:
+        function_similarities: `(entity_id, similarity)` for each pooled function or method.
+        container_similarities: Similarity of each package, module, and class the search returned.
+        tree: Supplies ancestors.
+        weights: Container level mapped to its weight.
+
+    Returns:
+        `(entity_id, score)` best first; an ancestor with no index entry (undescribed) adds nothing.
+    """
+    scored: list[tuple[str, float]] = []
+    for entity_id, similarity in function_similarities:
+        # Reversed so the innermost ancestor of a level overwrites outer ones
+        nearest = {tree.level_by_id.get(ancestor): ancestor for ancestor in reversed(ancestor_ids(tree, entity_id))}
+        bonus = sum(
+            weight * container_similarities.get(nearest.get(level, ""), 0.0) for level, weight in weights.items()
+        )
+        scored.append((entity_id, similarity + bonus))
+    return sorted(scored, key=lambda pair: pair[1], reverse=True)
+
+
+def module_ranking(
+    function_scores: list[tuple[str, float]], container_similarities: Mapping[str, float], tree: EntityTree
+) -> list[tuple[str, float]]:
+    """Rank modules as places a new function could go: a module scores by its own match plus its pooled functions'.
+
+    Args:
+        function_scores: `(entity_id, propagated score)` for each pooled function or method.
+        container_similarities: Similarity of each package, module, and class the search returned.
+        tree: Supplies each function's nearest enclosing module.
+
+    Returns:
+        `(module_id, similarity + summed function scores)` best first; a module neither matched nor holding a pooled
+        function is left out.
+    """
+    terms = {
+        entity_id: similarity
+        for entity_id, similarity in container_similarities.items()
+        if tree.level_by_id.get(entity_id) == "module"
+    }
+    for entity_id, score in function_scores:
+        module_id = next(
+            (ancestor for ancestor in ancestor_ids(tree, entity_id) if tree.level_by_id.get(ancestor) == "module"), None
+        )
+        if module_id is not None:
+            terms[module_id] = terms.get(module_id, 0.0) + score
+    return sorted(terms.items(), key=lambda pair: pair[1], reverse=True)
+
+
+def fuse_rankings(rankings: list[list[str]]) -> list[str]:
+    """Merge ranked lists by reciprocal rank, since their scores (cosine, BM25) are on unrelated scales.
+
+    Args:
+        rankings: Ranked key lists.
+
+    Returns:
+        Every key from any list, best fused rank first; ties keep the order keys first appear in.
+    """
+    fused: dict[str, float] = {}
+    for ranking in rankings:
+        for position, key in enumerate(ranking):
+            fused[key] = fused.get(key, 0.0) + 1.0 / (RRF_K + position + 1)
+    # sorted is stable under reverse=True, so ties stay in first-seen order
+    return sorted(fused, key=lambda key: fused[key], reverse=True)
+
+
+def lexical_ranking(conn: sqlite3.Connection, query: str, levels: Sequence[str], limit: int) -> list[str]:
+    """Rank current entities by BM25 over their identifier terms, catching names the embedding misses.
+
+    Args:
+        conn: The index's code_graph.db.
+        query: Description or draft text; split into identifier terms as the builder splits entities.
+        levels: Entity types to keep.
+        limit: Maximum IDs.
+
+    Returns:
+        Entity IDs, best match first; ties ordered by ID so every run agrees. Empty when the query has no
+        identifier.
+
+    Raises:
+        ValueError: The index predates the entity_terms table.
+    """
+    if not conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'entity_terms'").fetchone():
+        raise ValueError("The index has no entity_terms table for lexical search; rebuild the index")
+    terms = dict.fromkeys(identifier_terms(query).split())
+    if not terms or not levels:
+        return []
+    # Quoted so query words such as OR and NOT are searched for, not read as FTS5 operators
+    match = " OR ".join(f'"{term}"' for term in terms)
+    placeholders = ", ".join("?" for _ in levels)
+    rows = conn.execute(
+        f"""
+        SELECT entity_terms.entity_id FROM entity_terms
+        JOIN current_entities ON current_entities.id = entity_terms.entity_id
+        WHERE entity_terms MATCH ? AND current_entities.entity_type IN ({placeholders})
+        ORDER BY bm25(entity_terms), entity_terms.entity_id
+        LIMIT ?
+        """,  # noqa: S608 - only `?` placeholders are interpolated
+        (match, *levels, limit),
+    ).fetchall()
+    return [row[0] for row in rows]
 
 
 class CodeGraphQuery:
@@ -26,13 +233,14 @@ class CodeGraphQuery:
         """Point at an index directory; connections open lazily on first query.
 
         Args:
-            db_dir: Directory holding code_graph.db, stats.json, and chroma_db.
+            db_dir: The repo's .harness/code-index, holding code_graph.db and stats.json.
         """
         self.db_dir = db_dir
         self.db_path = db_dir / "code_graph.db"
         self.conn: sqlite3.Connection | None = None
         self.chroma_client: ClientAPI | None = None
         self.collections: dict[str, Collection] | None = None
+        self.embedder: TeiEmbeddingFunction | None = None
         self.server_lifetime = contextlib.ExitStack()
 
     def get_conn(self) -> sqlite3.Connection:
@@ -47,29 +255,28 @@ class CodeGraphQuery:
         return self.conn
 
     def get_collections(self, collection_name: str | None = None) -> dict[str, Collection]:
-        """Start the Chroma server once and keep it for the object's lifetime.
+        """Connect to the repo's database once and keep the connection for the object's lifetime.
 
         Args:
             collection_name: Restrict to this collection; all when None.
 
         Returns:
-            Collections by name.
+            Collections by name; a running build's staging collections are left out.
 
         Raises:
             ValueError: collection_name does not exist; the message lists the available names.
         """
         if self.collections is None:
-            # The server lives until close(), so repeated searches reuse one process
-            self.chroma_client = self.server_lifetime.enter_context(chroma_client(self.db_dir / "chroma_db"))
-            shared_embedding = embedding_function()
+            self.embedder = embedding_function()
+            database = repo_database(self.db_dir.parent.parent)
+            self.chroma_client = self.server_lifetime.enter_context(chroma_client(database, self.embedder.settings))
             self.collections = {
-                listed.name: self.chroma_client.get_collection(
-                    listed.name,
-                    # chromadb types EmbeddingFunction as invariant, so its own Documents-only function is rejected
-                    embedding_function=shared_embedding,  # pyrefly: ignore[bad-argument-type]
-                )
+                listed.name: self.chroma_client.get_collection(listed.name)
                 for listed in self.chroma_client.list_collections()
+                if not listed.name.endswith(STAGING_SUFFIX)
             }
+            for collection in self.collections.values():
+                check_collection_model(collection, self.embedder.settings)
         if collection_name is None:
             return self.collections
         if collection_name not in self.collections:
@@ -78,7 +285,7 @@ class CodeGraphQuery:
         return {collection_name: self.collections[collection_name]}
 
     def close(self) -> None:
-        """Close the SQLite connection and stop the Chroma server if either was started."""
+        """Close the SQLite connection and the Chroma client if either was opened."""
         if self.conn:
             self.conn.close()
         self.server_lifetime.close()
@@ -89,6 +296,9 @@ class CodeGraphQuery:
         n_results: int = 5,
         entity_type: str | None = None,
         collection_name: str | None = None,
+        levels: list[str] | None = None,
+        extra_filters: list[Where] | None = None,
+        query_embedding: Embeddings | None = None,
     ) -> list[dict]:
         """Semantic search across collections, merged by embedding distance.
 
@@ -97,25 +307,54 @@ class CodeGraphQuery:
             n_results: Maximum results.
             entity_type: Restrict to `class`, `method`, `function`, `section`, or `file`.
             collection_name: Restrict to one collection; all when None.
+            levels: Restrict to any of these LEVELS, on top of entity_type; text chunks have no level.
+            extra_filters: Chroma where clauses that must also hold, such as a facet or entity_id restriction.
+            query_embedding: query already embedded through the query role; reused so repeated searches skip TEI.
 
         Returns:
-            Result dicts ordered nearest first, each with its collection and embedding distance.
+            Result dicts ordered nearest first, each with its collection, level, parent ID, and embedding distance.
+
+        Raises:
+            RuntimeError: get_collections left no embedder to embed the query with.
         """
-        where: Where | None = {"type": entity_type} if entity_type else None
+        filters: list[Where] = []
+        if entity_type:
+            filters.append({"type": entity_type})
+        if levels:
+            # Chroma types `$in` values as a list of any scalar, and list is invariant
+            level_values: list[str | int | float | bool] = list(levels)
+            filters.append({"level": {"$in": level_values}})
+        filters.extend(extra_filters or [])
+        where: Where | None = {"$and": filters} if len(filters) > 1 else next(iter(filters), None)
+        collections = self.get_collections(collection_name)
+        if self.embedder is None:
+            raise RuntimeError("get_collections did not set the embedder")
+        if query_embedding is None:
+            # Embedded once through the query role, so instruction-tuned models see their query prefix
+            query_embedding = self.embedder.embed_query([query])
         entities = []
-        for name, collection in self.get_collections(collection_name).items():
+        for name, collection in collections.items():
             # include= guarantees these fields, so read the payload untyped instead of narrowing each Optional
             results: Mapping[str, Any] = collection.query(
-                query_texts=[query], n_results=n_results, where=where, include=["metadatas", "documents", "distances"]
+                query_embeddings=query_embedding,
+                n_results=n_results * ENTRIES_PER_ENTITY,
+                where=where,
+                include=["metadatas", "documents", "distances"],
             )
             for result_index in range(len(results["documents"][0])):
                 meta = results["metadatas"][0][result_index]
                 distance = results["distances"][0][result_index] if results.get("distances") else None
                 entities.append(
                     {
+                        # Indexes from before the split layout have one entry per entity and no entity_id
+                        "entity_id": meta.get("entity_id", results["ids"][0][result_index]),
+                        "facet": meta.get("facet"),
                         "collection": name,
                         "name": meta.get("name"),
                         "type": meta.get("type"),
+                        "level": meta.get("level"),
+                        # Stored as "" because Chroma metadata cannot hold None
+                        "parent_id": meta.get("parent_id") or None,
                         "qualified_name": meta.get("qualified_name"),
                         "file": meta.get("file"),
                         "line": meta.get("line"),
@@ -125,8 +364,275 @@ class CodeGraphQuery:
                     }
                 )
         # Distances share one embedding model, so they compare across collections
-        entities.sort(key=lambda entity: float("inf") if entity["distance"] is None else entity["distance"])
-        return entities[:n_results]
+        return best_per_entity(entities, n_results)
+
+    def pool_rows(
+        self,
+        dense_query: str,
+        query_embedding: Embeddings,
+        pool_size: int,
+        entity_type: str | None,
+        collection_name: str | None,
+        levels: list[str],
+        lexical_ids: list[str] | None,
+    ) -> list[dict]:
+        """Gather the functions propagation re-ranks: the dense top hits, fused with the lexical top hits.
+
+        Args:
+            dense_query: Description with any draft signature; what query_embedding encodes.
+            query_embedding: dense_query embedded through the query role.
+            pool_size: Entities taken from each ranking and kept after fusion.
+            entity_type: `function`, `method`, or None for both.
+            collection_name: Restrict to one collection; all when None.
+            levels: Levels of TARGET_LEVELS to pool.
+            lexical_ids: The identifier ranking to fuse in; dense alone when None.
+
+        Returns:
+            Search result rows with their distance, best fused rank first.
+        """
+        dense_rows = self.search(
+            dense_query, pool_size, entity_type, collection_name, levels, query_embedding=query_embedding
+        )
+        if lexical_ids is None:
+            return dense_rows
+        row_by_id = {row["entity_id"]: row for row in dense_rows}
+        # Chroma types `$in` values as a list of any scalar, and list is invariant
+        missing: list[str | int | float | bool] = [entity_id for entity_id in lexical_ids if entity_id not in row_by_id]
+        if missing:
+            # Lexical hits need a distance too, since propagation starts from own similarity
+            fetched = self.search(
+                dense_query,
+                len(missing),
+                entity_type,
+                collection_name,
+                levels,
+                extra_filters=[{"entity_id": {"$in": missing}}],
+                query_embedding=query_embedding,
+            )
+            row_by_id.update({row["entity_id"]: row for row in fetched})
+        fused = fuse_rankings([[row["entity_id"] for row in dense_rows], lexical_ids])
+        # A lexical hit in a collection outside collection_name has no row
+        return [row_by_id[entity_id] for entity_id in fused if entity_id in row_by_id][:pool_size]
+
+    def rerank_documents(self, entity_ids: list[str], collection_name: str | None) -> dict[str, str]:
+        """Pick the text the cross-encoder judges each entity by.
+
+        Args:
+            entity_ids: Entities to describe.
+            collection_name: Restrict to one collection; all when None.
+
+        Returns:
+            Entity ID mapped to its docstring-facet text, or its body text when it has no docstring.
+        """
+        documents: dict[str, str] = {}
+        if not entity_ids:
+            return documents
+        id_values: list[str | int | float | bool] = list(entity_ids)
+        for collection in self.get_collections(collection_name).values():
+            entries: Mapping[str, Any] = collection.get(
+                where={"entity_id": {"$in": id_values}}, include=["metadatas", "documents"]
+            )
+            for meta, document in zip(entries["metadatas"], entries["documents"], strict=True):
+                entity_id = meta.get("entity_id")
+                # The docstring says what code is for, as the query does; the body stands in only without one
+                if meta.get("facet") in DOCSTRING_FACETS or entity_id not in documents:
+                    documents[entity_id] = document
+        return documents
+
+    def reranked(
+        self, rerank_query: str, refs: list[dict], collection_name: str | None, settings: EmbeddingSettings
+    ) -> list[dict]:
+        """Re-order the head of the propagated refs by cross-encoder score.
+
+        Args:
+            rerank_query: Description with any draft signature.
+            refs: Propagated refs, best first.
+            collection_name: Collection the refs came from; all when None.
+            settings: Port of the rerank server.
+
+        Returns:
+            The first RERANK_POOL refs by `rerank_score`, then the rest in propagated order; equal scores keep the
+            propagated order.
+
+        Raises:
+            ServiceUnavailableError: No reranker is configured or it does not answer.
+        """
+        reranker_port(settings)  # refuse before fetching documents nobody will score
+        head = refs[:RERANK_POOL]
+        documents = self.rerank_documents([ref["entity_id"] for ref in head], collection_name)
+        scores = rerank(
+            rerank_query, [documents.get(ref["entity_id"], ref["qualified_name"] or "") for ref in head], settings
+        )
+        scored = [ref | {"rerank_score": score} for ref, score in zip(head, scores, strict=True)]
+        # sorted is stable under reverse=True, so ties stay in propagated order
+        return [*sorted(scored, key=lambda ref: ref["rerank_score"], reverse=True), *refs[RERANK_POOL:]]
+
+    def module_rows(
+        self, function_scores: list[tuple[str, float]], container_similarities: Mapping[str, float], tree: EntityTree
+    ) -> list[dict]:
+        """Describe the modules module_ranking puts first, for the gate to suggest as homes for new code.
+
+        Args:
+            function_scores: `(entity_id, propagated score)` for each pooled function or method.
+            container_similarities: Similarity of each package, module, and class the search returned.
+            tree: Supplies each function's enclosing module.
+
+        Returns:
+            Dicts with `entity_id`, `file`, own `similarity`, module term `score`, and `summary` (first docstring line,
+            author else generated, or ""), best first.
+        """
+        modules = module_ranking(function_scores, container_similarities, tree)
+        if not modules:
+            return []
+        placeholders = ", ".join("?" for _ in modules)
+        rows = self.get_conn().execute(
+            f"""
+            SELECT id, file_path, COALESCE(docstring, generated_docstring) AS docstring
+            FROM current_entities WHERE id IN ({placeholders})
+            """,  # noqa: S608 - only `?` placeholders are interpolated
+            [module_id for module_id, _ in modules],
+        )
+        row_by_id = {row["id"]: row for row in rows}
+        return [
+            {
+                "entity_id": module_id,
+                "file": row_by_id[module_id]["file_path"],
+                "similarity": container_similarities.get(module_id, 0.0),
+                "score": score,
+                "summary": (row_by_id[module_id]["docstring"] or "").partition("\n")[0],
+            }
+            for module_id, score in modules
+        ]
+
+    def propagated_search(
+        self,
+        query: str,
+        n_results: int = 5,
+        entity_type: str | None = None,
+        collection_name: str | None = None,
+        levels: list[str] | None = None,
+        signature: str | None = None,
+        lexical: bool = True,
+        propagation: bool = True,
+        reranking: bool = True,
+    ) -> RankedSearch:
+        """Rank functions and methods: fuse dense and lexical pools, lift by enclosing module and package, rerank.
+
+        Args:
+            query: Natural-language description or source text.
+            n_results: Maximum results.
+            entity_type: `function` or `method`; other types have no propagated ranking.
+            collection_name: Restrict to one collection; all when None.
+            levels: Narrow the pool to these of TARGET_LEVELS.
+            signature: Draft signature of the code about to be written; joins the dense and rerank queries.
+            lexical: Fuse the identifier ranking into the pool.
+            propagation: Add the weighted similarity of enclosing containers; own similarity alone when False.
+            reranking: Re-order the head of the pool with the cross-encoder.
+
+        Returns:
+            Refs best first, each with its propagated `score`, own cosine `similarity`, and `rerank_score` when
+            reranked; the modules they rank; and the reranker's error when it was on but could not run.
+
+        Raises:
+            ValueError: The filters leave no function or method level, collection_name does not exist, or the
+                index predates the identifier table.
+            RuntimeError: get_collections left no embedder to embed the query with.
+        """
+        pool_levels = [level for level in levels or TARGET_LEVELS if level in TARGET_LEVELS]
+        if not pool_levels or entity_type not in (None, *TARGET_LEVELS):
+            raise ValueError("Propagated search ranks functions and methods only; pass --flat to search other levels")
+        self.get_collections(collection_name)
+        if self.embedder is None:
+            raise RuntimeError("get_collections did not set the embedder")
+        # The signature carries argument and return types a description often leaves out
+        dense_query = f"{signature}\n{query}" if signature else query
+        # Embedded once and shared, so the pool and container searches cost one TEI call
+        query_embedding = self.embedder.embed_query([dense_query])
+        tree = load_entity_tree(self.db_path, self.db_dir.parent.parent)
+        pool_size = max(POOL_SIZE, n_results)
+        lexical_levels = [level for level in pool_levels if entity_type in (None, level)]
+        # Same text as the dense query: argument and type names in a draft signature are identifiers to match
+        lexical_ids = lexical_ranking(self.get_conn(), dense_query, lexical_levels, pool_size) if lexical else None
+        function_rows = self.pool_rows(
+            dense_query,
+            query_embedding,
+            pool_size,
+            entity_type,
+            collection_name,
+            pool_levels,
+            lexical_ids,
+        )
+        container_count = sum(level in CONTAINER_LEVELS for level in tree.level_by_id.values())
+        container_rows = (
+            self.search(
+                dense_query,
+                container_count,
+                None,
+                collection_name,
+                list(CONTAINER_LEVELS),
+                query_embedding=query_embedding,
+            )
+            if container_count
+            else []
+        )
+        row_by_id = {row["entity_id"]: row for row in function_rows}
+        # Collections use cosine space, so similarity is one minus distance
+        container_similarities = {row["entity_id"]: 1.0 - row["distance"] for row in container_rows}
+        ranking = propagated_ranking(
+            [(row["entity_id"], 1.0 - row["distance"]) for row in function_rows],
+            container_similarities,
+            tree,
+            PROPAGATION_WEIGHTS if propagation else {},
+        )
+        refs = [
+            row_by_id[entity_id] | {"score": score, "similarity": 1.0 - row_by_id[entity_id]["distance"]}
+            for entity_id, score in ranking
+        ]
+        if lexical_ids is not None:
+            # Lexical votes on the order too; feeding only the pool let similarity alone decide it
+            ref_by_id = {ref["entity_id"]: ref for ref in refs}
+            fused_order = fuse_rankings([[ref["entity_id"] for ref in refs], lexical_ids])
+            refs = [ref_by_id[entity_id] for entity_id in fused_order if entity_id in ref_by_id]
+        rerank_error = None
+        if reranking:
+            try:
+                refs = self.reranked(dense_query, refs, collection_name, self.embedder.settings)
+            except ServiceUnavailableError as error:
+                # Search still answers without the optional reranker; the caller reports the fallback
+                rerank_error = str(error)
+        return RankedSearch(refs[:n_results], self.module_rows(ranking, container_similarities, tree), rerank_error)
+
+    def gate(self, query: str, signature: str | None = None) -> tuple[str, RankedSearch]:
+        """Decide whether the index already holds code like the description, before someone writes it anew.
+
+        Args:
+            query: Description of the code about to be written.
+            signature: Draft signature of that code.
+
+        Returns:
+            `similar`, `no-match`, or `unavailable`, with the top propagated refs and modules; both are empty when
+            unavailable.
+        """
+        unavailable = RankedSearch([], [], None)
+        # A missing or empty index, or a service down, must not read as no-match and wave duplicate code through
+        if not self.db_path.is_file():
+            return "unavailable", unavailable
+        try:
+            settings = load_settings()
+            ranked = self.propagated_search(query, GATE_RESULTS, signature=signature)
+        except (ServiceUnavailableError, ModelMismatchError, ValueError, sqlite3.Error):
+            return "unavailable", unavailable
+        if not self.collections:
+            return "unavailable", unavailable
+        # Rerank scores are on their own scale. Without them, own similarity, not the propagated score: a lifted
+        # score can pass the threshold for unrelated code
+        score_key, threshold = (
+            ("rerank_score", settings.rerank_gate_score)
+            if ranked.rerank_error is None
+            else ("similarity", settings.gate_similarity)
+        )
+        verdict = "similar" if any(ref[score_key] >= threshold for ref in ranked.refs) else "no-match"
+        return verdict, ranked
 
     def similar(self, entity_name: str, n_results: int = 5) -> list[dict]:
         """Find entities similar to a given one.
@@ -139,10 +645,16 @@ class CodeGraphQuery:
             Search results with the entity itself dropped; empty when the name is unknown.
         """
         for collection in self.get_collections().values():
-            results = collection.get(where={"name": entity_name}, include=["documents"])
-            if results["documents"]:
+            results: Mapping[str, Any] = collection.get(where={"name": entity_name}, include=["metadatas", "documents"])
+            # Code-to-code similarity: search with the body text, never the docstring one
+            documents = [
+                document
+                for meta, document in zip(results["metadatas"], results["documents"], strict=True)
+                if meta.get("facet") not in DOCSTRING_FACETS
+            ]
+            if documents:
                 # The nearest hit is the entity itself
-                return self.search(results["documents"][0], n_results + 1)[1:]
+                return self.search(documents[0], n_results + 1)[1:]
         return []
 
     def entities_at_time(self, timestamp: str) -> list[dict]:
@@ -631,6 +1143,42 @@ class CodeGraphQuery:
             return entity
         return None
 
+    def ancestors(self, name: str) -> list[dict]:
+        """Climb parent links from the entity `show` would pick, so its class, module, and package come with it.
+
+        Args:
+            name: Exact name or a substring of the qualified name.
+
+        Returns:
+            The entity then each enclosing one, innermost first, with `level`, `docstring` (author, else generated),
+            and `generated` (1 when the docstring came from docgen); empty when nothing matches.
+        """
+        conn = self.get_conn()
+        cursor = conn.execute(
+            """
+            WITH RECURSIVE chain(id, depth) AS (
+                SELECT id, 0 FROM (
+                    SELECT id FROM entities
+                    WHERE name = ? OR qualified_name LIKE ?
+                    ORDER BY valid_from DESC
+                    LIMIT 1
+                )
+                UNION ALL
+                SELECT e.parent_id, chain.depth + 1
+                FROM chain JOIN entities e ON e.id = chain.id
+                -- The depth cap stops a corrupt parent cycle from recursing forever
+                WHERE e.parent_id IS NOT NULL AND chain.depth < 64
+            )
+            SELECT e.id, e.name, e.entity_type AS level, e.qualified_name, e.file_path, e.line_start,
+                   COALESCE(e.docstring, e.generated_docstring) AS docstring,
+                   e.docstring IS NULL AND e.generated_docstring IS NOT NULL AS generated
+            FROM chain JOIN entities e ON e.id = chain.id
+            ORDER BY chain.depth
+        """,
+            (name, f"%{name}%"),
+        )
+        return [dict(row) for row in cursor.fetchall()]
+
 
 def main() -> None:
     """Parse the subcommand, run its query against this directory's index, and print the result."""
@@ -642,6 +1190,22 @@ def main() -> None:
     search_parser.add_argument("-n", "--results", type=int, default=5)
     search_parser.add_argument("-t", "--type", choices=["class", "method", "function", "section", "file"])
     search_parser.add_argument("-c", "--collection", help="Search one collection instead of all")
+    search_parser.add_argument(
+        "-l", "--level", action="append", choices=LEVELS, help="Restrict to this level; repeat to allow several"
+    )
+    search_parser.add_argument(
+        "--flat",
+        action="store_true",
+        help="Rank every level by own distance alone, not functions and methods lifted by their module and package",
+    )
+    signature_help = "Draft signature of the code about to be written, such as 'def f(x: int) -> str'"
+    search_parser.add_argument("--signature", help=signature_help)
+
+    gate_parser = subparsers.add_parser(
+        "gate", help="Say whether code like this description already exists: similar, no-match, or unavailable"
+    )
+    gate_parser.add_argument("query", help="Description of the code about to be written")
+    gate_parser.add_argument("--signature", help=signature_help)
 
     similar_parser = subparsers.add_parser("similar", help="Find similar entities")
     similar_parser.add_argument("name", help="Entity name")
@@ -678,6 +1242,9 @@ def main() -> None:
     show_parser = subparsers.add_parser("show", help="Show entity details")
     show_parser.add_argument("name", help="Entity name")
 
+    ancestors_parser = subparsers.add_parser("ancestors", help="Show an entity's enclosing class, module, and package")
+    ancestors_parser.add_argument("name", help="Entity name")
+
     subparsers.add_parser("stats", help="Show index statistics")
 
     subparsers.add_parser("fix-rates", help="Show fix success rates")
@@ -692,14 +1259,47 @@ def main() -> None:
     try:
         if args.command == "search":
             try:
-                results = query.search(args.query, args.results, args.type, args.collection)
+                if args.flat:
+                    # A flat search has only the dense query to carry the signature
+                    text = f"{args.signature}\n{args.query}" if args.signature else args.query
+                    results = query.search(text, args.results, args.type, args.collection, args.level)
+                else:
+                    ranked = query.propagated_search(
+                        args.query, args.results, args.type, args.collection, args.level, signature=args.signature
+                    )
+                    results = ranked.refs
+                    if ranked.rerank_error:
+                        print(f"reranker: unavailable ({ranked.rerank_error})", file=sys.stderr)
             except ValueError as error:
                 parser.error(str(error))
             for result in results:
                 dist = f" (dist: {result['distance']:.3f})" if result.get("distance") is not None else ""
+                if "score" in result:
+                    dist = f" (score: {result['score']:.3f}) (similarity: {result['similarity']:.3f}){dist}"
+                if "rerank_score" in result:
+                    dist = f" (rerank: {result['rerank_score']:.3f}){dist}"
                 print(f"[{result['collection']}] {result['type']} {result['qualified_name']}{dist}")
                 if result["signature"]:
                     print(f"         {result['signature']}")
+
+        elif args.command == "gate":
+            verdict, ranked = query.gate(args.query, signature=args.signature)
+            print(f"verdict: {verdict}")
+            # Relative to where the gate runs (the repo root), so refs stay short; each shows the number gated on
+            ref_list = ", ".join(
+                f"{os.path.relpath(ref['file'])}:{ref['qualified_name']} "
+                f"({ref.get('rerank_score', ref['similarity']):.2f})"
+                for ref in ranked.refs
+            )
+            print(f"refs: {ref_list or 'none'}")
+            module_list = ", ".join(
+                f"{os.path.relpath(module['file'])} ({module['similarity']:.2f}){' ' if module['summary'] else ''}"
+                f"{module['summary']}"
+                for module in ranked.modules[:GATE_MODULES]
+            )
+            print(f"modules: {module_list or 'none'}")
+            if ranked.rerank_error:
+                print(f"reranker: unavailable, verdict from similarity ({ranked.rerank_error})")
 
         elif args.command == "similar":
             results = query.similar(args.name, args.results)
@@ -810,6 +1410,17 @@ def main() -> None:
                 print(json.dumps(entity, indent=2, default=str))
             else:
                 print(f"Entity '{args.name}' not found")
+
+        elif args.command == "ancestors":
+            chain = query.ancestors(args.name)
+            if not chain:
+                print(f"Entity '{args.name}' not found")
+            for depth, ancestor in enumerate(chain):
+                summary = (ancestor["docstring"] or "").partition("\n")[0]
+                marker = " (generated)" if ancestor["generated"] else ""
+                print(f"{'  ' * depth}{ancestor['level']} {ancestor['qualified_name']}{marker}")
+                if summary:
+                    print(f"{'  ' * depth}  {summary}")
 
         elif args.command == "stats":
             stats = query.stats()

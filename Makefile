@@ -13,12 +13,17 @@ endif
 
 export CONDARC := $(CURDIR)/.condarc
 
-# Must match chromadb-client; keep in step with CHROMA_GIT_TAG in the code-index chroma_server.py
-CHROMA_TAG := 1.5.9
-# rust-toolchain.toml at that tag; newer rustc overflows the recursion limit in chroma-blockstore
-CHROMA_RUST := 1.92.0
+# Shared code-index services: rootless Podman containers run as systemd user units (Quadlet); settings in embedding.env
+# Unit templates and embedding.env ship as the package's resources, so the pins match the client that reads them
+CODE_INDEX_SERVICES := $(CURDIR)/packages/code-index/src/code_index/resources
+CODE_INDEX_UNITS := code-index-chroma code-index-embed code-index-rerank
+CODE_INDEX_DATA := $(CURDIR)/.harness/code-index/chroma_db
+EMBED_CACHE := $(HOME)/.cache/code-index/tei
 
-.PHONY: help env lock sync update clean chroma-install
+CODE_INDEX_CHANNEL := $(CURDIR)/.conda/conda-bld
+
+.PHONY: help env lock sync update clean code-index-package code-index-models code-index-install code-index-up \
+	code-index-down code-index-status code-index-logs
 .DEFAULT_GOAL := help
 
 help:
@@ -30,24 +35,41 @@ help:
 	@echo "  make sync [ENV=name]   auto-update lock and env if stale"
 	@echo "  make update [ENV=name] force regenerate lock and rebuild env"
 	@echo "  make clean [ENV=name]  delete ./.conda/<name>"
-	@echo "  make chroma-install    build the chroma vector DB server into ~/.cargo/bin"
+	@echo "  make code-index-package build the code-index conda package and install it into ./.conda/<name>"
+	@echo "  make code-index-models  download the embedding + reranker models (~600 MB each), with progress"
+	@echo "  make code-index-install download the models, then write the Chroma, embedding + reranker Podman units"
+	@echo "  make code-index-up      start all three; they also start at every login"
+	@echo "  make code-index-down    stop them; the vectors stay in .harness/code-index/chroma_db"
+	@echo "  make code-index-status  show the three units and whether each answers"
+	@echo "  make code-index-logs    follow the three units' logs"
 	@echo ""
 	@echo "Examples:"
 	@echo "  make env               # build dev environment"
 	@echo "  make env ENV=lint      # build lint environment"
 	@echo "  make update            # force refresh lock + env (no cd needed)"
 
+# The old env is moved aside, not deleted, until the new one is built: a failed build moves it back. Moving the new env
+# into place instead would break it, because conda writes the prefix path into scripts and shebangs.
 env:
 	@mkdir -p ./.conda && echo '**/*' > ./.conda/.gitignore
-	rm -rf $(PREFIX)
-	@if [ -f $(LOCK) ]; then \
-		conda create --yes --prefix $(PREFIX) --file $(LOCK); \
+	@if [ -e $(PREFIX) ]; then rm -rf $(PREFIX).bak && mv $(PREFIX) $(PREFIX).bak; fi
+	@if { \
+		if [ -f $(LOCK) ]; then \
+			conda create --yes --prefix $(PREFIX) --file $(LOCK); \
+		else \
+			echo "No $(LOCK) yet; solving from $(SPEC). Run 'make lock' and commit it."; \
+			conda env create --yes --prefix $(PREFIX) -f $(SPEC); \
+		fi && \
+		if compgen -G 'src/*/' >/dev/null; then \
+			conda pypi install --yes --prefix $(PREFIX) --editable .; \
+		fi; \
+	}; then \
+		rm -rf $(PREFIX).bak; \
 	else \
-		echo "No $(LOCK) yet; solving from $(SPEC). Run 'make lock' and commit it."; \
-		conda env create --yes --prefix $(PREFIX) -f $(SPEC); \
-	fi
-	@if compgen -G 'src/*/' >/dev/null; then \
-		conda pypi install --yes --prefix $(PREFIX) --editable .; \
+		echo "Environment build failed; restoring the previous $(PREFIX)."; \
+		rm -rf $(PREFIX); \
+		if [ -e $(PREFIX).bak ]; then mv $(PREFIX).bak $(PREFIX); fi; \
+		exit 1; \
 	fi
 
 lock:
@@ -81,9 +103,33 @@ update:
 clean:
 	rm -rf $(PREFIX)
 
-# chroma-cli is not on crates.io; protoc comes from the conda env (libprotobuf)
-chroma-install:
-	rustup toolchain install $(CHROMA_RUST) --profile minimal
-	PROTOC=$(CURDIR)/$(PREFIX)/bin/protoc cargo +$(CHROMA_RUST) install --locked \
-		--git https://github.com/chroma-core/chroma --tag $(CHROMA_TAG) chroma-cli
-	@command -v chroma || echo "chroma built, but ~/.cargo/bin is not on PATH"
+# Separate from env, so a failed package build or install leaves the environment as it was. A rebuilt environment
+# starts without code-index: run this again after `make env`
+code-index-package:
+	$(HOME)/.config/harnesses/scripts/crun conda-build packages/code-index/conda.recipe --croot $(CODE_INDEX_CHANNEL)
+	$(HOME)/.config/harnesses/scripts/crun conda install --yes --force-reinstall --prefix $(PREFIX) \
+		"file://$(CODE_INDEX_CHANNEL)::code-index"
+
+# Fetched here, not by TEI on first start: TEI downloads silently and the services only report "not answering"
+code-index-models:
+	@mkdir -p $(EMBED_CACHE)
+	$(HOME)/.config/harnesses/scripts/crun python $(CURDIR)/.config/harnesses/scripts/download_code_index_models.py \
+		--cache-dir $(EMBED_CACHE) --env $(CODE_INDEX_SERVICES)/embedding.env
+
+# Renders the package's unit templates with embedding.env and the paths above; run it again after changing embedding.env
+code-index-install: code-index-models
+	$(HOME)/.config/harnesses/scripts/crun code-index services install \
+		--chroma-data $(CODE_INDEX_DATA) --embed-cache $(EMBED_CACHE)
+
+code-index-up:
+	$(HOME)/.config/harnesses/scripts/crun code-index services up
+
+code-index-down:
+	$(HOME)/.config/harnesses/scripts/crun code-index services down
+
+code-index-status:
+	@systemctl --user --no-pager status $(addsuffix .service,$(CODE_INDEX_UNITS)) | grep -E '●|Active:' || true
+	$(HOME)/.config/harnesses/scripts/crun code-index services doctor
+
+code-index-logs:
+	journalctl --user -f $(addprefix -u ,$(addsuffix .service,$(CODE_INDEX_UNITS)))

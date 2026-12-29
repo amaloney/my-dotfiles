@@ -1,18 +1,20 @@
 -- Bi-temporal code knowledge graph schema
 -- SQLite for temporal/relational queries, ChromaDB for semantic search
 
--- Code entities (classes, methods, functions)
+-- Code entities (packages, modules, classes, methods, functions)
+-- build_index_temporal drops this table when it lacks generated_docstring; entities are re-extracted every build
 CREATE TABLE IF NOT EXISTS entities (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
-    entity_type TEXT NOT NULL CHECK (entity_type IN ('module', 'class', 'method', 'function', 'attribute')),
+    entity_type TEXT NOT NULL CHECK (entity_type IN ('package', 'module', 'class', 'method', 'function', 'attribute')),
     qualified_name TEXT NOT NULL,  -- e.g., "mypackage.services.module.function_name"
     file_path TEXT NOT NULL,
     line_start INTEGER NOT NULL,
     line_end INTEGER,
     signature TEXT,
-    docstring TEXT,
-    parent_id TEXT REFERENCES entities(id),  -- For methods -> class
+    docstring TEXT,                -- Author docstring only
+    generated_docstring TEXT,      -- From generated_docstrings, set only when there is no author docstring
+    parent_id TEXT REFERENCES entities(id),  -- Enclosing entity: method -> class -> module -> package
 
     -- Bi-temporal fields
     valid_from TEXT NOT NULL,      -- ISO timestamp: when entity appeared in code
@@ -32,6 +34,27 @@ CREATE INDEX IF NOT EXISTS idx_entities_type ON entities(entity_type);
 CREATE INDEX IF NOT EXISTS idx_entities_file ON entities(file_path);
 CREATE INDEX IF NOT EXISTS idx_entities_valid ON entities(valid_from, valid_until);
 CREATE INDEX IF NOT EXISTS idx_entities_qualified ON entities(qualified_name);
+CREATE INDEX IF NOT EXISTS idx_entities_parent ON entities(parent_id);
+
+-- Docstrings written by a model for entities whose source has none (docgen.py); the indexed repo is never edited.
+-- source_hash is the entity's source when generated, so a changed entity is asked for again.
+CREATE TABLE IF NOT EXISTS generated_docstrings (
+    entity_id TEXT PRIMARY KEY,
+    kind TEXT CHECK (kind IN ('package', 'module', 'class', 'function', 'method')),
+    source_hash TEXT,
+    docstring TEXT,
+    model TEXT,
+    created_at TEXT
+);
+
+-- Identifier index for lexical (BM25) search, rebuilt each build; only entities with Chroma entries get a row.
+-- terms holds qualified name, signature and docstring, each identifier followed by its `_`/camelCase parts
+-- (build_index_temporal.identifier_terms); tokenchars '_' keeps `compute_sum` one token next to `compute` and `sum`.
+CREATE VIRTUAL TABLE IF NOT EXISTS entity_terms USING fts5(
+    entity_id UNINDEXED,
+    terms,
+    tokenize = "unicode61 tokenchars '_'"
+);
 
 -- Code relationships (calls, inherits, imports, uses_type)
 CREATE TABLE IF NOT EXISTS relations (

@@ -18,7 +18,14 @@ SHELL_EXTENSIONS = {".sh", ".bash", ".ps1", ".psm1", ".psd1", ".bat", ".cmd"}
 
 
 def check_file(file_path: Path) -> list[str]:
-    """Return list of line length violations."""
+    """Return list of line length violations.
+
+    Args:
+        file_path (Path): Shell script to check. Non-shell extensions and missing files are skipped.
+
+    Returns:
+        list[str]: One message per line longer than MAX_LINE_LENGTH. Empty if the file is skipped or unreadable.
+    """
     if file_path.suffix.lower() not in SHELL_EXTENSIONS:
         return []
     if not file_path.is_file():
@@ -39,6 +46,11 @@ def check_file(file_path: Path) -> list[str]:
 
 
 def main() -> int:
+    """Check the files named on the command line, or the file from a Claude Code edit hook.
+
+    Returns:
+        int: 0 when no line is too long, 2 when any violation is found.
+    """
     parser = argparse.ArgumentParser()
     parser.add_argument("--event", choices=["edit"], help="run as a Claude Code hook")
     parser.add_argument("paths", nargs="*")

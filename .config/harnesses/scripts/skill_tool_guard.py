@@ -21,7 +21,17 @@ SKILLS_DIR = Path.home() / ".config/harnesses/skills"
 
 
 def parse_frontmatter(skill_path: Path) -> dict:
-    """Extract YAML frontmatter from a skill file."""
+    """Extract YAML frontmatter from a skill file.
+
+    Args:
+        skill_path (Path): Path to a SKILL.md file.
+
+    Returns:
+        dict: Parsed frontmatter. Empty if the file has no frontmatter or the YAML is invalid.
+
+    Raises:
+        OSError: If the skill file cannot be read.
+    """
     content = skill_path.read_text()
     if not content.startswith("---"):
         return {}
@@ -38,7 +48,14 @@ def parse_frontmatter(skill_path: Path) -> dict:
 
 
 def resolve_skill_path(entry: str) -> Path | None:
-    """Resolve a sentinel entry to a SKILL.md path."""
+    """Resolve a sentinel entry to a SKILL.md path.
+
+    Args:
+        entry (str): Either `skill:<name>` or a path to a SKILL.md file.
+
+    Returns:
+        Path | None: The existing SKILL.md path, or None if the entry is blank or does not resolve.
+    """
     entry = entry.strip()
     if not entry:
         return None
@@ -62,7 +79,16 @@ def resolve_skill_path(entry: str) -> Path | None:
 
 
 def get_loaded_skill() -> Path | None:
-    """Get the most recently loaded skill from the sentinel file."""
+    """Get the most recently loaded skill from the sentinel file.
+
+    Reads `$CLAUDE_PROJECT_DIR/.harness/session/loaded_skills.txt` and walks it from the end.
+
+    Returns:
+        Path | None: SKILL.md path of the latest entry that resolves, or None if none does.
+
+    Raises:
+        OSError: If the sentinel file exists but cannot be read.
+    """
     project_dir = os.environ.get("CLAUDE_PROJECT_DIR", ".")
     sentinel = Path(project_dir) / ".harness/session/loaded_skills.txt"
 
@@ -82,6 +108,14 @@ def get_loaded_skill() -> Path | None:
 
 
 def main() -> int:
+    """Block a tool call that the most recently loaded skill does not allow.
+
+    Reads the hook payload from stdin. Allows the call when there is no payload, no loaded skill,
+    or no `allowed-tools` list.
+
+    Returns:
+        int: 0 to allow the tool call, 2 to block it.
+    """
     try:
         data = json.load(sys.stdin)
     except json.JSONDecodeError:

@@ -11,7 +11,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from .common import (
+from llm_skills_network.common import (
     AGENTS_MD,
     CONTRACT_MD,
     SKILLS_DIR,
@@ -27,60 +27,68 @@ from .common import (
 OK_MESSAGE = "skill graph: connected (no dangling links, no orphans, handoffs acyclic, all skills terminate)"
 
 
-def check(
-    skills_dir: Path = SKILLS_DIR, agents_md: Path = AGENTS_MD, contract: Path = CONTRACT_MD
-) -> int:
+def check(skills_dir: Path = SKILLS_DIR, agents_md: Path = AGENTS_MD, contract: Path = CONTRACT_MD) -> int:
+    """Check the skill graph for dangling links, orphans, missing ranks, and backward handoffs.
+
+    Args:
+        skills_dir: Directory holding the SKILL.md files.
+        agents_md: Routing table file; a skill it mentions is not an orphan.
+        contract: File holding the rank table.
+
+    Returns:
+        int: 1 when any check fails, 0 otherwise.
+    """
     fail = 0
     files = skill_files(skills_dir)
-    names = [skill_name(f, skills_dir) for f in files]
+    names = [skill_name(skill_file, skills_dir) for skill_file in files]
     agents_text = agents_md.read_text(encoding="utf-8") if agents_md.exists() else ""
 
     inbound_links: set[str] = set()
     next_edges: list[tuple[str, str]] = []
     parsed = {}
     for path in files:
-        src = skill_name(path, skills_dir)
+        source_skill = skill_name(path, skills_dir)
         text = path.read_text(encoding="utf-8")
         links, nexts = skill_edges(text)
-        parsed[src] = (links, nexts)
+        parsed[source_skill] = (links, nexts)
         for link in links:
             if not skill_exists(link, skills_dir):
-                print(f"DANGLING: {src} -> [[{link}]]")
+                print(f"DANGLING: {source_skill} -> [[{link}]]")
                 fail = 1
-            if link != src:
+            if link != source_skill:
                 inbound_links.add(link)
-        for tgt in nexts:
-            next_edges.append((src, tgt))
+        for target_skill in nexts:
+            next_edges.append((source_skill, target_skill))
 
     for name in names:
         if name in inbound_links or mentioned_in(name, agents_text):
             continue
-        if any(tgt == name for _, tgt in next_edges):
+        if any(target_skill == name for _, target_skill in next_edges):
             continue
         print(f"ORPHAN: {name}")
         fail = 1
 
     ranks = load_ranks(contract)
-    for src, (_links, nexts) in parsed.items():
+    for source_skill, (_links, nexts) in parsed.items():
         if not nexts:
-            print(f"NO-HANDOFF: {src} declares no next: verdict")
+            print(f"NO-HANDOFF: {source_skill} declares no next: verdict")
             fail = 1
             continue
-        for tgt in nexts:
-            if tgt == "done":
+        for target_skill in nexts:
+            if target_skill == "done":
                 continue
-            rs = rank_of(src, ranks)
-            if rs is None:
-                print(f"UNRANKED: {src} (missing from rank table)")
+            source_rank = rank_of(source_skill, ranks)
+            if source_rank is None:
+                print(f"UNRANKED: {source_skill} (missing from rank table)")
                 fail = 1
                 continue
-            rt = rank_of(tgt, ranks)
-            if rt is None:
-                print(f"UNRANKED: {tgt} (target of {src}, missing from rank table)")
+            target_rank = rank_of(target_skill, ranks)
+            if target_rank is None:
+                print(f"UNRANKED: {target_skill} (target of {source_skill}, missing from rank table)")
                 fail = 1
                 continue
-            if rt <= rs:
-                print(f"RANK-VIOLATION: {src} (rank {rs}) -> {tgt} (rank {rt})")
+            if target_rank <= source_rank:
+                print(f"RANK-VIOLATION: {source_skill} (rank {source_rank}) -> {target_skill} (rank {target_rank})")
                 fail = 1
 
     if fail == 0:
@@ -89,17 +97,27 @@ def check(
 
 
 def dependents(target: str, skills_dir: Path = SKILLS_DIR, agents_md: Path = AGENTS_MD) -> int:
+    """Print every skill, and the routing table, that links to or hands off to a target.
+
+    Args:
+        target: Skill name to look up.
+        skills_dir: Directory holding the SKILL.md files.
+        agents_md: Routing table file.
+
+    Returns:
+        int: Always 0; the result is printed.
+    """
     found = False
     for path in skill_files(skills_dir):
-        src = skill_name(path, skills_dir)
-        if src == target:
+        source_skill = skill_name(path, skills_dir)
+        if source_skill == target:
             continue
         links, nexts = skill_edges(path.read_text(encoding="utf-8"))
         if target in links:
-            print(f"LINK  {src} -> [[{target}]]")
+            print(f"LINK  {source_skill} -> [[{target}]]")
             found = True
         if target in nexts:
-            print(f"NEXT  {src} -> next: {target}")
+            print(f"NEXT  {source_skill} -> next: {target}")
             found = True
     if agents_md.exists():
         text = agents_md.read_text(encoding="utf-8")
@@ -112,6 +130,15 @@ def dependents(target: str, skills_dir: Path = SKILLS_DIR, agents_md: Path = AGE
 
 
 def concept_adjacency(concept: str, skills_dir: Path = SKILLS_DIR) -> dict[str, set[str]]:
+    """Build the adjacency of a concept's member skills, keeping only edges between members.
+
+    Args:
+        concept: Router skill name; members are the router and skills in its folder.
+        skills_dir: Directory holding the SKILL.md files.
+
+    Returns:
+        dict[str, set[str]]: Member name mapped to the members it links to or hands off to.
+    """
     members = {
         name
         for name in (skill_name(path, skills_dir) for path in skill_files(skills_dir))
@@ -126,6 +153,16 @@ def concept_adjacency(concept: str, skills_dir: Path = SKILLS_DIR) -> dict[str, 
 
 
 def reachable(start: str, adjacency: dict[str, set[str]], excluded: str | None = None) -> set[str]:
+    """Return every node reachable from a start node by following edges.
+
+    Args:
+        start: Node to begin from.
+        adjacency: Directed edges keyed by node.
+        excluded: Node to treat as removed, or None.
+
+    Returns:
+        set[str]: Reachable nodes, including the start node.
+    """
     seen = {start}
     frontier = [start]
     while frontier:
@@ -138,6 +175,15 @@ def reachable(start: str, adjacency: dict[str, set[str]], excluded: str | None =
 
 
 def component_count(adjacency: dict[str, set[str]], excluded: str | None = None) -> int:
+    """Count connected components after optionally removing one node.
+
+    Args:
+        adjacency: Undirected edges keyed by node.
+        excluded: Node to remove before counting, or None.
+
+    Returns:
+        int: Number of connected components.
+    """
     unvisited = set(adjacency) - {excluded}
     count = 0
     while unvisited:
@@ -147,6 +193,14 @@ def component_count(adjacency: dict[str, set[str]], excluded: str | None = None)
 
 
 def cut_vertices(adjacency: dict[str, set[str]]) -> set[str]:
+    """Find the nodes whose removal splits the graph into more components.
+
+    Args:
+        adjacency: Directed edges keyed by node.
+
+    Returns:
+        set[str]: Cut vertices of the undirected version of the graph.
+    """
     undirected: dict[str, set[str]] = {node: set(targets) for node, targets in adjacency.items()}
     for node, targets in adjacency.items():
         for target in targets:
@@ -178,6 +232,15 @@ def fragile_returns(
 
 
 def connectivity(concept: str, skills_dir: Path = SKILLS_DIR) -> int:
+    """Check that a concept is strongly connected, has no cut vertices, and survives losing any one node.
+
+    Args:
+        concept: Router skill name to check.
+        skills_dir: Directory holding the SKILL.md files.
+
+    Returns:
+        int: 0 when the concept passes every check; 1 when a check fails or the concept is unknown.
+    """
     adjacency = concept_adjacency(concept, skills_dir)
     if concept not in adjacency:
         print(f"error: unknown concept '{concept}'", file=sys.stderr)
@@ -208,6 +271,14 @@ def connectivity(concept: str, skills_dir: Path = SKILLS_DIR) -> int:
 
 
 def emit_dot(skills_dir: Path = SKILLS_DIR) -> str:
+    """Emit the skill graph as Graphviz DOT source.
+
+    Args:
+        skills_dir: Directory holding the SKILL.md files.
+
+    Returns:
+        str: DOT source text ending in a newline.
+    """
     lines = [
         "digraph skills {",
         "  rankdir=LR;",
@@ -230,14 +301,25 @@ def emit_dot(skills_dir: Path = SKILLS_DIR) -> str:
 
 
 def render(output: Path, skills_dir: Path = SKILLS_DIR) -> int:
+    """Render the skill graph to an image with Graphviz, also writing the DOT source beside it.
+
+    Args:
+        output: Image path; its suffix selects the format, defaulting to png.
+        skills_dir: Directory holding the SKILL.md files.
+
+    Returns:
+        int: 0 on success; 1 when the dot binary is missing.
+    """
     dot = shutil.which("dot")
     if dot is None:
         print("graphviz required: brew install graphviz", file=sys.stderr)
         return 1
     dot_file = output.with_suffix(".dot")
     dot_file.write_text(emit_dot(skills_dir), encoding="utf-8")
-    fmt = output.suffix.lstrip(".") or "png"
-    subprocess.run([dot, f"-T{fmt}", str(dot_file), "-o", str(output)], check=True)
+    image_format = output.suffix.lstrip(".") or "png"
+    subprocess.run(  # noqa: S603  # argv list from which(), no shell
+        [dot, f"-T{image_format}", str(dot_file), "-o", str(output)], check=True
+    )
     print(f"Generated: {output}")
     print(f"DOT source: {dot_file}")
     return 0

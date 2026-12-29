@@ -53,6 +53,7 @@ fn helper(count: usize) -> usize {
 
 @pytest.fixture
 def crate(tmp_path: Path) -> Path:
+    """Build a small Rust crate on disk for extraction tests."""
     (tmp_path / "Cargo.toml").write_text('[package]\nname = "fixture"\nversion = "0.1.0"\nedition = "2021"\n')
     (tmp_path / "src" / "net").mkdir(parents=True)
     (tmp_path / "src" / "lib.rs").write_text(LIB_RS)
@@ -61,7 +62,7 @@ def crate(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def items_by_qualified_name(crate: Path, relative: str) -> dict[str, RustItem]:
+def items_by_qualified_name(crate: Path, relative: str) -> dict[str, RustItem]:  # style:allow  shared by 5 tests
     """Extract one fixture file, keyed for direct lookup by qualified name.
 
     Args:
@@ -75,6 +76,7 @@ def items_by_qualified_name(crate: Path, relative: str) -> dict[str, RustItem]:
 
 
 def test_struct_is_class_with_doc_and_attributes(crate: Path) -> None:
+    """Check that a Rust struct is extracted as a class with its doc and attributes."""
     header = items_by_qualified_name(crate, "src/lib.rs")["Header"]
     assert header.entity_type == "class"
     assert header.docstring == "A parsed header."
@@ -83,6 +85,7 @@ def test_struct_is_class_with_doc_and_attributes(crate: Path) -> None:
 
 
 def test_impl_fn_is_method_with_parent(crate: Path) -> None:
+    """Check that an impl function is extracted as a method of its type."""
     items = items_by_qualified_name(crate, "src/lib.rs")
     parse = items["Header.parse"]
     assert parse.entity_type == "method"
@@ -93,6 +96,7 @@ def test_impl_fn_is_method_with_parent(crate: Path) -> None:
 
 
 def test_trait_impl_and_supertrait_become_inherits(crate: Path) -> None:
+    """Check that trait impls and supertraits become inherits relations."""
     items = items_by_qualified_name(crate, "src/lib.rs")
     header_relations = [(relation.rel_type, relation.target_name) for relation in items["Header"].relations]
     codec_relations = [(relation.rel_type, relation.target_name) for relation in items["Codec"].relations]
@@ -102,6 +106,7 @@ def test_trait_impl_and_supertrait_become_inherits(crate: Path) -> None:
 
 
 def test_free_fn_calls_imports_and_async(crate: Path) -> None:
+    """Check that free functions record calls, imports, and async status."""
     items = items_by_qualified_name(crate, "src/lib.rs")
     assert items["fetch_all"].entity_type == "function"
     assert items["fetch_all"].is_async
@@ -113,6 +118,7 @@ def test_free_fn_calls_imports_and_async(crate: Path) -> None:
 
 
 def test_nested_module_qualified_name(crate: Path) -> None:
+    """Check that nested modules produce dotted qualified names."""
     assert list(items_by_qualified_name(crate, "src/net/http.rs")) == ["net.http.send"]
     assert extract_rust(crate / "src" / "net" / "mod.rs", crate) == []
 
@@ -122,4 +128,5 @@ def test_nested_module_qualified_name(crate: Path) -> None:
     [("src/lib.rs", ""), ("src/main.rs", ""), ("src/net/mod.rs", "net"), ("src/net/http.rs", "net.http")],
 )
 def test_module_name_for(tmp_path: Path, relative: str, expected: str) -> None:
+    """Check that module_name_for maps Rust source paths to module names."""
     assert module_name_for(tmp_path / relative, tmp_path) == expected

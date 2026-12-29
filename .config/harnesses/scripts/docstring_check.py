@@ -30,24 +30,39 @@ import subprocess
 import sys
 from pathlib import Path
 
+from docblocks import module_identity  # pyrefly: ignore[missing-import]
+
 DOGE_HELPER = Path.home() / ".cargo" / "bin" / "vim-doge-helper"
 
 # Skip docstring checks for infrastructure/harness code (both symlinks and targets)
 EXCLUDED_PATHS = (
     str(Path.home() / ".config" / "harnesses"),
     str(Path.home() / ".claude" / "skills"),
-    str(Path.home() / "Development" / "open-source" / "amaloney" / "my-dotfiles" / ".config" / "harnesses"),
 )
 
 
 def is_test_file(filepath: str) -> bool:
-    """Check if file is a test file (test_*.py, *_test.py, or conftest.py)."""
+    """Check if file is a test file (test_*.py, *_test.py, or conftest.py).
+
+    Args:
+        filepath (str): Path to the Python file.
+
+    Returns:
+        bool: True when the file name marks a test file or conftest.
+    """
     name = Path(filepath).name
     return name.startswith("test_") or name.endswith("_test.py") or name == "conftest.py"
 
 
 def has_pytest_fixture_decorator(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
-    """Check if function has @pytest.fixture decorator."""
+    """Check if function has @pytest.fixture decorator.
+
+    Args:
+        node (ast.FunctionDef | ast.AsyncFunctionDef): The function definition to inspect.
+
+    Returns:
+        bool: True when a decorator is `fixture`, `pytest.fixture`, or a call to either.
+    """
     for decorator in node.decorator_list:
         if isinstance(decorator, ast.Attribute) and decorator.attr == "fixture":
             return True
@@ -84,7 +99,14 @@ def get_edited_file() -> str | None:
 
 
 def is_google_style_docstring(docstring: str | None) -> bool:
-    """Check if docstring follows Google style with Args/Returns/Raises sections."""
+    """Check if docstring follows Google style with Args/Returns/Raises sections.
+
+    Args:
+        docstring (str | None): The docstring text, or None when absent.
+
+    Returns:
+        bool: False for a missing or one-line docstring, True when it has Google-style sections.
+    """
     if not docstring:
         return False
     # One-liners are not Google style
@@ -118,37 +140,38 @@ def has_parameters_or_meaningful_return(node: ast.FunctionDef | ast.AsyncFunctio
     return not (isinstance(node.returns, ast.Constant) and node.returns.value is None)
 
 
-def check_function(node: ast.FunctionDef | ast.AsyncFunctionDef, in_test_file: bool = False) -> dict | None:
-    """Check if a function needs a better docstring."""
-    # Skip private/dunder methods
-    if node.name.startswith("_") and not node.name.startswith("__init__"):
+def check_definition(
+    node: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef, in_test_file: bool = False
+) -> dict | None:
+    """Classify one definition's docstring problem, if any.
+
+    Args:
+        node: Function, method or class definition, at any nesting depth.
+        in_test_file: Whether test functions and fixtures get the presence-only check.
+
+    Returns:
+        dict | None: Issue with `line`, `name`, `kind`, `issue` (and `current` when incomplete), or None.
+    """
+    # Dunders other than __init__ are documented by the data model; private names are not.
+    if node.name != "__init__" and node.name.startswith("__") and node.name.endswith("__"):
         return None
 
     docstring = ast.get_docstring(node)
+    kind = "class" if isinstance(node, ast.ClassDef) else "function"
+    if docstring is None:
+        return {"line": node.lineno, "name": node.name, "kind": kind, "issue": "missing"}
 
-    # In test files: skip Args/Returns for test functions and fixtures
-    if in_test_file and (node.name.startswith("test_") or has_pytest_fixture_decorator(node)):
-        if docstring is None:
-            return {
-                "line": node.lineno,
-                "name": node.name,
-                "issue": "missing",
-            }
+    # Classes and test functions/fixtures only need a docstring to exist.
+    if isinstance(node, ast.ClassDef) or (
+        in_test_file and (node.name.startswith("test_") or has_pytest_fixture_decorator(node))
+    ):
         return None
 
-    # No docstring at all
-    if docstring is None:
-        return {
-            "line": node.lineno,
-            "name": node.name,
-            "issue": "missing",
-        }
-
-    # Has parameters/return but docstring is not Google style
     if has_parameters_or_meaningful_return(node) and not is_google_style_docstring(docstring):
         return {
             "line": node.lineno,
             "name": node.name,
+            "kind": kind,
             "issue": "incomplete",
             "current": docstring.split("\n")[0][:50],
         }
@@ -156,12 +179,56 @@ def check_function(node: ast.FunctionDef | ast.AsyncFunctionDef, in_test_file: b
     return None
 
 
+def namespace_package(path: Path) -> str | None:
+    """The file's directory, when it is a namespace package nested in a regular one.
+
+    A top-level namespace package looks the same as a loose folder of scripts, so only
+    directories inside a regular package (parent has `__init__.py`) are reported.
+
+    Args:
+        path: Python file being checked.
+
+    Returns:
+        str | None: Name of the namespace package directory, or None.
+    """
+    directory = path.resolve().parent
+    if (directory / "__init__.py").exists() or not (directory.parent / "__init__.py").exists():
+        return None
+    return directory.name
+
+
+def describe_issue(filepath: str, issue: dict) -> str:
+    """One finding line, shared by this hook and style_gates.py.
+
+    Args:
+        filepath: File the issue was found in.
+        issue: Issue dict from `check_file`.
+
+    Returns:
+        str: `path:line: kind `name` ...` finding text.
+    """
+    where = f"{filepath}:{issue['line']}: {issue['kind']} `{issue['name']}`"
+    if issue["issue"] == "missing":
+        return f"{where} has no docstring"
+    if issue["issue"] == "namespace":
+        return f"{where} is a namespace package (no __init__.py), so it has no package docstring"
+    return f'{where} needs Args/Returns (has: "{issue["current"]}...")'
+
+
 def generate_scaffold(filepath: str, line: int) -> list[str] | None:
-    """Run vim-doge-helper to generate a docstring scaffold."""
+    """Run vim-doge-helper to generate a docstring scaffold.
+
+    Args:
+        filepath (str): Path to the Python file.
+        line (int): Line of the definition to document.
+
+    Returns:
+        list[str] | None: The scaffold's docblock lines, or None when the helper is missing, fails, or times out.
+    """
     if not DOGE_HELPER.exists():
         return None
     try:
-        result = subprocess.run(
+        result = subprocess.run(  # noqa: S603 fixed argv, no shell
             [
                 str(DOGE_HELPER),
                 "--filepath",
@@ -207,10 +274,17 @@ def check_file(filepath: str) -> list[dict]:
     except (OSError, SyntaxError):
         return []
 
+    path = Path(filepath)
+    if ast.get_docstring(tree) is None:
+        kind, name = module_identity(path)
+        issues.append({"line": 1, "name": name, "kind": kind, "issue": "missing"})
+    if namespace := namespace_package(path):
+        issues.append({"line": 1, "name": namespace, "kind": "package", "issue": "namespace"})
+
     in_test = is_test_file(filepath)
     for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            issue = check_function(node, in_test_file=in_test)
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            issue = check_definition(node, in_test_file=in_test)
             if issue:
                 issues.append(issue)
 
@@ -218,6 +292,11 @@ def check_file(filepath: str) -> list[dict]:
 
 
 def main() -> int:
+    """Check the file named by the hook event and print up to five docstring findings.
+
+    Returns:
+        int: 1 when a fixable docstring issue was found, otherwise 0.
+    """
     filepath = get_edited_file()
     if not filepath or not filepath.endswith(".py"):
         return 0
@@ -229,10 +308,7 @@ def main() -> int:
     # Output findings
     print("== docstring ==", file=sys.stderr)  # noqa: T201 CLI output
     for issue in issues[:5]:  # Limit to 5 to avoid noise
-        if issue["issue"] == "missing":
-            finding = f"{filepath}:{issue['line']}: `{issue['name']}` has no docstring"
-        else:
-            finding = f'{filepath}:{issue["line"]}: `{issue["name"]}` needs Args/Returns (has: "{issue["current"]}...")'
+        finding = describe_issue(filepath, issue)
 
         # Try to generate scaffold hint
         scaffold = generate_scaffold(filepath, issue["line"])
@@ -248,8 +324,8 @@ def main() -> int:
         file=sys.stderr,
     )
 
-    # Return non-zero to block until docstrings are fixed
-    return 1
+    # No docstring can fix a namespace package, so it alone must not block.
+    return int(any(issue["issue"] != "namespace" for issue in issues))
 
 
 if __name__ == "__main__":

@@ -26,12 +26,16 @@ agents do not load it.
 - Fetched web resources (webpages, articles, docs): capture via chat-provenance `save_source.py` into
   `.harness/research/` before relying on the content
 - Verification (reviews, tests, plans): assume wrong, hunt; approval is failure. Not for research/generation.
+- Evaluation data never reaches what it scores: no fit, tuning or choice sees it, and no one (subagents included) writes
+  an evaluation item or expected value while seeing the answer. Rules: `models` (MO1) and `models/holdout`
 - For Python environments, dependency management, and Python task execution, use
   `~/.config/harnesses/scripts/crun <cmd>` (e.g., `~/.config/harnesses/scripts/crun pytest`). Never use
   `conda run -n ...`, `conda activate`, or the global conda — a PreToolUse guard blocks these. If a project has
   `.conda/dev`, `crun` uses it; otherwise it falls back to global base. Do not use `pip`, `pixi`, `uv`, or another
-  Python environment/dependency manager directly. For pure-Python PyPI packages unavailable from Conda channels, list
-  them in `environment.yaml` with the `conda-pypi` channel (rattler solver) so the lockfile records them; use
+  Python environment/dependency manager directly. Provider order: conda (`defaults`), then conda-forge, then PyPI. Name
+  a non-default provider per package (`conda-forge::pandas`, `conda-pypi::jupyterlab`), in commands and in
+  `environment.yaml`, so the lockfile records it; never `-c`/`--channel` or an extra `channels:` entry, which pulls
+  every transitive dependency from that channel too. Any subagent brief containing a conda command states this. Use
   `conda pypi install --editable .` only for editable installs.
 - Subagent Task prompts contain only file paths and a concise spec, at most 50 words; omit narration and request
   restatements.
@@ -60,12 +64,14 @@ Legend: O = orchestrator, L = leaf, S = stage
 | Artifacts | `artifacts` | L | images, mermaid |
 | Markdown | (hook: prettier) | - | auto-format on edit |
 | Code search | `code-index` | L | semantic search; run before new code |
+| Code questions | `code-chat` | L | cited answers about an indexed repo |
 | Research | `research` | L | papers, notes, sources |
 | Writing | `writing` | O | all text for people; nodes in skill |
 | Trust bounds | `trust-boundaries` | L | secrets/devices crossing isolation |
 | Skill authoring | `skill-authoring` | L | one job; concept → rule → example |
 | Accessibility | `accessibility` | L | a11y |
 | Verification | `verify` | L | verify claims |
+| Models | `models` | O | evaluation, holdout, data leakage |
 | Commits | `git-commit` | L | staging, attribution |
 <!-- prettier-ignore-end -->
 

@@ -21,15 +21,21 @@ build, or refresh an index.
 1. Missing `.harness/code-index/code_graph.db` → `unavailable`.
 2. Run `sqlite3 -readonly .harness/code-index/code_graph.db 'SELECT COUNT(*) FROM current_entities;'`. Query error or
    zero rows → `unavailable` immediately.
-3. On a populated index, run
-   `~/.config/harnesses/scripts/crun python .harness/code-index/query_temporal.py search "<requested behavior>"`.
-   Search/dependency failure → `unavailable`; do not install anything.
-4. Score >= 0.8 is a reuse match; otherwise return `no-match`.
+3. On a populated index, run from the repo root:
+   `~/.config/harnesses/scripts/crun code-index gate "<requested behavior>" --signature "<draft def line>"`. Always pass
+   the draft signature; what it adds has not been measured without a leak. The command prints the verdict, the refs and
+   the modules itself. Any failure gives `unavailable`. Do not install anything.
+4. `similar` means "read these refs before writing", not "reuse this". The verdict is a threshold on a score, so it can
+   pass a request for code that doesn't exist and miss code that does. Read the refs whatever it says, and don't take
+   unhelpful refs as proof that nothing exists: for requests worded like real issues, the right function was among the
+   top five only about half the time ([evaluation.md](docs/evaluation.md)). Read the top module when nothing fits,
+   because a new function belongs in that module.
 5. Return only:
 
 ```
 verdict: similar | no-match | unavailable
 refs: file:symbol (score), ...
+modules: path (similarity) summary, ...
 next: <stage>
 ```
 
@@ -41,7 +47,7 @@ index.
 Before creating a new function, class, or constant, query the index:
 
 ```bash
-~/.config/harnesses/scripts/crun python .harness/code-index/query_temporal.py duplicates | grep -i "<name>"
+~/.config/harnesses/scripts/crun code-index duplicates | grep -i "<name>"
 ```
 
 If the name exists elsewhere:
@@ -49,7 +55,11 @@ If the name exists elsewhere:
 - **Reuse**: Import and use the existing implementation
 - **Refactor**: If existing is insufficient, modify it rather than creating parallel
 
-The `find_duplicates()` command returns same-name entities in different files. High-similarity names (e.g.,
-`fetch_metadata` vs `get_metadata`) warrant manual review via semantic search.
+The `duplicates` command returns same-name entities in different files. High-similarity names (e.g., `fetch_metadata` vs
+`get_metadata`) warrant manual review with `code-index search`.
 
-Build or refresh only in a separate main-agent action, following `scripts/README.md`.
+To answer a person's question about the code, use [[code-chat]].
+
+Build or refresh only in a separate main-agent action, following `docs/build-an-index.md`. The package and its commands
+are described in `packages/code-index/README.md` in the dotfiles repo. Measuring a change to the search follows
+[[models/holdout]] and `docs/evaluation.md`.

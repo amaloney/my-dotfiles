@@ -1,3 +1,5 @@
+"""Tests for llm_skills_network.brief: rule and example table parsing, axiom short forms, and the brief CLI."""
+
 # ruff: noqa: S101  # pytest asserts are the test idiom
 from __future__ import annotations
 

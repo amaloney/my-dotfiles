@@ -42,7 +42,7 @@ version = "0.1.0"
 requires-python = ">= 3.12"
 
 [tool.pixi.workspace]               # [tool.pixi.project] is the deprecated name
-channels = ["conda-forge"]
+channels = ["https://repo.anaconda.com/pkgs/main"]
 platforms = ["osx-arm64", "osx-64", "linux-64", "win-64"]
 
 [tool.pixi.dependencies]            # PX3

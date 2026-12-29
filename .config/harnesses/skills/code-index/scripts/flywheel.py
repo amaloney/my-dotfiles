@@ -10,6 +10,7 @@ Probabilistic model:
 - Bayesian promotion: P(θ > τ) instead of hard score thresholds
 """
 
+import argparse
 import contextlib
 import json
 import math
@@ -37,34 +38,46 @@ TAU = 0.7  # Promotion threshold: P(success) > τ
 CONFIDENCE_THRESHOLD = 0.9  # Require 90% confidence for promotion
 
 
-def beta_mean(alpha: float, beta: float) -> float:
-    """E[θ] = α / (α + β)"""
-    return alpha / (alpha + beta)
-
-
 def beta_stddev(alpha: float, beta: float) -> float:
-    """σ = sqrt(αβ / ((α+β)²(α+β+1)))"""
+    """Compute the standard deviation of a Beta(alpha, beta) distribution.
+
+    σ = sqrt(αβ / ((α+β)²(α+β+1))).
+
+    Args:
+        alpha (float): Shape parameter α.
+        beta (float): Shape parameter β.
+
+    Returns:
+        float: Standard deviation of θ.
+    """
     total = alpha + beta
     return math.sqrt((alpha * beta) / (total * total * (total + 1)))
 
 
-def beta_cdf_approx(x: float, alpha: float, beta: float) -> float:
-    """Approximate CDF using normal approximation (valid for α,β > 5)."""
+def beta_cdf_approx(point: float, alpha: float, beta: float) -> float:
+    """Approximate the CDF of a Beta(alpha, beta) distribution at point.
+
+    Uses a normal approximation, valid for α, β > 5. Returns 0.5 when
+    α + β < 5, since there is not enough data to be confident.
+
+    Args:
+        point (float): Point at which to evaluate the CDF.
+        alpha (float): Shape parameter α.
+        beta (float): Shape parameter β.
+
+    Returns:
+        float: Approximate P(θ <= x), in [0, 1].
+    """
     if alpha + beta < 5:
         # Not enough data, return 0.5 (uncertain)
         return 0.5
-    mean = beta_mean(alpha, beta)
+    mean = alpha / (alpha + beta)
     std = beta_stddev(alpha, beta)
     if std == 0:
-        return 1.0 if mean > x else 0.0
-    z = (x - mean) / std
+        return 1.0 if mean > point else 0.0
+    standard_score = (point - mean) / std
     # Approximate standard normal CDF using error function
-    return 0.5 * (1 + math.erf(z / math.sqrt(2)))
-
-
-def prob_above_threshold(alpha: float, beta: float, threshold: float = TAU) -> float:
-    """P(θ > threshold) = 1 - CDF(threshold)"""
-    return 1.0 - beta_cdf_approx(threshold, alpha, beta)
+    return 0.5 * (1 + math.erf(standard_score / math.sqrt(2)))
 
 
 @dataclass
@@ -86,9 +99,40 @@ class Skill:
     alpha: float = 1.0
     beta: float = 1.0
 
+    @classmethod
+    def from_row(cls, row: sqlite3.Row) -> "Skill":
+        """Convert a skills table row into a Skill.
+
+        Args:
+            row (sqlite3.Row): Row from the skills table.
+
+        Returns:
+            Skill: Populated skill, with alpha and beta defaulting to 1.0 if absent.
+        """
+        return cls(
+            id=row["id"],
+            name=row["name"],
+            description=row["description"],
+            error_type=row["error_type"],
+            score=row["score"],
+            skill_class=row["class"],
+            evidence_count=row["evidence_count"],
+            success_count=row["success_count"],
+            failure_count=row["failure_count"],
+            created_at=row["created_at"],
+            last_used_at=row["last_used_at"],
+            # sqlite3.Row `in` tests values, not column names — .keys() is required
+            alpha=row["alpha"] if "alpha" in row.keys() else 1.0,  # noqa: SIM118
+            beta=row["beta"] if "beta" in row.keys() else 1.0,  # noqa: SIM118
+        )
+
     @property
     def success_rate(self) -> float:
-        """Legacy percentage success rate."""
+        """Legacy percentage success rate.
+
+        Returns:
+            float: 100 * successes / (successes + failures), or 0.0 with no outcomes.
+        """
         total = self.success_count + self.failure_count
         if total == 0:
             return 0.0
@@ -96,28 +140,48 @@ class Skill:
 
     @property
     def mean(self) -> float:
-        """E[θ] - expected success probability."""
-        return beta_mean(self.alpha, self.beta)
+        """Expected success probability E[θ].
+
+        Returns:
+            float: Mean of the skill's Beta(alpha, beta) distribution.
+        """
+        return self.alpha / (self.alpha + self.beta)
 
     @property
     def stddev(self) -> float:
-        """Standard deviation of success probability."""
+        """Standard deviation of the success probability.
+
+        Returns:
+            float: Standard deviation of the skill's Beta(alpha, beta) distribution.
+        """
         return beta_stddev(self.alpha, self.beta)
 
     @property
     def confidence_interval(self) -> tuple[float, float]:
-        """95% credible interval (mean ± 1.96σ)."""
+        """95% credible interval (mean ± 1.96σ), clipped to [0, 1].
+
+        Returns:
+            tuple[float, float]: Lower and upper bounds of the interval.
+        """
         margin = 1.96 * self.stddev
         return (max(0, self.mean - margin), min(1, self.mean + margin))
 
     @property
     def prob_effective(self) -> float:
-        """P(θ > 0.7) - probability skill is effective."""
-        return prob_above_threshold(self.alpha, self.beta, TAU)
+        """Probability that the skill is effective, P(θ > 0.7).
+
+        Returns:
+            float: P(θ > TAU) from the skill's Beta(alpha, beta) distribution.
+        """
+        return 1.0 - beta_cdf_approx(TAU, self.alpha, self.beta)
 
     @property
     def bayesian_class(self) -> str:
-        """Probabilistic skill class based on P(θ > τ)."""
+        """Probabilistic skill class based on P(θ > τ).
+
+        Returns:
+            str: "proven", "anti-pattern", "correctable", or "noise".
+        """
         p_effective = self.prob_effective
         if p_effective > CONFIDENCE_THRESHOLD:
             return "proven"
@@ -140,10 +204,20 @@ class MetaKnowledge:
 
     @property
     def mean(self) -> float:
-        return beta_mean(self.alpha, self.beta)
+        """Expected class-level success probability.
+
+        Returns:
+            float: E[θ] of the class-level Beta(alpha, beta) prior.
+        """
+        return self.alpha / (self.alpha + self.beta)
 
     @property
     def stddev(self) -> float:
+        """Standard deviation of the class-level success probability.
+
+        Returns:
+            float: Standard deviation of the class-level Beta(alpha, beta) prior.
+        """
         return beta_stddev(self.alpha, self.beta)
 
 
@@ -161,6 +235,29 @@ class Episode:
     skills_discovered: list[int]
     started_at: str
     completed_at: str | None
+
+    @classmethod
+    def from_row(cls, row: sqlite3.Row) -> "Episode":
+        """Convert an episodes table row into an Episode.
+
+        Args:
+            row (sqlite3.Row): Row from the episodes table.
+
+        Returns:
+            Episode: Populated episode, with JSON list columns decoded.
+        """
+        return cls(
+            id=row["id"],
+            task_description=row["task_description"],
+            packages=json.loads(row["packages"] or "[]"),
+            approach=row["approach"],
+            outcome=row["outcome"],
+            lessons=json.loads(row["lessons"] or "[]"),
+            skills_applied=json.loads(row["skills_applied"] or "[]"),
+            skills_discovered=json.loads(row["skills_discovered"] or "[]"),
+            started_at=row["started_at"],
+            completed_at=row["completed_at"],
+        )
 
 
 @dataclass
@@ -187,62 +284,79 @@ class Flywheel:
     - Level 3: Observations x_i ∈ {0, 1}
     """
 
-    def __init__(self, db_path: Path):
+    def __init__(self, db_path: Path) -> None:
+        """Create a flywheel bound to a SQLite database.
+
+        No connection is opened until the first query.
+
+        Args:
+            db_path (Path): Path to the SQLite database file.
+        """
         self.db_path = db_path
         self.conn: sqlite3.Connection | None = None
         # Cache for class patterns
         self._error_class_patterns: dict[str, re.Pattern] | None = None
         self._fix_class_patterns: dict[str, re.Pattern] | None = None
 
-    def _get_conn(self) -> sqlite3.Connection:
+    def get_conn(self) -> sqlite3.Connection:
+        """Return the shared SQLite connection, opening it on first use.
+
+        On first open, sets the row factory and ensures the flywheel tables exist.
+
+        Returns:
+            sqlite3.Connection: The open connection.
+        """
         if self.conn is None:
-            self.conn = sqlite3.connect(self.db_path)
-            self.conn.row_factory = sqlite3.Row
-            # Ensure flywheel tables exist
-            self._ensure_tables()
+            conn = sqlite3.connect(self.db_path)
+            conn.row_factory = sqlite3.Row
+            self.conn = conn
+            self.ensure_tables(conn)
         return self.conn
 
-    def _ensure_tables(self):
-        """Create flywheel tables if they don't exist."""
+    def ensure_tables(self, conn: sqlite3.Connection) -> None:
+        """Create flywheel tables if they don't exist.
+
+        Args:
+            conn (sqlite3.Connection): Freshly opened connection to initialize.
+        """
         schema_path = self.db_path.parent / "schema.sql"
         if schema_path.exists():
-            # Extract just the flywheel portion and execute
-            self.conn.executescript(schema_path.read_text())
-            self.conn.commit()
+            conn.executescript(schema_path.read_text())
+            conn.commit()
 
-        # Migrate existing skills to Bayesian parameters if needed
-        self._migrate_to_bayesian()
+        # Databases created before the Bayesian model lack alpha/beta columns
+        self.migrate_to_bayesian(conn)
 
-    def _migrate_to_bayesian(self):
-        """Add alpha/beta columns and migrate existing data."""
-        # Check if alpha column exists
-        columns = [row[1] for row in self.conn.execute("PRAGMA table_info(skills)").fetchall()]
+    def migrate_to_bayesian(self, conn: sqlite3.Connection) -> None:
+        """Add alpha/beta columns and migrate existing data.
+
+        Args:
+            conn (sqlite3.Connection): Connection whose skills table to migrate.
+        """
+        columns = [row[1] for row in conn.execute("PRAGMA table_info(skills)").fetchall()]
         if "alpha" not in columns:
             try:
-                self.conn.execute("ALTER TABLE skills ADD COLUMN alpha REAL DEFAULT 1.0")
-                self.conn.execute("ALTER TABLE skills ADD COLUMN beta REAL DEFAULT 1.0")
+                conn.execute("ALTER TABLE skills ADD COLUMN alpha REAL DEFAULT 1.0")
+                conn.execute("ALTER TABLE skills ADD COLUMN beta REAL DEFAULT 1.0")
                 # Migrate existing skills: α = 1 + successes, β = 1 + failures
-                self.conn.execute("""
+                conn.execute("""
                     UPDATE skills SET
                         alpha = 1.0 + success_count,
                         beta = 1.0 + failure_count
                 """)
-                self.conn.commit()
+                conn.commit()
             except sqlite3.Error:
                 pass  # Column might already exist
 
-    def close(self):
+    def close(self) -> None:
+        """Close the SQLite connection if it is open."""
         if self.conn:
             self.conn.close()
             self.conn = None
 
-    # ═══════════════════════════════════════════════════════════════
-    # CLASSIFICATION (Meta-Learning)
-    # ═══════════════════════════════════════════════════════════════
-
-    def _load_class_patterns(self) -> None:
+    def load_class_patterns(self) -> None:
         """Load regex patterns for error/fix classification."""
-        conn = self._get_conn()
+        conn = self.get_conn()
 
         self._error_class_patterns = {}
         for row in conn.execute("SELECT name, pattern FROM error_classes WHERE pattern IS NOT NULL"):
@@ -255,8 +369,18 @@ class Flywheel:
                 self._fix_class_patterns[row["name"]] = re.compile(row["pattern"], re.IGNORECASE)
 
     def classify_error(self, error_type: str) -> str | None:
-        """Map error type to error class using patterns."""
-        conn = self._get_conn()
+        """Map error type to error class using patterns.
+
+        Checks the membership cache first, then the compiled regex patterns.
+        A pattern match is cached for future lookups.
+
+        Args:
+            error_type (str): Raw error type string.
+
+        Returns:
+            str | None: Matching error class name, or None if no pattern matches.
+        """
+        conn = self.get_conn()
 
         # Check cached membership first
         row = conn.execute(
@@ -270,20 +394,30 @@ class Flywheel:
 
         # Load patterns if needed
         if self._error_class_patterns is None:
-            self._load_class_patterns()
+            self.load_class_patterns()
 
         # Match against patterns
-        for class_name, pattern in self._error_class_patterns.items():
+        for class_name, pattern in (self._error_class_patterns or {}).items():
             if pattern.search(error_type):
                 # Cache the mapping
-                self._cache_error_class(error_type, class_name)
+                self.cache_error_class(error_type, class_name)
                 return class_name
 
         return None
 
     def classify_fix(self, fix_action: str) -> str | None:
-        """Map fix action to fix class using patterns."""
-        conn = self._get_conn()
+        """Map fix action to fix class using patterns.
+
+        Checks the membership cache first, then the compiled regex patterns.
+        A pattern match is cached for future lookups.
+
+        Args:
+            fix_action (str): Raw fix action string.
+
+        Returns:
+            str | None: Matching fix class name, or None if no pattern matches.
+        """
+        conn = self.get_conn()
 
         # Check cached membership first
         row = conn.execute(
@@ -297,20 +431,25 @@ class Flywheel:
 
         # Load patterns if needed
         if self._fix_class_patterns is None:
-            self._load_class_patterns()
+            self.load_class_patterns()
 
         # Match against patterns
-        for class_name, pattern in self._fix_class_patterns.items():
+        for class_name, pattern in (self._fix_class_patterns or {}).items():
             if pattern.search(fix_action):
                 # Cache the mapping
-                self._cache_fix_class(fix_action, class_name)
+                self.cache_fix_class(fix_action, class_name)
                 return class_name
 
         return None
 
-    def _cache_error_class(self, error_type: str, class_name: str) -> None:
-        """Cache error type to class mapping."""
-        conn = self._get_conn()
+    def cache_error_class(self, error_type: str, class_name: str) -> None:
+        """Cache error type to class mapping.
+
+        Args:
+            error_type (str): Raw error type string.
+            class_name (str): Error class name to associate with error_type.
+        """
+        conn = self.get_conn()
         try:
             conn.execute(
                 """
@@ -323,9 +462,14 @@ class Flywheel:
         except sqlite3.Error:
             pass
 
-    def _cache_fix_class(self, fix_action: str, class_name: str) -> None:
-        """Cache fix action to class mapping."""
-        conn = self._get_conn()
+    def cache_fix_class(self, fix_action: str, class_name: str) -> None:
+        """Cache fix action to class mapping.
+
+        Args:
+            fix_action (str): Raw fix action string.
+            class_name (str): Fix class name to associate with fix_action.
+        """
+        conn = self.get_conn()
         try:
             conn.execute(
                 """
@@ -339,8 +483,16 @@ class Flywheel:
             pass
 
     def get_meta_knowledge(self, error_class: str, fix_class: str) -> MetaKnowledge | None:
-        """Get class-level prior for (error_class, fix_class)."""
-        conn = self._get_conn()
+        """Get class-level prior for (error_class, fix_class).
+
+        Args:
+            error_class (str): Error class name.
+            fix_class (str): Fix class name.
+
+        Returns:
+            MetaKnowledge | None: Stored prior, or None if the pair has no row.
+        """
+        conn = self.get_conn()
         row = conn.execute(
             """
             SELECT ec.name as error_class, fc.name as fix_class,
@@ -364,8 +516,14 @@ class Flywheel:
         return None
 
     def update_meta_knowledge(self, error_class: str, fix_class: str, success: bool) -> None:
-        """Update class-level prior after observing outcome."""
-        conn = self._get_conn()
+        """Update class-level prior after observing outcome.
+
+        Args:
+            error_class (str): Error class name.
+            fix_class (str): Fix class name.
+            success (bool): True increments alpha; False increments beta.
+        """
+        conn = self.get_conn()
 
         # Ensure meta_knowledge row exists
         conn.execute(
@@ -407,7 +565,16 @@ class Flywheel:
         conn.commit()
 
     def get_inherited_prior(self, error_type: str, fix_action: str) -> tuple[float, float]:
-        """Get prior (α, β) for a new skill from class-level meta-knowledge."""
+        """Get prior (α, β) for a new skill from class-level meta-knowledge.
+
+        Args:
+            error_type (str): Raw error type string.
+            fix_action (str): Raw fix action string.
+
+        Returns:
+            tuple[float, float]: (α, β) from the class mean scaled by KAPPA, or
+            the uniform prior when no class data exists.
+        """
         error_class = self.classify_error(error_type)
         fix_class = self.classify_fix(fix_action)
 
@@ -421,16 +588,20 @@ class Flywheel:
         # Fall back to uniform prior
         return (PRIOR_ALPHA, PRIOR_BETA)
 
-    # ═══════════════════════════════════════════════════════════════
-    # SKILL MANAGEMENT
-    # ═══════════════════════════════════════════════════════════════
-
     def get_or_create_skill(self, name: str, error_type: str | None = None, description: str | None = None) -> int:
         """Get existing skill or create new one.
 
         New skills inherit prior from class-level meta-knowledge.
+
+        Args:
+            name (str): Unique skill name.
+            error_type (str | None): Error type the skill addresses.
+            description (str | None): Human-readable description for a new skill.
+
+        Returns:
+            int: ID of the existing or newly created skill.
         """
-        conn = self._get_conn()
+        conn = self.get_conn()
 
         # Check if exists
         row = conn.execute("SELECT id FROM skills WHERE name = ?", (name,)).fetchone()
@@ -451,15 +622,20 @@ class Flywheel:
             (name, error_type, description, prior_alpha, prior_beta, datetime.now().isoformat()),
         )
         conn.commit()
-        return cursor.lastrowid
+        return cursor.lastrowid  # pyrefly: ignore[bad-return] lastrowid is an int after a successful INSERT
 
     def record_skill_evidence(self, skill_id: int, fix_attempt_id: int, outcome: str) -> None:
         """Record evidence for a skill from a fix attempt.
 
         Updates both legacy score and Bayesian (α, β) parameters.
         Also updates class-level meta-knowledge.
+
+        Args:
+            skill_id (int): ID of the skill.
+            fix_attempt_id (int): ID of the fix attempt that produced the evidence.
+            outcome (str): "success", "failed", or "partial".
         """
-        conn = self._get_conn()
+        conn = self.get_conn()
 
         # Determine score delta based on outcome
         if outcome == "success":
@@ -537,11 +713,15 @@ class Flywheel:
                     self.update_meta_knowledge(error_class, fix_class, success)
 
         # Check for class transitions (legacy + Bayesian)
-        self._update_skill_class(skill_id)
+        self.update_skill_class(skill_id)
 
-    def _update_skill_class(self, skill_id: int) -> None:
-        """Update skill class based on current score."""
-        conn = self._get_conn()
+    def update_skill_class(self, skill_id: int) -> None:
+        """Update skill class based on current score.
+
+        Args:
+            skill_id (int): ID of the skill to reclassify.
+        """
+        conn = self.get_conn()
         skill = conn.execute("SELECT score, class, evidence_count FROM skills WHERE id = ?", (skill_id,)).fetchone()
 
         if not skill:
@@ -572,46 +752,46 @@ class Flywheel:
             conn.commit()
 
     def get_skill(self, skill_id: int) -> Skill | None:
-        """Get a skill by ID."""
-        conn = self._get_conn()
+        """Get a skill by ID.
+
+        Args:
+            skill_id (int): ID of the skill.
+
+        Returns:
+            Skill | None: The skill, or None if no row matches.
+        """
+        conn = self.get_conn()
         row = conn.execute("SELECT * FROM skills WHERE id = ?", (skill_id,)).fetchone()
         if row:
-            return self._row_to_skill(row)
+            return Skill.from_row(row)
         return None
 
     def get_skill_by_name(self, name: str) -> Skill | None:
-        """Get a skill by name."""
-        conn = self._get_conn()
+        """Get a skill by name.
+
+        Args:
+            name (str): Unique skill name.
+
+        Returns:
+            Skill | None: The skill, or None if no row matches.
+        """
+        conn = self.get_conn()
         row = conn.execute("SELECT * FROM skills WHERE name = ?", (name,)).fetchone()
         if row:
-            return self._row_to_skill(row)
+            return Skill.from_row(row)
         return None
 
-    def _row_to_skill(self, row: sqlite3.Row) -> Skill:
-        return Skill(
-            id=row["id"],
-            name=row["name"],
-            description=row["description"],
-            error_type=row["error_type"],
-            score=row["score"],
-            skill_class=row["class"],
-            evidence_count=row["evidence_count"],
-            success_count=row["success_count"],
-            failure_count=row["failure_count"],
-            created_at=row["created_at"],
-            last_used_at=row["last_used_at"],
-            # sqlite3.Row `in` tests values, not column names — .keys() is required
-            alpha=row["alpha"] if "alpha" in row.keys() else 1.0,  # noqa: SIM118
-            beta=row["beta"] if "beta" in row.keys() else 1.0,  # noqa: SIM118
-        )
-
-    # ═══════════════════════════════════════════════════════════════
-    # SKILL QUERIES
-    # ═══════════════════════════════════════════════════════════════
-
     def get_proven_skills(self, error_type: str | None = None) -> list[Skill]:
-        """Get proven skills, optionally filtered by error type."""
-        conn = self._get_conn()
+        """Get proven skills, optionally filtered by error type.
+
+        Args:
+            error_type (str | None): Error type to filter by. Skills with no
+                error type always match.
+
+        Returns:
+            list[Skill]: Matching proven skills.
+        """
+        conn = self.get_conn()
         if error_type:
             rows = conn.execute(
                 """
@@ -623,11 +803,19 @@ class Flywheel:
             ).fetchall()
         else:
             rows = conn.execute("SELECT * FROM proven_skills").fetchall()
-        return [self._row_to_skill(row) for row in rows]
+        return [Skill.from_row(row) for row in rows]
 
     def get_anti_patterns(self, error_type: str | None = None) -> list[Skill]:
-        """Get anti-patterns to avoid."""
-        conn = self._get_conn()
+        """Get anti-patterns to avoid.
+
+        Args:
+            error_type (str | None): Error type to filter by. Skills with no
+                error type always match.
+
+        Returns:
+            list[Skill]: Matching anti-pattern skills.
+        """
+        conn = self.get_conn()
         if error_type:
             rows = conn.execute(
                 """
@@ -639,10 +827,19 @@ class Flywheel:
             ).fetchall()
         else:
             rows = conn.execute("SELECT * FROM anti_patterns").fetchall()
-        return [self._row_to_skill(row) for row in rows]
+        return [Skill.from_row(row) for row in rows]
 
     def get_recommendations(self, error_type: str) -> list[SkillRecommendation]:
-        """Get skill recommendations for an error type (legacy + Bayesian)."""
+        """Get skill recommendations for an error type (legacy + Bayesian).
+
+        Args:
+            error_type (str): Error type to recommend for.
+
+        Returns:
+            list[SkillRecommendation]: Proven skills and up to three correctable
+            skills for the error type, or class-level recommendations if neither
+            exist.
+        """
         recommendations = []
 
         # Get proven skills (high confidence) - now using Bayesian criteria
@@ -661,7 +858,7 @@ class Flywheel:
             )
 
         # Get correctable skills (medium confidence)
-        conn = self._get_conn()
+        conn = self.get_conn()
         rows = conn.execute(
             """
             SELECT * FROM skills
@@ -672,7 +869,7 @@ class Flywheel:
         ).fetchall()
 
         for row in rows:
-            skill = self._row_to_skill(row)
+            skill = Skill.from_row(row)
             recommendations.append(
                 SkillRecommendation(
                     skill=skill,
@@ -693,14 +890,22 @@ class Flywheel:
         return recommendations
 
     def get_meta_recommendations(self, error_type: str) -> list[SkillRecommendation]:
-        """Get recommendations from class-level meta-knowledge (for new error types)."""
+        """Get recommendations from class-level meta-knowledge (for new error types).
+
+        Args:
+            error_type (str): Error type to recommend for.
+
+        Returns:
+            list[SkillRecommendation]: Up to three class-level recommendations,
+            or an empty list if the error type maps to no class.
+        """
         recommendations = []
         error_class = self.classify_error(error_type)
 
         if not error_class:
             return recommendations
 
-        conn = self._get_conn()
+        conn = self.get_conn()
         rows = conn.execute(
             """
             SELECT fc.name as fix_class, mk.alpha, mk.beta, mk.observation_count
@@ -732,7 +937,7 @@ class Flywheel:
                     ),
                     mean=meta.mean,
                     stddev=meta.stddev,
-                    prob_effective=prob_above_threshold(meta.alpha, meta.beta, TAU),
+                    prob_effective=1.0 - beta_cdf_approx(TAU, meta.alpha, meta.beta),
                     source="meta",
                 )
             )
@@ -740,11 +945,20 @@ class Flywheel:
         return recommendations
 
     def get_warnings(self, error_type: str, proposed_action: str) -> list[str]:
-        """Get warnings if proposed action matches an anti-pattern."""
+        """Get warnings if proposed action matches an anti-pattern.
+
+        Args:
+            error_type (str): Error type being addressed.
+            proposed_action (str): Action under consideration, matched as a
+                substring of skill names.
+
+        Returns:
+            list[str]: Warning messages, one per matching anti-pattern.
+        """
         warnings = []
 
         # Check if action matches any anti-pattern
-        conn = self._get_conn()
+        conn = self.get_conn()
         rows = conn.execute(
             """
             SELECT * FROM skills
@@ -756,7 +970,7 @@ class Flywheel:
         ).fetchall()
 
         for row in rows:
-            skill = self._row_to_skill(row)
+            skill = Skill.from_row(row)
             warnings.append(
                 f"WARNING: '{skill.name}' is an anti-pattern (score {skill.score}, "
                 f"failed {skill.failure_count}x). Consider alternative approach."
@@ -764,13 +978,20 @@ class Flywheel:
 
         return warnings
 
-    # ═══════════════════════════════════════════════════════════════
-    # EPISODE MANAGEMENT
-    # ═══════════════════════════════════════════════════════════════
+    def start_episode(
+        self, task_description: str, packages: list[str] | None = None, session_id: str | None = None
+    ) -> int:
+        """Start a new episode.
 
-    def start_episode(self, task_description: str, packages: list[str] = None, session_id: str | None = None) -> int:
-        """Start a new episode."""
-        conn = self._get_conn()
+        Args:
+            task_description (str): Description of the task.
+            packages (list[str] | None): Packages involved in the task.
+            session_id (str | None): Session identifier, if known.
+
+        Returns:
+            int: ID of the new episode.
+        """
+        conn = self.get_conn()
         cursor = conn.execute(
             """
             INSERT INTO episodes (task_description, packages, session_id, started_at)
@@ -779,20 +1000,33 @@ class Flywheel:
             (task_description, json.dumps(packages or []), session_id, datetime.now().isoformat()),
         )
         conn.commit()
-        return cursor.lastrowid
+        return cursor.lastrowid  # pyrefly: ignore[bad-return] lastrowid is an int after a successful INSERT
 
     def complete_episode(
         self,
         episode_id: int,
         outcome: str,
         approach: str | None = None,
-        lessons: list[str] = None,
-        skills_applied: list[int] = None,
-        skills_discovered: list[int] = None,
-        fix_attempts: list[int] = None,
+        lessons: list[str] | None = None,
+        skills_applied: list[int] | None = None,
+        skills_discovered: list[int] | None = None,
+        fix_attempts: list[int] | None = None,
     ) -> None:
-        """Complete an episode with outcome."""
-        conn = self._get_conn()
+        """Complete an episode with outcome.
+
+        Records the outcome and, when the start time is known, the duration in
+        seconds.
+
+        Args:
+            episode_id (int): ID of the episode to complete.
+            outcome (str): Final outcome of the episode.
+            approach (str | None): Approach taken.
+            lessons (list[str] | None): Lessons learned.
+            skills_applied (list[int] | None): IDs of skills applied.
+            skills_discovered (list[int] | None): IDs of skills discovered.
+            fix_attempts (list[int] | None): IDs of fix attempts made.
+        """
+        conn = self.get_conn()
         started = conn.execute("SELECT started_at FROM episodes WHERE id = ?", (episode_id,)).fetchone()
 
         duration = None
@@ -828,12 +1062,21 @@ class Flywheel:
         conn.commit()
 
     def get_similar_episodes(self, task_description: str, limit: int = 5) -> list[Episode]:
-        """Find similar past episodes (simple keyword matching)."""
-        conn = self._get_conn()
+        """Find similar past episodes (simple keyword matching).
+
+        Args:
+            task_description (str): Task description to match against.
+            limit (int): Maximum number of episodes to return.
+
+        Returns:
+            list[Episode]: Completed episodes whose descriptions contain any of
+            the first five words of task_description.
+        """
+        conn = self.get_conn()
         # Simple word-based matching
         words = task_description.lower().split()[:5]  # First 5 words
         conditions = " OR ".join(["task_description LIKE ?" for _ in words])
-        params = [f"%{w}%" for w in words]
+        params = [f"%{word}%" for word in words]
 
         rows = conn.execute(
             f"""
@@ -841,42 +1084,37 @@ class Flywheel:
             WHERE outcome IS NOT NULL AND ({conditions})
             ORDER BY completed_at DESC
             LIMIT ?
-        """,
+        """,  # noqa: S608 conditions holds only "?" placeholders; user text is bound via params
             params + [limit],
         ).fetchall()
 
-        return [self._row_to_episode(row) for row in rows]
-
-    def _row_to_episode(self, row: sqlite3.Row) -> Episode:
-        return Episode(
-            id=row["id"],
-            task_description=row["task_description"],
-            packages=json.loads(row["packages"] or "[]"),
-            approach=row["approach"],
-            outcome=row["outcome"],
-            lessons=json.loads(row["lessons"] or "[]"),
-            skills_applied=json.loads(row["skills_applied"] or "[]"),
-            skills_discovered=json.loads(row["skills_discovered"] or "[]"),
-            started_at=row["started_at"],
-            completed_at=row["completed_at"],
-        )
-
-    # ═══════════════════════════════════════════════════════════════
-    # DECISION TRACKING
-    # ═══════════════════════════════════════════════════════════════
+        return [Episode.from_row(row) for row in rows]
 
     def record_decision(
         self,
         question: str,
         choice: str,
         rationale: str | None = None,
-        alternatives: list[str] = None,
+        alternatives: list[str] | None = None,
         episode_id: int | None = None,
         error_type: str | None = None,
         package: str | None = None,
     ) -> int:
-        """Record a decision for future reference."""
-        conn = self._get_conn()
+        """Record a decision for future reference.
+
+        Args:
+            question (str): Question the decision answers.
+            choice (str): Option that was chosen.
+            rationale (str | None): Why the option was chosen.
+            alternatives (list[str] | None): Options that were not chosen.
+            episode_id (int | None): Episode the decision belongs to.
+            error_type (str | None): Error type the decision addressed.
+            package (str | None): Package the decision concerns.
+
+        Returns:
+            int: ID of the new decision.
+        """
+        conn = self.get_conn()
         cursor = conn.execute(
             """
             INSERT INTO decisions
@@ -895,11 +1133,17 @@ class Flywheel:
             ),
         )
         conn.commit()
-        return cursor.lastrowid
+        return cursor.lastrowid  # pyrefly: ignore[bad-return] lastrowid is an int after a successful INSERT
 
     def validate_decision(self, decision_id: int, outcome: str, notes: str | None = None) -> None:
-        """Update decision outcome after validation."""
-        conn = self._get_conn()
+        """Update decision outcome after validation.
+
+        Args:
+            decision_id (int): ID of the decision.
+            outcome (str): Validation outcome.
+            notes (str | None): Notes about the validation.
+        """
+        conn = self.get_conn()
         conn.execute(
             """
             UPDATE decisions SET outcome = ?, outcome_notes = ?, validated_at = ?
@@ -910,8 +1154,17 @@ class Flywheel:
         conn.commit()
 
     def get_similar_decisions(self, error_type: str, limit: int = 5) -> list[dict[str, Any]]:
-        """Find similar past decisions."""
-        conn = self._get_conn()
+        """Find similar past decisions.
+
+        Args:
+            error_type (str): Error type to match.
+            limit (int): Maximum number of decisions to return.
+
+        Returns:
+            list[dict[str, Any]]: Validated decisions for the error type, most
+            recently validated first.
+        """
+        conn = self.get_conn()
         rows = conn.execute(
             """
             SELECT * FROM decisions
@@ -923,30 +1176,41 @@ class Flywheel:
         ).fetchall()
         return [dict(row) for row in rows]
 
-    # ═══════════════════════════════════════════════════════════════
-    # FLYWHEEL LEARNING
-    # ═══════════════════════════════════════════════════════════════
-
     def learn_from_fix_attempt(
         self, fix_attempt_id: int, error_type: str, fix_action: str, outcome: str, package: str | None = None
     ) -> int | None:
-        """Learn from a fix attempt, potentially creating or updating a skill."""
+        """Learn from a fix attempt, potentially creating or updating a skill.
+
+        Args:
+            fix_attempt_id (int): ID of the fix attempt.
+            error_type (str): Error type that was fixed.
+            fix_action (str): Action that was tried.
+            outcome (str): "success", "failed", or "partial".
+            package (str | None): Package involved. Accepted for call-site
+                compatibility; not used.
+
+        Returns:
+            int: ID of the skill that received the evidence.
+        """
         # Generate skill name from error type and action
         skill_name = f"{fix_action}-for-{error_type}".lower().replace("_", "-")
 
-        # Get or create skill
         skill_id = self.get_or_create_skill(
             name=skill_name, error_type=error_type, description=f"Use {fix_action} to fix {error_type} errors"
         )
-
-        # Record evidence
         self.record_skill_evidence(skill_id, fix_attempt_id, outcome)
 
         return skill_id
 
     def get_flywheel_status(self) -> dict[str, Any]:
-        """Get current flywheel status with Bayesian metrics."""
-        conn = self._get_conn()
+        """Get current flywheel status with Bayesian metrics.
+
+        Returns:
+            dict[str, Any]: Skill counts and mean success by class, episode
+            success rate, meta-knowledge totals, promotion candidate count, and
+            hyperparameters.
+        """
+        conn = self.get_conn()
 
         skills_by_class = {}
         for row in conn.execute("""
@@ -979,7 +1243,7 @@ class Flywheel:
 
         return {
             "skills": {
-                "total": sum(c["count"] for c in skills_by_class.values()),
+                "total": sum(class_stats["count"] for class_stats in skills_by_class.values()),
                 "by_class": skills_by_class,
             },
             "episodes": {
@@ -1002,38 +1266,30 @@ class Flywheel:
         }
 
 
-def main():
+def main() -> None:
     """CLI for flywheel operations."""
-    import argparse
-
     parser = argparse.ArgumentParser(prog="flywheel", description="Code flywheel operations (probabilistic)")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    # Status
     subparsers.add_parser("status", help="Show flywheel status with Bayesian metrics")
 
-    # Skills
-    p = subparsers.add_parser("skills", help="List skills with Bayesian stats")
-    p.add_argument("--class", dest="skill_class", choices=["proven", "correctable", "anti-pattern", "noise"])
-    p.add_argument("--error-type", help="Filter by error type")
-    p.add_argument("--bayesian", action="store_true", help="Show Bayesian stats (α, β, μ, σ)")
+    subparser = subparsers.add_parser("skills", help="List skills with Bayesian stats")
+    subparser.add_argument("--class", dest="skill_class", choices=["proven", "correctable", "anti-pattern", "noise"])
+    subparser.add_argument("--error-type", help="Filter by error type")
+    subparser.add_argument("--bayesian", action="store_true", help="Show Bayesian stats (α, β, μ, σ)")
 
-    # Recommend
-    p = subparsers.add_parser("recommend", help="Get recommendations for error type")
-    p.add_argument("error_type", help="Error type")
+    subparser = subparsers.add_parser("recommend", help="Get recommendations for error type")
+    subparser.add_argument("error_type", help="Error type")
 
-    # Meta-knowledge
-    p = subparsers.add_parser("meta", help="Show meta-knowledge (class-level priors)")
-    p.add_argument("--error-class", help="Filter by error class")
+    subparser = subparsers.add_parser("meta", help="Show meta-knowledge (class-level priors)")
+    subparser.add_argument("--error-class", help="Filter by error class")
 
-    # Classify
-    p = subparsers.add_parser("classify", help="Classify an error type or fix action")
-    p.add_argument("value", help="Error type or fix action to classify")
-    p.add_argument("--type", choices=["error", "fix"], default="error")
+    subparser = subparsers.add_parser("classify", help="Classify an error type or fix action")
+    subparser.add_argument("value", help="Error type or fix action to classify")
+    subparser.add_argument("--type", choices=["error", "fix"], default="error")
 
-    # Episodes
-    p = subparsers.add_parser("episodes", help="List recent episodes")
-    p.add_argument("-n", "--limit", type=int, default=10)
+    subparser = subparsers.add_parser("episodes", help="List recent episodes")
+    subparser.add_argument("-n", "--limit", type=int, default=10)
 
     args = parser.parse_args()
 
@@ -1046,7 +1302,7 @@ def main():
             print(json.dumps(status, indent=2))
 
         elif args.command == "skills":
-            conn = flywheel._get_conn()
+            conn = flywheel.get_conn()
             query = "SELECT * FROM skills"
             params = []
 
@@ -1063,7 +1319,7 @@ def main():
             query += " ORDER BY alpha / (alpha + beta) DESC"
 
             for row in conn.execute(query, params).fetchall():
-                skill = flywheel._row_to_skill(row)
+                skill = Skill.from_row(row)
                 if args.bayesian:
                     print(f"[{skill.bayesian_class:12}] {skill.name}")
                     print(
@@ -1079,22 +1335,25 @@ def main():
                     )
 
         elif args.command == "recommend":
-            recs = flywheel.get_recommendations(args.error_type)
-            if not recs:
+            recommendations = flywheel.get_recommendations(args.error_type)
+            if not recommendations:
                 print(f"No recommendations for '{args.error_type}'")
             else:
-                for rec in recs:
-                    name = rec.skill.name if rec.skill else f"[{rec.source}]"
-                    print(f"[{rec.confidence:11}] {name}")
-                    print(f"              μ={rec.mean:.0%} ± {rec.stddev:.0%}, P(eff)={rec.prob_effective:.0%}")
-                    print(f"              {rec.reason}")
+                for recommendation in recommendations:
+                    name = recommendation.skill.name if recommendation.skill else f"[{recommendation.source}]"
+                    print(f"[{recommendation.confidence:11}] {name}")
+                    print(
+                        f"              μ={recommendation.mean:.0%} ± {recommendation.stddev:.0%}, "
+                        f"P(eff)={recommendation.prob_effective:.0%}"
+                    )
+                    print(f"              {recommendation.reason}")
 
             warnings = flywheel.get_warnings(args.error_type, "")
-            for w in warnings:
-                print(f"\n{w}")
+            for warning in warnings:
+                print(f"\n{warning}")
 
         elif args.command == "meta":
-            conn = flywheel._get_conn()
+            conn = flywheel.get_conn()
             query = """
                 SELECT ec.name as error_class, fc.name as fix_class,
                        mk.alpha, mk.beta, mk.observation_count
@@ -1135,7 +1394,7 @@ def main():
                 print(f"Fix '{args.value}' → class '{result or 'unknown'}'")
 
         elif args.command == "episodes":
-            conn = flywheel._get_conn()
+            conn = flywheel.get_conn()
             for row in conn.execute(
                 """
                 SELECT * FROM episodes
@@ -1145,10 +1404,10 @@ def main():
             """,
                 (args.limit,),
             ).fetchall():
-                ep = flywheel._row_to_episode(row)
-                print(f"[{ep.outcome:8}] {ep.task_description[:60]}")
-                if ep.lessons:
-                    for lesson in ep.lessons[:2]:
+                episode = Episode.from_row(row)
+                print(f"[{episode.outcome:8}] {episode.task_description[:60]}")
+                if episode.lessons:
+                    for lesson in episode.lessons[:2]:
                         print(f"           └─ {lesson}")
 
     finally:

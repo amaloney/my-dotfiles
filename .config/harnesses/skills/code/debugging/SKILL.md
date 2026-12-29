@@ -43,7 +43,7 @@ worked out step by step. Phases run in order.
 <!-- prettier-ignore-start -->
 | # | Rule | Check |
 | --- | --- | --- |
-| DB3 | **Run the static checks first**: Python `ast_checker.py --check bugs src/` plus `query_temporal.py impact <fn>`; Rust `cargo clippy -- -W clippy::correctness -W clippy::suspicious` ([[code/ast-check]]) | The triage output is in the result before any hypothesis |
+| DB3 | **Run the static checks first**: Python `ast_checker.py --check bugs src/` plus `code-index impact <fn>`; Rust `cargo clippy -- -W clippy::correctness -W clippy::suspicious` ([[code/ast-check]]) | The triage output is in the result before any hypothesis |
 <!-- prettier-ignore-end -->
 
 Language patterns: [references/python.md](references/python.md), [references/rust.md](references/rust.md), and
@@ -130,7 +130,7 @@ state behind.
 <!-- prettier-ignore-start -->
 | # | Rule | Check |
 | --- | --- | --- |
-| DB16 | **The fix goes through [[code/test-driven-development]]**: a failing regression test first, then the fix, then the loop re-run. The test covers the real callers (`query_temporal.py callers`); an input-space bug gets a property test | The regression test was seen failing before the fix |
+| DB16 | **The fix goes through [[code/test-driven-development]]**: a failing regression test first, then the fix, then the loop re-run. The test covers the real callers (`code-index callers`); an input-space bug gets a property test | The regression test was seen failing before the fix |
 | DB17 | **Three failed fixes, each revealing a new problem: stop**. The architecture is wrong; take it to the user | No fourth fix attempt in that pattern |
 <!-- prettier-ignore-end -->
 

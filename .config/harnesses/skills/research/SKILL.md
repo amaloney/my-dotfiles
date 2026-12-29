@@ -166,5 +166,6 @@ Prefixes: `research:`, `docs:`, `fix:`, `chore:` Constraint changes: commit befo
 - Distinguish "uses X" from "about X"
 - Stop when saturated (same papers across DBs)
 - Always snapshot sources during initial research
+- A cited model score or benchmark result: record whether its test data was held out, and how ([[models/holdout]])
 - Papers: one copy in `papers/`, symlinked into each citing topic; never copy a PDF per topic
 - Titles: sentence case | Acronyms: spell out first use | Lines: max 120 | DOIs: prefer `https://doi.org/`

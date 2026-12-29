@@ -26,7 +26,7 @@ Python has no project profile (`profile.json`): the recon script and its profile
 | --- | --- | --- |
 | RI1 | **Repo instructions go in `<repo>/AGENTS.md`**, from the template below. An existing file is merged, never silently overwritten | `git diff AGENTS.md` keeps every line that was there before |
 | RI2 | **`.harness/` is gitignored**: it holds generated state and is never committed | `git check-ignore .harness` prints the path |
-| RI3 | **Offer the code index**, don't install it unasked: `~/.config/harnesses/skills/code-index/scripts/install.sh <repo>` ([[code-index]]) | The result asks the user before the installer runs |
+| RI3 | **Offer the code index**, don't install it unasked: `~/.config/harnesses/scripts/crun code-index init --repo <repo>` then `code-index build --repo <repo>` ([[code-index]]) | The result asks the user before `init` runs |
 <!-- prettier-ignore-end -->
 
 | Rule | In                                                                     | Out                                                                   | Source |

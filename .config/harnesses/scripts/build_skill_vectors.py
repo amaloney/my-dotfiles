@@ -5,6 +5,8 @@ Indexes:
 - Skill files from ~/.config/harnesses/skills/ (dir/SKILL.md convention)
 - Extracts name, description, trigger keywords, and content
 
+Vectors live in the `harness-skills` database on the shared code-index Chroma server, embedded by its TEI server.
+
 Deprecated entry point — use the unified CLI:
     llm-skills-network build --skill-vectors [--rebuild]
 
@@ -14,18 +16,33 @@ This module still hosts the implementation (imported by the CLI).
 import re
 import sys
 from pathlib import Path
+from typing import Any
 
-# chroma_server lives with the code-index skill; import it from there rather than copying it
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "skills" / "code-index" / "scripts"))
+import chromadb.errors
+import suggest_edges
+from chromadb.api.models.Collection import Collection
+from code_index.embedding import (
+    chroma_client,
+    collection_metadata,
+    embedding_function,
+    publish_collection,
+    staging_collection,
+)
+from llm_skills_network import common
+from llm_skills_network.common import SKILLS_DATABASE, skill_files
 
-import chromadb.errors  # noqa: E402 - needs chroma_server's path; chromadb-client ships the errors module
-from chroma_server import chroma_client  # noqa: E402 - resolved via the sys.path entry above
-from llm_skills_network.common import skill_files  # noqa: E402 - kept after the path setup with its peers
-from sentence_transformers import SentenceTransformer
+SKILLS_COLLECTION = "skills"
 
 
-def parse_skill(skill_path: Path) -> dict | None:
-    """Parse a skill file and extract metadata + content."""
+def parse_skill(skill_path: Path) -> dict[str, Any] | None:
+    """Parse a skill file and extract metadata + content.
+
+    Args:
+        skill_path: A SKILL.md file.
+
+    Returns:
+        Name, description, invocation, trigger keywords, and body; None without YAML frontmatter.
+    """
     content = skill_path.read_text()
 
     # Extract YAML frontmatter
@@ -37,14 +54,14 @@ def parse_skill(skill_path: Path) -> dict | None:
     body = content[frontmatter_match.end() :]
 
     # Parse frontmatter fields
-    skill = {
+    skill: dict[str, Any] = {
         "path": str(skill_path),
         "filename": skill_path.name,
     }
 
     for field in ["name", "description", "invocation"]:
-        if m := re.search(rf"^{field}:\s*(.+)$", frontmatter, re.MULTILINE):
-            skill[field] = m.group(1).strip().strip("\"'")
+        if field_match := re.search(rf"^{field}:\s*(.+)$", frontmatter, re.MULTILINE):
+            skill[field] = field_match.group(1).strip().strip("\"'")
 
     if not skill.get("name"):
         skill["name"] = skill_path.stem
@@ -56,8 +73,8 @@ def parse_skill(skill_path: Path) -> dict | None:
         r"\|([^|]+)\|",  # table cells
     ]
     for pattern in trigger_patterns:
-        for match in re.finditer(pattern, body):
-            term = match.group(1).strip()
+        for trigger_match in re.finditer(pattern, body):
+            term = trigger_match.group(1).strip()
             if len(term) > 2 and len(term) < 30:
                 triggers.add(term.lower())
 
@@ -68,7 +85,18 @@ def parse_skill(skill_path: Path) -> dict | None:
 
 
 def chunk_text(text: str, max_tokens: int = 400, overlap: int = 50) -> list[str]:
-    """Split text into overlapping chunks."""
+    """Split text into overlapping chunks.
+
+    400 words stay far below EMBED_MAX_TOKENS, so the server never truncates a chunk.
+
+    Args:
+        text: Text to split.
+        max_tokens: Words per chunk.
+        overlap: Words shared by neighbouring chunks.
+
+    Returns:
+        The text itself when it fits, otherwise overlapping word windows.
+    """
     words = text.split()
     if len(words) <= max_tokens:
         return [text]
@@ -84,9 +112,19 @@ def chunk_text(text: str, max_tokens: int = 400, overlap: int = 50) -> list[str]
     return chunks
 
 
-def index_skills(skills_dir: Path, collection, model) -> int:
-    """Index all skill files."""
-    count = 0
+def index_skills(skills_dir: Path, collection: Collection) -> int:
+    """Add every skill's chunks to the collection, which embeds them through its TEI embedding function.
+
+    Args:
+        skills_dir: Root of the harness skill tree.
+        collection: Staging collection to fill.
+
+    Returns:
+        Number of chunks added.
+    """
+    ids: list[str] = []
+    documents: list[str] = []
+    metadatas: list[dict[str, str]] = []
 
     for skill_path in skill_files(skills_dir):
         skill = parse_skill(skill_path)
@@ -104,86 +142,74 @@ def index_skills(skills_dir: Path, collection, model) -> int:
         if skill.get("body"):
             embed_parts.append(skill["body"])
 
-        full_text = "\n".join(embed_parts)
-        chunks = chunk_text(full_text)
+        chunks = chunk_text("\n".join(embed_parts))
 
-        for i, chunk in enumerate(chunks):
-            doc_id = f"{skill['name']}_{i}" if len(chunks) > 1 else skill["name"]
-
-            metadata = {
-                "name": skill.get("name", ""),
-                "description": skill.get("description", ""),
-                "path": skill.get("path", ""),
-                "filename": skill.get("filename", ""),
-                "invocation": skill.get("invocation", ""),
-                "triggers": ",".join(skill.get("triggers", [])[:20]),
-            }
-
-            embedding = model.encode(chunk).tolist()
-
-            collection.add(
-                ids=[doc_id],
-                documents=[chunk],
-                metadatas=[metadata],
-                embeddings=[embedding],
+        for chunk_index, chunk in enumerate(chunks):
+            ids.append(f"{skill['name']}_{chunk_index}" if len(chunks) > 1 else skill["name"])
+            documents.append(chunk)
+            metadatas.append(
+                {
+                    "name": skill.get("name", ""),
+                    "description": skill.get("description", ""),
+                    "path": skill.get("path", ""),
+                    "filename": skill.get("filename", ""),
+                    "invocation": skill.get("invocation", ""),
+                    "triggers": ",".join(skill.get("triggers", [])[:20]),
+                }
             )
-            count += 1
-            print(f"  Indexed: {skill['name']} (chunk {i + 1}/{len(chunks)})")
+            print(f"  Indexed: {skill['name']} (chunk {chunk_index + 1}/{len(chunks)})")
 
-    return count
+    # One add: the embedding function batches the requests to TEI itself
+    if ids:
+        collection.add(ids=ids, documents=documents, metadatas=metadatas)  # pyrefly: ignore[bad-argument-type]
+    return len(ids)
 
 
 def build(rebuild: bool = False) -> int:
-    """Build the skill vector index; snapshots pairwise scores at the end."""
-    from llm_skills_network.common import SKILLS_DIR, VECTORS_DIR
+    """Build the skill vector index; snapshots pairwise scores at the end.
 
-    skills_dir = SKILLS_DIR
-    vectors_dir = VECTORS_DIR
+    Args:
+        rebuild: Replace an existing index instead of keeping it.
+
+    Returns:
+        Exit code: 1 when the skills directory is missing, else 0.
+    """
+    skills_dir = common.SKILLS_DIR
 
     if not skills_dir.exists():
         print(f"Skills directory not found: {skills_dir}", file=sys.stderr)
         return 1
 
-    vectors_dir.mkdir(parents=True, exist_ok=True)
-
-    print("Loading embedding model (all-MiniLM-L6-v2)...")
-    model = SentenceTransformer("all-MiniLM-L6-v2")
-
-    print("Initializing vector store...")
-    with chroma_client(vectors_dir) as client:
-        if rebuild:
+    embedder = embedding_function()
+    with chroma_client(SKILLS_DATABASE, embedder.settings) as client:
+        if not rebuild:
             try:
-                client.delete_collection("skills")
-                print("Deleted existing collection")
+                existing = client.get_collection(SKILLS_COLLECTION).count()
             except (ValueError, chromadb.errors.NotFoundError):
-                pass
+                existing = 0
+            if existing > 0:
+                print(f"Collection has {existing} documents. Use --rebuild to reindex.")
+                return 0
 
-        collection = client.get_or_create_collection(
-            name="skills", metadata={"hnsw:space": "cosine"}
-        )
-
-        existing = collection.count()
-        if existing > 0 and not rebuild:
-            print(f"Collection has {existing} documents. Use --rebuild to reindex.")
-            return 0
-
+        # Built aside and swapped in on success, so sessions querying skills never see a half-built index
+        staging = staging_collection(client, SKILLS_COLLECTION, collection_metadata(embedder.settings), embedder)
         print(f"Indexing skills from {skills_dir}...")
-        n = index_skills(skills_dir, collection, model)
+        chunk_count = index_skills(skills_dir, staging)
+        publish_collection(client, staging, SKILLS_COLLECTION)
 
-    print(f"\nTotal: {n} chunks indexed")
-    print(f"Vector store: {vectors_dir}")
+    print(f"\nTotal: {chunk_count} chunks indexed")
+    print(f"Vector store: Chroma database {SKILLS_DATABASE}")
 
-    # Record pairwise skill scores so drift detection has a fresh baseline; runs after the with-block
-    # because load_vectors starts its own server over the same directory
-    import suggest_edges
-
+    # Record pairwise skill scores so drift detection has a fresh baseline
     suggest_edges.cmd_snapshot(suggest_edges.load_vectors())
     return 0
 
 
 def main() -> None:
     """Deprecated shim: delegate to the unified CLI."""
-    from llm_skills_network.cli import main as cli_main
+    from llm_skills_network.cli import (
+        main as cli_main,  # noqa: PLC0415 - cli imports this module; lazy breaks the cycle
+    )
 
     print("deprecated: use llm-skills-network build --skill-vectors ...", file=sys.stderr)
     sys.exit(cli_main(["build", "--skill-vectors"] + sys.argv[1:]))

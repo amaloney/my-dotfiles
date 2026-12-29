@@ -48,18 +48,20 @@ evidence.
 | # | Axiom | Source | Hard cutoff (never) |
 | --- | --- | --- | --- |
 | CO1 | **Conda only**: no `pip`, `pixi`, `uv`, `venv`, or another environment or dependency manager used directly | U | `pip install requests` into a dev env |
-| CO2 | **Package priority**: defaults, then `-c conda-forge`, then `conda pypi install <pkg>` (`--editable .` for editable installs) | U | `conda pypi install <pkg>` before checking defaults and conda-forge |
+| CO2 | **Provider order**: conda (`defaults`), then conda-forge, then PyPI. Move to the next provider only when the package is missing from the one before; editable self-installs use `conda pypi install --editable .` | U | A package taken from conda-forge or PyPI while `defaults` has it |
 | CO3 | **Performance packages always from conda**: numpy, scipy, pandas, sklearn, pytorch, tensorflow, matplotlib, h5py, pyarrow | U | `conda pypi install numpy` |
 | CO4 | **Agents run Python tasks through `~/.config/harnesses/scripts/crun <cmd>`**, never `conda run -n` or `conda activate`. `AGENTS.md` owns this rule, and a PreToolUse guard enforces it | U | `conda activate proj && pytest` |
 | CO5 | **Full paths outside `crun`**: a command not run through `crun` (CO4) names its interpreter by path, `$(which python)` or `/path/to/env/bin/python` | U | `python script.py` with whatever is on PATH |
 | CO6 | **Reproducible**: environments only, lock for production, commit `environment.yaml` and the lockfile | U | A project whose only spec is a live env |
 | CO7 | **Proprietary tooling stays out of tracked skills**: [[writing]] W7 binds, and internal build or release details go to a private, untracked location | U | Internal build-farm details in a skill |
+| CO8 | **Name the provider per package, never per command**: a package from conda-forge or PyPI is spelled `conda-forge::<pkg>` or `conda-pypi::<pkg>`, in commands and in `environment.yaml`. `-c`/`--channel` and extra entries under `channels:` make the solver pull the package's transitive dependencies from that channel too, replacing ones already installed from `defaults`. A named spec also adds its channel to the whole solve, so an unnamed package missing from `defaults` silently comes from it: name every such package. A brief that hands a subagent a conda command states this rule | U | `conda install -c conda-forge pandas` |
 <!-- prettier-ignore-end -->
 
 | Rule | In                                                                       | Out                                               | Source |
 | ---- | ------------------------------------------------------------------------ | ------------------------------------------------- | ------ |
 | CO1  | `pip install . --no-deps` inside a recipe's build script (conda-build's) | `pip install -e .` in a project's dev env         | U      |
 | CO4  | `~/.config/harnesses/scripts/crun pytest`                                | `conda run -n proj pytest`                        | U      |
+| CO8  | `conda install conda-forge::<pkg>`, only `<pkg>` from conda-forge        | `conda install -c conda-forge <pkg>` (never)      | U      |
 | CO5  | `/path/to/env/bin/python <script>.py` in a Makefile                      | `python <script>.py` in the same Makefile         | U      |
 | CO6  | `environment.yaml` and `conda-lock.yaml` committed together              | `environment.yaml` committed, lockfile gitignored | U      |
 
@@ -72,9 +74,9 @@ Use every row that applies: the constraints of all the matching nodes intersect.
 | Install a package; create, change, lock, export, or auto-activate an environment | [[conda/environments]]                                        |
 | Start a new conda project in the current directory                               | [[conda/project-init]]                                        |
 | Write or fix a recipe, pin dependencies, build a package                         | [[conda/packaging]]                                           |
-| A build fails repeatedly                                                         | [[code/build-watch-fix]] (outside this concept; linked)            |
+| A build fails repeatedly                                                         | [[code/build-watch-fix]] (outside this concept; linked)       |
 | Vendor login, upload, audit, `conda-lint`, menuinst, constructor                 | [[conda/anaconda-tools]] (held for review; add nothing to it) |
-| Python code itself, not its environment                                          | [[code/python]] (outside this concept; linked)                     |
+| Python code itself, not its environment                                          | [[code/python]] (outside this concept; linked)                |
 
 ## Regularization
 

@@ -94,7 +94,7 @@
           },
           {
             "type": "command",
-            "command": "$HOME/.config/harnesses/skills/code-index/scripts/harness-refresh.sh",
+            "command": "$HOME/.config/harnesses/scripts/code-index-refresh.sh",
             "timeout": 60
           },
           {
@@ -154,7 +154,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "$HOME/.config/harnesses/skills/code-index/scripts/harness-refresh.sh",
+            "command": "$HOME/.config/harnesses/scripts/code-index-refresh.sh",
             "timeout": 60
           },
           {

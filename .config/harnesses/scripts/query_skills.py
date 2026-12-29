@@ -7,53 +7,64 @@ Usage:
     python query_skills.py --stats
     python query_skills.py --list
 
-Output shows cosine similarity scores (0-1, higher = closer match).
+Output shows cosine similarity scores (0-1, higher = closer match). The index lives in the `harness-skills` database
+on the shared code-index services (`make code-index-up` in the dotfiles repo).
 """
 
 import argparse
 import contextlib
 import sys
-from collections.abc import Iterator
-from pathlib import Path
+from collections.abc import Iterator, Mapping
+from typing import Any
 
-# chroma_server lives with the code-index skill; import it from there rather than copying it
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "skills" / "code-index" / "scripts"))
-
-import chromadb.errors  # noqa: E402 - needs chroma_server's path; chromadb-client ships the errors module
-from chroma_server import chroma_client  # noqa: E402 - resolved via the sys.path entry above
-from chromadb.api.models.Collection import Collection  # noqa: E402 - kept after the path setup with its peers
-from sentence_transformers import SentenceTransformer  # noqa: E402 - kept after the path setup with its peers
+import chromadb.errors
+from chromadb.api.models.Collection import Collection
+from code_index.embedding import (
+    EmbeddingSettings,
+    check_collection_model,
+    chroma_client,
+    embedding_function,
+    load_settings,
+)
+from llm_skills_network.common import SKILLS_DATABASE
 
 
 @contextlib.contextmanager
-def get_collection() -> Iterator[Collection]:
-    vectors_dir = Path.home() / ".config" / "harnesses" / "vectors"
+def get_collection(settings: EmbeddingSettings) -> Iterator[Collection]:
+    """Open the skills collection, refusing one built with another model.
 
-    if not vectors_dir.exists():
-        print("Vector index not found. Run:", file=sys.stderr)
-        print("  python ~/.config/harnesses/scripts/build_skill_vectors.py", file=sys.stderr)
-        sys.exit(1)
+    Args:
+        settings: Service settings the collection must match.
 
-    # The collection is only usable while its server runs, so callers hold it inside a with-block
-    with chroma_client(vectors_dir) as client:
+    Returns:
+        A context manager yielding the collection; it is usable only inside the with-block.
+    """
+    with chroma_client(SKILLS_DATABASE, settings) as client:
         try:
             collection = client.get_collection("skills")
         except (ValueError, chromadb.errors.NotFoundError):
-            print(
-                "Collection 'skills' not found. Run build_skill_vectors.py", file=sys.stderr
-            )
+            print("Collection 'skills' not found. Run: llm-skills-network build --skill-vectors", file=sys.stderr)
             sys.exit(1)
+        check_collection_model(collection, settings)
         yield collection
 
 
-def query(text: str, k: int = 5, threshold: float = 0.0):
-    """Query the vector index and return results with scores."""
-    model = SentenceTransformer("all-MiniLM-L6-v2")
-    query_embedding = model.encode(text).tolist()
+def query(text: str, k: int = 5, threshold: float = 0.0) -> list[dict[str, Any]]:
+    """Query the vector index and print results with scores and a recommendation.
 
-    with get_collection() as collection:
-        results = collection.query(
-            query_embeddings=[query_embedding],
+    Args:
+        text: What the task needs.
+        k: Most results.
+        threshold: Lowest similarity to show.
+
+    Returns:
+        Matches with name, score, description, path, and triggers, best first.
+    """
+    embedder = embedding_function()
+    with get_collection(embedder.settings) as collection:
+        # include= guarantees these fields, so read the payload untyped instead of narrowing each Optional
+        results: Mapping[str, Any] = collection.query(
+            query_embeddings=embedder.embed_query([text]),
             n_results=k,
             include=["documents", "metadatas", "distances"],
         )
@@ -66,43 +77,41 @@ def query(text: str, k: int = 5, threshold: float = 0.0):
     print("-" * 60)
 
     matches = []
-    for doc_id, doc, meta, dist in zip(
+    for doc_id, document, metadata, distance in zip(
         results["ids"][0],
         results["documents"][0],
         results["metadatas"][0],
         results["distances"][0],
         strict=True,
     ):
-        score = 1 - dist  # Cosine distance to similarity
+        score = 1 - distance  # Cosine distance to similarity
 
         if score < threshold:
             continue
 
         matches.append(
             {
-                "name": meta.get("name", doc_id),
+                "name": metadata.get("name", doc_id),
                 "score": score,
-                "description": meta.get("description", ""),
-                "path": meta.get("path", ""),
-                "triggers": meta.get("triggers", ""),
+                "description": metadata.get("description", ""),
+                "path": metadata.get("path", ""),
+                "triggers": metadata.get("triggers", ""),
             }
         )
 
-        # Truncate for display
-        doc_preview = doc[:200].replace("\n", " ")
-        if len(doc) > 200:
-            doc_preview += "..."
+        preview = document[:200].replace("\n", " ")
+        if len(document) > 200:
+            preview += "..."
 
-        print(f"\n{meta.get('name', doc_id)}")
+        print(f"\n{metadata.get('name', doc_id)}")
         print(f"  Score: {score:.3f}")
-        print(f"  Desc: {meta.get('description', 'N/A')}")
-        if meta.get("triggers"):
-            print(f"  Triggers: {meta['triggers'][:60]}...")
-        print(f"  Preview: {doc_preview}")
+        print(f"  Desc: {metadata.get('description', 'N/A')}")
+        if metadata.get("triggers"):
+            print(f"  Triggers: {metadata['triggers'][:60]}...")
+        print(f"  Preview: {preview}")
 
     print("-" * 60)
 
-    # Recommendation
     if matches:
         best = matches[0]
         if best["score"] >= 0.7:
@@ -117,53 +126,50 @@ def query(text: str, k: int = 5, threshold: float = 0.0):
     return matches
 
 
-def show_stats():
+def show_stats() -> None:
     """Show index statistics."""
-    with get_collection() as collection:
+    with get_collection(load_settings()) as collection:
         total = collection.count()
-        all_docs = collection.get(include=["metadatas"])
+        all_docs: Mapping[str, Any] = collection.get(include=["metadatas"])
 
-    skills = {}
-    for meta in all_docs["metadatas"]:
-        name = meta.get("name", "unknown")
-        skills[name] = skills.get(name, 0) + 1
+    chunks_per_skill: dict[str, int] = {}
+    for metadata in all_docs["metadatas"]:
+        name = metadata.get("name", "unknown")
+        chunks_per_skill[name] = chunks_per_skill.get(name, 0) + 1
 
     print("\nSkill Vector Index Statistics")
     print("=" * 40)
     print(f"Total chunks: {total}")
-    print(f"Unique skills: {len(skills)}")
+    print(f"Unique skills: {len(chunks_per_skill)}")
     print()
     print("By skill (chunks):")
-    for name, count in sorted(skills.items()):
+    for name, count in sorted(chunks_per_skill.items()):
         print(f"  {name}: {count}")
 
 
-def list_skills():
+def list_skills() -> None:
     """List all indexed skills."""
-    with get_collection() as collection:
-        all_docs = collection.get(include=["metadatas"])
+    with get_collection(load_settings()) as collection:
+        all_docs: Mapping[str, Any] = collection.get(include=["metadatas"])
 
-    skills = {}
-    for meta in all_docs["metadatas"]:
-        name = meta.get("name", "unknown")
+    skills: dict[str, dict[str, str]] = {}
+    for metadata in all_docs["metadatas"]:
+        name = metadata.get("name", "unknown")
         if name not in skills:
             skills[name] = {
-                "description": meta.get("description", ""),
-                "path": meta.get("path", ""),
+                "description": metadata.get("description", ""),
+                "path": metadata.get("path", ""),
             }
 
     print("\nIndexed Skills")
     print("=" * 60)
     for name, info in sorted(skills.items()):
         print(f"\n{name}")
-        print(
-            f"  {info['description'][:70]}..."
-            if len(info["description"]) > 70
-            else f"  {info['description']}"
-        )
+        print(f"  {info['description'][:70]}..." if len(info["description"]) > 70 else f"  {info['description']}")
 
 
-def main():
+def main() -> None:
+    """Parse arguments and run the query, stats, or list command."""
     parser = argparse.ArgumentParser(
         description="Query skill vector index with distance scores",
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -178,12 +184,8 @@ Examples:
     )
 
     parser.add_argument("query", nargs="?", help="Search query")
-    parser.add_argument(
-        "-k", type=int, default=5, help="Number of results (default: 5)"
-    )
-    parser.add_argument(
-        "--threshold", type=float, default=0.0, help="Minimum similarity score (0-1)"
-    )
+    parser.add_argument("-k", type=int, default=5, help="Number of results (default: 5)")
+    parser.add_argument("--threshold", type=float, default=0.0, help="Minimum similarity score (0-1)")
     parser.add_argument("--stats", action="store_true", help="Show index statistics")
     parser.add_argument("--list", action="store_true", help="List all indexed skills")
 

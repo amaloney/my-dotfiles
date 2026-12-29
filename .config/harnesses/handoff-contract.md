@@ -36,6 +36,8 @@ its node paths alone and report the gap.
   successful output. Focused scope runs one targeted check.
 - Read own pattern memory only when relevant; save novel patterns only.
 - Fan-out: sub-subagents invisible to main; only aggregates return.
+- A subagent that writes evaluation items, labels or expected values gets only what a real user would have at that
+  moment, never the answer it will be scored against (`models/holdout` HO7). Split the work by what each stage may see.
 
 ## Artifacts
 
@@ -49,7 +51,7 @@ Handoff edges (`next:`) form a DAG. Reference links (`[[...]]`) transfer no cont
 <!-- prettier-ignore-start -->
 | Rank | Stage | Skills |
 | --- | --- | --- |
-| 0 | route | `code`, `code/python`, `code/rust`, `code/windows`, `conda` |
+| 0 | route | `code`, `code/python`, `code/rust`, `code/windows`, `conda`, `models` |
 | 1 | diagnose/plan | `code/debugging`, `planning`, `research`, `code-index`, `code/python/repo-init`, `code/python/pixi-pyproject`, `code/python/modern-tooling`, `code/rust/recon`, `code/rust/repo-init`, `code/rust/tooling` |
 | 2 | create | `code/python/naming`, `code/python/structure`, `code/python/security`, `code/python/polars`, `code/rust/style`, `code/rust/types`, `code/rust/naming`, `code/rust/structure`, `code/rust/errors`, `code/rust/org`, `code/rust/security`, `code/security`, `code/test-driven-development`, `code/bash-shell`, `code/cpp`, `artifacts`, `accessibility`, `code/windows/*`, `conda/*` |
 | 3 | audit | `code/bug`, `code/ast-check` |

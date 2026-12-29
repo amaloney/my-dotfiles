@@ -20,12 +20,16 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from chroma_server import chroma_client, embedding_function
+import chromadb.errors
+from build_index_temporal import BODY_FACET, DOCSTRING_FACETS, ENTRIES_PER_ENTITY, best_per_entity
+from chroma_server import check_collection_model, chroma_client, embedding_function, load_settings, repo_database
 from chromadb.api.models.Collection import Collection
 from chromadb.api.types import Where
 
 SCRIPT_DIR = Path(__file__).parent
-# One server per process: started on first use, stopped at exit
+# build_index.py's own stats; stats.json in this folder belongs to build_index_temporal.py
+STATS_PATH = SCRIPT_DIR / "build_index_stats.json"
+# One client per process: opened on first use, closed at exit
 SERVER_LIFETIME = contextlib.ExitStack()
 atexit.register(SERVER_LIFETIME.close)
 
@@ -35,19 +39,17 @@ def get_collection() -> Collection:
     """Get the code entities collection.
 
     Returns:
-        The code_entities collection, served by a private chroma server.
+        The code_entities collection from the repo's database on the shared Chroma server.
     """
-    db_dir = SCRIPT_DIR / "chroma_db"
-    if not db_dir.exists():
+    settings = load_settings()
+    client = SERVER_LIFETIME.enter_context(chroma_client(repo_database(SCRIPT_DIR.parent.parent), settings))
+    try:
+        collection = client.get_collection("code_entities")
+    except (ValueError, chromadb.errors.NotFoundError):
         print("Index not found. Run build_index.py first.")
         sys.exit(1)
-
-    client = SERVER_LIFETIME.enter_context(chroma_client(db_dir))
-    # chromadb types EmbeddingFunction as invariant, so its own Documents-only function is rejected
-    return client.get_collection(
-        "code_entities",
-        embedding_function=embedding_function(),  # pyrefly: ignore[bad-argument-type]
-    )
+    check_collection_model(collection, settings)
+    return collection
 
 
 def format_result(metadata: Mapping[str, Any], document: str | None = None, show_code: bool = False) -> str:
@@ -109,23 +111,47 @@ def search(
 
     # include= guarantees these fields, so read the payload untyped instead of narrowing each Optional
     results: Mapping[str, Any] = collection.query(
-        query_texts=[query],
-        n_results=n_results,
+        query_embeddings=embedding_function().embed_query([query]),
+        n_results=n_results * ENTRIES_PER_ENTITY,
         where=where_filter,
         include=["metadatas", "documents", "distances"],
     )
+    hits = best_per_entity(
+        [
+            # Indexes from before the split layout have one entry per entity and no entity_id
+            {"entity_id": meta.get("entity_id", row_id), "metadata": meta, "document": doc, "distance": dist}
+            for row_id, meta, doc, dist in zip(
+                results["ids"][0],
+                results["metadatas"][0],
+                results["documents"][0],
+                results["distances"][0],
+                strict=True,
+            )
+        ],
+        n_results,
+    )
 
-    if not results["ids"][0]:
+    if not hits:
         print(f"No results found for: {query}")
         return
 
-    print(f"\nSearch: '{query}'\nFound {len(results['ids'][0])} results:\n")
+    # A docstring entry carries no code; its function's body entry does
+    docstring_hits = [hit for hit in hits if hit["metadata"].get("facet") in DOCSTRING_FACETS]
+    if show_code and docstring_hits:
+        bodies: Mapping[str, Any] = collection.get(
+            ids=[f"{hit['entity_id']}:{BODY_FACET}" for hit in docstring_hits], include=["metadatas", "documents"]
+        )
+        body_by_entity = {
+            meta["entity_id"]: doc for meta, doc in zip(bodies["metadatas"], bodies["documents"], strict=True)
+        }
+        for hit in docstring_hits:
+            hit["document"] = body_by_entity.get(hit["entity_id"])
 
-    for rank, (meta, doc, dist) in enumerate(
-        zip(results["metadatas"][0], results["documents"][0], results["distances"][0], strict=True)
-    ):
-        print(f"[{rank + 1}] Relevance: {1 - dist:.2f}")
-        print(format_result(meta, doc, show_code))
+    print(f"\nSearch: '{query}'\nFound {len(hits)} results:\n")
+
+    for rank, hit in enumerate(hits):
+        print(f"[{rank + 1}] Relevance: {1 - hit['distance']:.2f}")
+        print(format_result(hit["metadata"], hit["document"], show_code))
 
 
 def list_classes() -> None:
@@ -164,15 +190,17 @@ def list_methods(class_name: str | None = None) -> None:
     )
 
     results: Mapping[str, Any] = collection.get(where=where_filter, include=["metadatas"])
+    # Every method has exactly one non-docstring entry, so skipping docstring entries lists each once
+    method_metas = [meta for meta in results["metadatas"] if meta.get("facet") not in DOCSTRING_FACETS]
 
-    if not results["ids"]:
+    if not method_metas:
         print(f"No methods found for class {class_name}" if class_name else "No methods found")
         return
 
-    print(f"\nMethods ({len(results['ids'])}):")
+    print(f"\nMethods ({len(method_metas)}):")
 
     by_class: dict[str, list] = {}
-    for meta in results["metadatas"]:
+    for meta in method_metas:
         parent = meta.get("parent_class") or "(module level)"
         by_class.setdefault(parent, []).append(meta)
 
@@ -188,15 +216,17 @@ def list_functions() -> None:
     """List all standalone functions."""
     collection = get_collection()
     results: Mapping[str, Any] = collection.get(where={"type": "function"}, include=["metadatas"])
+    # Every function has exactly one non-docstring entry, so skipping docstring entries lists each once
+    function_metas = [meta for meta in results["metadatas"] if meta.get("facet") not in DOCSTRING_FACETS]
 
-    if not results["ids"]:
+    if not function_metas:
         print("No standalone functions found.")
         return
 
-    print(f"\nFunctions ({len(results['ids'])}):\n")
+    print(f"\nFunctions ({len(function_metas)}):\n")
 
     by_file: dict[str, list] = {}
-    for meta in results["metadatas"]:
+    for meta in function_metas:
         file_name = Path(meta["file"]).name
         by_file.setdefault(file_name, []).append(meta)
 
@@ -230,7 +260,9 @@ def show(name: str) -> None:
         return
 
     for meta, doc in zip(results["metadatas"], results["documents"], strict=True):
-        print(format_result(meta, doc, show_code=True))
+        # The body entry already shows the code; its docstring entry would print the entity twice
+        if meta.get("facet") not in DOCSTRING_FACETS:
+            print(format_result(meta, doc, show_code=True))
 
 
 def similar(name: str, n_results: int = 5) -> None:
@@ -248,22 +280,40 @@ def similar(name: str, n_results: int = 5) -> None:
     else:
         where_filter = {"name": name}
 
-    target: Mapping[str, Any] = collection.get(where=where_filter, include=["documents"])
+    target: Mapping[str, Any] = collection.get(where=where_filter, include=["metadatas", "embeddings"])
+    # Code-to-code similarity: the body vector, never the docstring one
+    target_embeddings = [
+        embedding
+        for meta, embedding in zip(target["metadatas"], target["embeddings"], strict=True)
+        if meta.get("facet") not in DOCSTRING_FACETS
+    ]
 
-    if not target["ids"]:
+    if not target_embeddings:
         print(f"Entity not found: {name}")
         return
 
+    # The stored vector is the entity as a document, which is what its neighbours are
     results: Mapping[str, Any] = collection.query(
-        query_texts=[target["documents"][0]],
-        n_results=n_results + 1,
+        query_embeddings=[target_embeddings[0]],
+        n_results=(n_results + 1) * ENTRIES_PER_ENTITY,
         include=["metadatas", "distances"],
+    )
+    neighbours = best_per_entity(
+        [
+            # Indexes from before the split layout have one entry per entity and no entity_id
+            {"entity_id": meta.get("entity_id", row_id), "metadata": meta, "distance": dist}
+            for row_id, meta, dist in zip(
+                results["ids"][0], results["metadatas"][0], results["distances"][0], strict=True
+            )
+        ],
+        n_results + 1,
     )
 
     print(f"\nEntities similar to '{name}':\n")
 
     count = 0
-    for meta, dist in zip(results["metadatas"][0], results["distances"][0], strict=True):
+    for neighbour in neighbours:
+        meta, dist = neighbour["metadata"], neighbour["distance"]
         if meta["name"] == name.split(".")[-1]:
             continue
         if meta["type"] == "method" and meta.get("parent_class"):
@@ -279,10 +329,8 @@ def similar(name: str, n_results: int = 5) -> None:
 
 def stats() -> None:
     """Show index statistics."""
-    stats_path = SCRIPT_DIR / "chroma_db" / "stats.json"
-
-    if stats_path.exists():
-        data = json.loads(stats_path.read_text())
+    if STATS_PATH.exists():
+        data = json.loads(STATS_PATH.read_text())
         print("\nIndex Statistics:")
         print(f"  Files indexed: {data['files']}")
         print(f"  Classes: {data['classes']}")

@@ -74,6 +74,8 @@ SHORT_FORM_WORDS = 12
 
 @dataclass
 class RuleRow:
+    """One row of a skill rule table: rule id, rule text, optional hard cutoff and source."""
+
     rule_id: str
     text: str
     hard_cutoff: str | None
@@ -82,6 +84,8 @@ class RuleRow:
 
 @dataclass
 class ExampleRow:
+    """One row of a skill example table: the rule id and its (column header, cell) pairs."""
+
     rule_id: str
     cells: list[tuple[str, str]]
 

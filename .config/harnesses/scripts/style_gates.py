@@ -28,6 +28,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ast_rules import check_file, load_index  # pyrefly: ignore[missing-import]
 from docstring_check import check_file as check_docstrings  # pyrefly: ignore[missing-import]
+from docstring_check import describe_issue
 from naming_check import py_files  # pyrefly: ignore[missing-import]
 
 MAX_STOP_ROUNDS = 3
@@ -44,24 +45,45 @@ WARNED: set[str] = set()
 
 
 def warn(message: str) -> None:
+    """Print a style-gates notice to stderr, once per distinct message.
+
+    Args:
+        message: Text to print after the ``style-gates:`` prefix.
+    """
     if message not in WARNED:
         WARNED.add(message)
         print(f"style-gates: {message}", file=sys.stderr)
 
 
 def find_tool(name: str) -> str | None:
-    """Prefer the tool installed next to this interpreter (the conda env), then PATH."""
+    """Prefer the tool installed next to this interpreter (the conda env), then PATH.
+
+    Args:
+        name: Executable name to look up.
+
+    Returns:
+        str | None: Path to the tool, or None when it is not found.
+    """
     env_tool = Path(sys.executable).parent / name
     return str(env_tool) if env_tool.exists() else shutil.which(name)
 
 
 def run_tool(name: str, *args: str) -> list[str]:
+    """Run a lint tool with fixed arguments and collect its failure output.
+
+    Args:
+        name: Tool name, resolved next to this interpreter or on PATH.
+        args: Command-line arguments passed to the tool.
+
+    Returns:
+        list[str]: One entry per failure; empty when the tool passes or is missing.
+    """
     executable = find_tool(name)
     if not executable:
         warn(f"{name} not found, gate skipped")
         return []
     try:
-        result = subprocess.run(
+        result = subprocess.run(  # noqa: S603 fixed argv, no shell
             [executable, *args],
             capture_output=True,
             text=True,
@@ -76,10 +98,20 @@ def run_tool(name: str, *args: str) -> list[str]:
 
 
 def project_root() -> Path:  # style:allow named for clarity
+    """Return the project directory from CLAUDE_PROJECT_DIR, or the current directory.
+
+    Returns:
+        Path: Resolved project root.
+    """
     return Path(os.environ.get("CLAUDE_PROJECT_DIR", ".")).resolve()
 
 
 def code_index() -> list[tuple[str, str]] | None:
+    """Load the reuse index from the project root, or from its .harness folder.
+
+    Returns:
+        list[tuple[str, str]] | None: Index entries, or None when no index file exists.
+    """
     index_path = project_root() / CODE_INDEX
     if index_path.is_file():
         return load_index(index_path)
@@ -91,9 +123,23 @@ def code_index() -> list[tuple[str, str]] | None:
 
 
 def run_gates(files: list[Path], tier: str) -> list[str]:
+    """Run every gate for the tier and group the findings by gate.
+
+    Args:
+        files: Python files to check.
+        tier: ``edit`` for the fast gates, ``stop`` for all gates including pyrefly.
+
+    Returns:
+        list[str]: Findings under ``== gate ==`` headers; empty when every gate passes.
+    """
     names = [str(file) for file in files]
 
     def ruff_gate() -> list[str]:
+        """Format the files with ruff, then lint them with auto-fix.
+
+        Returns:
+            list[str]: Lint findings that remain after auto-fix.
+        """
         run_tool("ruff", "format", "--quiet", *names)
         return run_tool(
             "ruff",
@@ -110,19 +156,27 @@ def run_gates(files: list[Path], tier: str) -> list[str]:
         )
 
     def style_gate() -> list[str]:
+        """Run the AST rules on each file, using the reuse index in the stop tier.
+
+        Returns:
+            list[str]: One string per finding.
+        """
         index = code_index() if tier == "stop" else None
         return [str(finding) for file in files for finding in check_file(file, index)]
 
     def docstring_gate() -> list[str]:
+        """Run the docstring checks, warning on namespace issues and reporting the rest.
+
+        Returns:
+            list[str]: One description per docstring issue other than a namespace warning.
+        """
         issues = []
         for file in files:
             for issue in check_docstrings(str(file)):
-                if issue["issue"] == "missing":
-                    issues.append(f"{file}:{issue['line']}: `{issue['name']}` has no docstring")
+                if issue["issue"] == "namespace":
+                    warn(describe_issue(str(file), issue))
                 else:
-                    issues.append(
-                        f'{file}:{issue["line"]}: `{issue["name"]}` needs Args/Returns (has: "{issue["current"]}...")',
-                    )
+                    issues.append(describe_issue(str(file), issue))
         return issues
 
     gates: list[tuple[str, Callable[[], list[str]]]] = [
@@ -142,10 +196,26 @@ def run_gates(files: list[Path], tier: str) -> list[str]:
 
 
 def state_path(session_id: str) -> Path:  # style:allow named for clarity
+    """Return the temp-file path that holds one session's gate state.
+
+    Args:
+        session_id: Hook session identifier; an empty value maps to ``default``.
+
+    Returns:
+        Path: Location of the session's state file.
+    """
     return Path(tempfile.gettempdir()) / f"style-gates-{session_id or 'default'}.json"
 
 
 def load_state(session_id: str) -> dict:
+    """Load a session's gate state, or start a fresh one.
+
+    Args:
+        session_id: Hook session identifier.
+
+    Returns:
+        dict: Saved state, or ``{"files": [], "stop_rounds": 0}`` when the file is missing or unreadable.
+    """
     try:
         return json.loads(state_path(session_id).read_text())
     except (OSError, ValueError):
@@ -153,10 +223,25 @@ def load_state(session_id: str) -> dict:
 
 
 def save_state(session_id: str, state: dict) -> None:
+    """Write a session's gate state to its state file as JSON.
+
+    Args:
+        session_id: Hook session identifier.
+        state: State dict to persist.
+    """
     state_path(session_id).write_text(json.dumps(state))
 
 
 def on_edit(payload: dict, state: dict) -> int:
+    """Run the edit-tier gates on the file a tool just edited.
+
+    Args:
+        payload: Hook JSON; the edited path is read from ``tool_input.file_path``.
+        state: Session state; the edited file is appended to ``files``.
+
+    Returns:
+        int: 0 when clean or the file is not Python, 2 when findings were sent to the agent.
+    """
     file_path = payload.get("tool_input", {}).get("file_path", "")
     files = [file for file in py_files([file_path]) if file.is_file()] if file_path else []
     if not files:
@@ -172,6 +257,14 @@ def on_edit(payload: dict, state: dict) -> int:
 
 
 def on_stop(state: dict) -> int:
+    """Run the stop-tier gates on every file edited this session.
+
+    Args:
+        state: Session state; ``files`` and ``stop_rounds`` are updated in place.
+
+    Returns:
+        int: 0 when clean or the round limit is reached, 2 to keep the agent working.
+    """
     files = [Path(file) for file in state["files"] if Path(file).is_file()]
     if not files:
         return 0
@@ -198,6 +291,11 @@ def on_stop(state: dict) -> int:
 
 
 def main() -> int:
+    """Run as a Claude Code hook, or as a CLI over the given paths.
+
+    Returns:
+        int: Process exit status; 1 when the CLI finds problems, 0 otherwise.
+    """
     parser = argparse.ArgumentParser()
     parser.add_argument("--event", choices=["edit", "stop"], help="run as a Claude Code hook")
     parser.add_argument("paths", nargs="*")

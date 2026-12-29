@@ -47,10 +47,26 @@ SUPPRESS = "# naming:allow"
 
 
 def is_cryptic(name: str) -> bool:
+    """Check whether a name is a short or abbreviated name that should be spelled out.
+
+    Args:
+        name (str): Identifier to test.
+
+    Returns:
+        bool: True for single-letter names and entries in CRYPTIC, except names in ALLOWED.
+    """
     return name not in ALLOWED and (len(name) == 1 or name in CRYPTIC)
 
 
 def singular(word: str | None) -> str | None:
+    """Guess the singular form of a plural word.
+
+    Args:
+        word (str | None): Word to singularize, such as "items".
+
+    Returns:
+        str | None: The guessed singular, with a trailing "_" if it is a keyword. None for empty input or no match.
+    """
     result = None
 
     if not word:
@@ -69,6 +85,14 @@ def singular(word: str | None) -> str | None:
 
 
 def base_name(node: ast.AST | None) -> str | None:
+    """Return the identifier an expression refers to.
+
+    Args:
+        node (ast.AST | None): Name or attribute expression.
+
+    Returns:
+        str | None: The variable name, or the attribute name for `obj.attr`. None for other nodes.
+    """
     if isinstance(node, ast.Name):
         return node.id
     if isinstance(node, ast.Attribute):
@@ -77,10 +101,26 @@ def base_name(node: ast.AST | None) -> str | None:
 
 
 def call_name(node: ast.AST | None) -> str | None:
+    """Return the name of the function a call expression invokes.
+
+    Args:
+        node (ast.AST | None): Expression to inspect.
+
+    Returns:
+        str | None: The callee name for a call node, otherwise None.
+    """
     return base_name(node.func) if isinstance(node, ast.Call) else None
 
 
 def single_hint(src: ast.AST | None) -> str | None:
+    """Suggest a singular loop-variable name for the iterable a loop walks over.
+
+    Args:
+        src (ast.AST | None): Iterable expression, such as `items` in `for x in items`.
+
+    Returns:
+        str | None: The suggested name, or None when no hint applies.
+    """
     func_name = call_name(src)
     if func_name == "range":
         return "index"
@@ -94,7 +134,15 @@ def single_hint(src: ast.AST | None) -> str | None:
 
 
 def target_pairs(target: ast.AST, src) -> list[tuple[ast.Name, str | None]]:
-    """Map each Name in a (possibly nested) loop target to a suggested name."""
+    """Map each Name in a (possibly nested) loop target to a suggested name.
+
+    Args:
+        target (ast.AST): Loop or unpacking target, such as `k, v` in `for k, v in ...`.
+        src (ast.AST | str | None): Iterable expression, or a name already suggested for the target.
+
+    Returns:
+        list[tuple[ast.Name, str | None]]: Each Name in the target with its suggested replacement.
+    """
     if isinstance(target, ast.Starred):
         target = target.value
     if isinstance(target, ast.Name):
@@ -117,7 +165,14 @@ VERB_PREFIXES = ("get_", "find_", "fetch_", "load_", "read_", "build_", "make_",
 
 
 def value_hint(value: ast.AST | None) -> str | None:
-    """`contact = get_contact_by_email(...)` -> `contact`."""
+    """`contact = get_contact_by_email(...)` -> `contact`.
+
+    Args:
+        value (ast.AST | None): Right-hand side of an assignment.
+
+    Returns:
+        str | None: The noun left after stripping verb prefixes and `_by_`/`_for_`/`_from_` suffixes, or None.
+    """
     name = call_name(value)
     if not name:
         return None
@@ -130,7 +185,15 @@ def value_hint(value: ast.AST | None) -> str | None:
 
 
 def findings(tree: ast.AST):
-    """Yield (lineno, column, site, name, hint) for every cryptic binding."""
+    """Yield (lineno, column, site, name, hint) for every binding site in the tree.
+
+    Args:
+        tree (ast.AST): Parsed module to walk.
+
+    Yields:
+        tuple: `(lineno, column, site, name, hint)` for each binding. `site` is the binding kind,
+            and `hint` is a suggested name or None.
+    """
     for node in ast.walk(tree):
         if isinstance(node, ast.Assign):
             for target in node.targets:
@@ -172,6 +235,15 @@ def findings(tree: ast.AST):
 
 
 def check_file(path: Path) -> list[str]:
+    """Report cryptic names in one Python file.
+
+    Args:
+        path (Path): Python file to check.
+
+    Returns:
+        list[str]: Formatted `path:line:col` findings. Empty if the file cannot be read or parsed,
+            or if every finding is suppressed.
+    """
     try:
         source = path.read_text()
         tree = ast.parse(source, filename=str(path))
@@ -192,6 +264,14 @@ def check_file(path: Path) -> list[str]:
 
 
 def py_files(paths):
+    """Expand file and directory arguments into Python file paths.
+
+    Args:
+        paths (Iterable[str]): File or directory paths. Directories are searched recursively.
+
+    Yields:
+        Path: Each `.py` file found, in sorted order within each directory.
+    """
     for raw in paths:
         path = Path(raw)
         if path.is_dir():
@@ -201,6 +281,13 @@ def py_files(paths):
 
 
 def main() -> int:
+    """Run the naming check from the command line or as a Claude Code hook.
+
+    Reads the hook payload from stdin when `--hook` is set, otherwise checks the paths given.
+
+    Returns:
+        int: 0 when clean, 1 when the CLI finds problems, 2 when the hook finds problems.
+    """
     parser = argparse.ArgumentParser()
     parser.add_argument("--hook", action="store_true", help="read Claude Code hook JSON from stdin")
     parser.add_argument("paths", nargs="*")

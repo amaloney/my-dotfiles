@@ -1,6 +1,5 @@
 channels:
-  - defaults
-  - conda-pypi
+  - defaults # the only channel; other providers are named per package (conda-pypi::, conda-forge::)
 
 dependencies:
   - python>=3.12,<3.15
@@ -10,12 +9,21 @@ dependencies:
   # harnesses
   - kilo
   - nltk
-  - chromadb-client
-  - libprotobuf  # protoc for make chroma-install
+  - conda-pypi::chromadb-client # not in defaults; conda-forge has only chromadb 0.6.3, the server is 1.5.9
+  - httpx # code-index: TEI client
+  - pyarrow # code-index[bundle]: vectors.parquet
+  # code-index itself is built and installed by `make code-index-package`; its runtime deps are listed here so the
+  # lockfile records them
   - sentence-transformers
+  - einops # nomic-ai/CodeRankEmbed remote code (embedding evaluation)
+  - huggingface_hub # make code-index-models
+  - tqdm # make code-index-models: byte progress bars
 
   # Development
+  - conda-build
   - make
+  - matplotlib
+  - pandas
   - pre-commit
   - pyrefly
   - pytest

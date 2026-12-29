@@ -15,6 +15,7 @@ Hooks and tools shared by Claude Code, Kilo and OpenCode. This folder is reached
 | `docblocks.py`                               | Insert docstring skeletons via vim-doge-helper                                      | imported by `style_gates.py`                          | (library, not standalone)                                       |
 | `check-pronouns.sh`                          | Flags first-person pronouns in Claude's replies                                     | Claude `MessageDisplay`                               | `printf 'text' \| check-pronouns.sh`                            |
 | `plan-archive.sh`                            | Files plan-mode plans into `<repo>/.harness/plans/<YYYY-MM-DD>/<name>.md`           | Claude `SessionEnd`, `SessionStart` (`--min-age 12h`) | `plan-archive.sh --dry-run <repo>`                              |
+| `code-index-refresh.sh` | Starts `code-index refresh` when a repo's index is missing or over a week old | Claude `SessionStart`, `PostToolUse(Edit\|Write)`; Kilo plugin | `code-index-refresh.sh <repo>` |
 | `llm-skills-network`, `llm_skills_network/`  | Skill graph check, skill vector index, edge suggestions                             | Claude `SessionStart` + `PostToolUse`; Kilo plugin    | `llm-skills-network build --graph --check`                      |
 | `build_skill_vectors.py`, `suggest_edges.py` | Vector building and edge logic, imported by `llm_skills_network/cli.py`             | the CLI (do not run directly)                         | use `llm-skills-network`                                        |
 | `query_skills.py`                            | Search the skill vector index by text                                               | nothing (manual tool)                                 | `python3 query_skills.py "write a batch script" -k 3`           |
@@ -37,11 +38,11 @@ can differ locally, so after changing hooks in the repo, merge the change into t
 - **Pronouns** (`check-pronouns.sh`): flags lines with "I", "my", "Let me" and similar.
 - **System Python guard** (`check-conda-python.sh`): PreToolUse hook that blocks Bash commands invoking system Python.
   All Python must run through conda environments. See [System Python guard](../README.md#system-python-guard).
-- **Skill tool guard** (`skill_tool_guard.py`): PreToolUse hook that enforces `allowed-tools` from skill frontmatter. See
-  [Skill tool enforcement](../README.md#skill-tool-enforcement) for the full flow.
-- **Code index and skill vectors:** on session start and after edits. The code index uses
-  `../skills/code-index/scripts/harness-refresh.sh`; skill vectors use
-  `llm-skills-network build --skill-vectors --if-stale`. Kilo runs the same two through `../plugins/harness-refresh.js`.
+- **Skill tool guard** (`skill_tool_guard.py`): PreToolUse hook that enforces `allowed-tools` from skill frontmatter.
+  See [Skill tool enforcement](../README.md#skill-tool-enforcement) for the full flow.
+- **Code index and skill vectors:** on session start and after edits. The code index uses `code-index-refresh.sh`, which starts `code-index refresh` (from
+  `packages/code-index`); skill vectors use `llm-skills-network build --skill-vectors --if-stale`. Kilo runs the same
+  two through `../plugins/harness-refresh.js`.
 
 All hooks exit 0 when something unexpected happens, so a broken hook never blocks a session. The one exception is a
 deliberate block (exit 2) from `style_gates.py`.

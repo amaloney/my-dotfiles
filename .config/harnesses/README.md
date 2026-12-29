@@ -244,40 +244,43 @@ mkdir -p "$KILO_CONFIG_DIR"
 
 ## Content ownership (single owner; others link)
 
-| Content                                              | Owner                                                             |
-| ---------------------------------------------------- | ----------------------------------------------------------------- |
-| Python bug patterns + shared detection               | `skills/code/debugging/references/python.md`                      |
-| Rust bug patterns + debug tooling                    | `skills/code/debugging/references/rust.md`                        |
-| Code axioms (CD1–CD9), routing for all coding skills | `skills/code/SKILL.md`                                            |
-| Cross-language security rules (SE1–SE10)             | `skills/code/security`                                            |
-| Python security patterns (vulns, detection)          | `skills/code/python/security`                                     |
-| Rust security patterns (unsafe, supply chain)        | `skills/code/rust/security`                                       |
-| Python hygiene rules (naming, structure)             | `skills/code/python/{naming,structure}`                           |
-| Rust hygiene rules (types, naming, structure)        | `skills/code/rust/{types,naming,structure}`                       |
-| Rust lint selection (ast-check → clippy)             | `skills/code/ast-check/references/rust-clippy.md`                 |
-| Edge/IO patterns                                     | `skills/code/bug`                                                 |
-| Code-index tooling, flywheel + graph theory          | `skills/code-index/scripts/` (Rust extraction: `extract_rust.py`) |
-| Python repo bootstrap                                | `skills/code/python/repo-init`                                    |
-| Rust repo bootstrap                                  | `skills/code/rust/repo-init`                                      |
-| Polars performance/memory rules, DuckDB gate         | `skills/code/python/polars`                                       |
-| Conda concept: axioms CO1–CO7, routing, map          | `skills/conda`                                                    |
-| Conda environments, lockfiles, direnv                | `skills/conda/environments`                                       |
-| Conda project scaffold (script + templates)          | `skills/conda/project-init` (templates: `conda/`)                 |
-| Conda recipes, pin policy PK1–PK6                    | `skills/conda/packaging`                                          |
-| Vendor conda tooling (held for review)               | `skills/conda/anaconda-tools`                                     |
-| Writing concept: axioms W1–W9, routing, map          | `skills/writing`                                                  |
-| Audience block (incl. `limits`)                      | `skills/writing/audience`                                         |
-| Sentence patterns, linter, scoring                   | `skills/writing/prose` (linter: `skills/writing/scripts/`)        |
-| Document shape: conclusion first, titles             | `skills/writing/structure`                                        |
-| Agent replies: output style, banned phrases          | `skills/writing/chat`                                             |
-| Reports: sourcing, verdicts, md + PDF                | `skills/writing/report`                                           |
-| Hands-on steps, recovery                             | `skills/writing/instructions` (+ `visuals`, `print`)              |
-| README screenshots, image links, form tables         | `skills/writing/readme`                                           |
-| Software messages (dialogs, errors, CLI)             | `skills/writing/ui-messages`                                      |
-| Persona reader tests                                 | `skills/writing/reader-test`                                      |
-| Trust boundaries (secrets crossing isolation)        | `skills/trust-boundaries`                                         |
-| Skill authoring, hierarchy, concept → rule           | `skills/skill-authoring`                                          |
-| Context management, compression                      | `skills/token-efficiency`                                         |
+| Content                                              | Owner                                                                      |
+| ---------------------------------------------------- | -------------------------------------------------------------------------- |
+| Python bug patterns + shared detection               | `skills/code/debugging/references/python.md`                               |
+| Rust bug patterns + debug tooling                    | `skills/code/debugging/references/rust.md`                                 |
+| Code axioms (CD1–CD9), routing for all coding skills | `skills/code/SKILL.md`                                                     |
+| Cross-language security rules (SE1–SE10)             | `skills/code/security`                                                     |
+| Python security patterns (vulns, detection)          | `skills/code/python/security`                                              |
+| Rust security patterns (unsafe, supply chain)        | `skills/code/rust/security`                                                |
+| Python hygiene rules (naming, structure)             | `skills/code/python/{naming,structure}`                                    |
+| Rust hygiene rules (types, naming, structure)        | `skills/code/rust/{types,naming,structure}`                                |
+| Rust lint selection (ast-check → clippy)             | `skills/code/ast-check/references/rust-clippy.md`                          |
+| Edge/IO patterns                                     | `skills/code/bug`                                                          |
+| Code-index tooling, flywheel + graph theory          | `packages/code-index/` (Rust extraction: `src/code_index/extract/rust.py`) |
+| Answering questions about a codebase (CQ1–CQ7)       | `skills/code-chat`                                                         |
+| Python repo bootstrap                                | `skills/code/python/repo-init`                                             |
+| Rust repo bootstrap                                  | `skills/code/rust/repo-init`                                               |
+| Polars performance/memory rules, DuckDB gate         | `skills/code/python/polars`                                                |
+| Conda concept: axioms CO1–CO8, routing, map          | `skills/conda`                                                             |
+| Models concept: axioms MO1–MO5, routing, map         | `skills/models`                                                            |
+| Holdout and leakage rules (HO1–HO12), case evidence  | `skills/models/holdout`                                                    |
+| Conda environments, lockfiles, direnv                | `skills/conda/environments`                                                |
+| Conda project scaffold (script + templates)          | `skills/conda/project-init` (templates: `conda/`)                          |
+| Conda recipes, pin policy PK1–PK6                    | `skills/conda/packaging`                                                   |
+| Vendor conda tooling (held for review)               | `skills/conda/anaconda-tools`                                              |
+| Writing concept: axioms W1–W9, routing, map          | `skills/writing`                                                           |
+| Audience block (incl. `limits`)                      | `skills/writing/audience`                                                  |
+| Sentence patterns, linter, scoring                   | `skills/writing/prose` (linter: `skills/writing/scripts/`)                 |
+| Document shape: conclusion first, titles             | `skills/writing/structure`                                                 |
+| Agent replies: output style, banned phrases          | `skills/writing/chat`                                                      |
+| Reports: sourcing, verdicts, md + PDF                | `skills/writing/report`                                                    |
+| Hands-on steps, recovery                             | `skills/writing/instructions` (+ `visuals`, `print`)                       |
+| README screenshots, image links, form tables         | `skills/writing/readme`                                                    |
+| Software messages (dialogs, errors, CLI)             | `skills/writing/ui-messages`                                               |
+| Persona reader tests                                 | `skills/writing/reader-test`                                               |
+| Trust boundaries (secrets crossing isolation)        | `skills/trust-boundaries`                                                  |
+| Skill authoring, hierarchy, concept → rule           | `skills/skill-authoring`                                                   |
+| Context management, compression                      | `skills/token-efficiency`                                                  |
 
 ## Per-harness duplication
 
@@ -298,8 +301,8 @@ Config schemas differ (no shared-include). Code-index refresh: Kilo plugin + Cla
 
 ## Quick reference
 
-**Code index**: `query_temporal.py search|callers|impact|changes`. **Flywheel**: `flywheel.py status|skills|recommend`.
-**Skill graph**: `llm-skills-network build --graph --check|--dependents <skill>`. **Edges**:
+**Code index**: `code-index search|gate|callers|impact|changes`. **Skill graph**:
+`llm-skills-network build --graph --check|--dependents <skill>`. **Edges**:
 `llm-skills-network edges --suggest|--feedback|--compute-drift`. Overview of every script:
 [scripts/README.md](scripts/README.md). **Visualizer**: `node skill_network.js 7474`.
 

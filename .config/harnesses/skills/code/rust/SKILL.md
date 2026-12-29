@@ -87,7 +87,7 @@ the last stage.
 - Profile check:
   `test -f .harness/code-index/profile.json && find .harness/code-index/profile.json -mtime -7 | grep -q .`
 - Profile query: `jq '.patterns.config_rs_path, .project.workspace_members' .harness/code-index/profile.json`
-- Code search: `python3 .harness/code-index/query.py search "<pattern>"`
+- Code search: `~/.config/harnesses/scripts/crun code-index search "<pattern>"`
 - Bug finding (clippy is the checker; mapping in [[code/ast-check]] `references/rust-clippy.md`):
   `cargo clippy --all-targets --all-features -- -W clippy::correctness -W clippy::suspicious`. Fallback:
   `rg -n '\.unwrap\(\)|\.expect\(' --type rust src/`

@@ -14,13 +14,29 @@ import re
 import sqlite3
 import subprocess
 import sys
+import textwrap
 import tomllib
+from collections.abc import Sequence
+from concurrent.futures import Executor, ProcessPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime
+from itertools import repeat
 from pathlib import Path
 from typing import NamedTuple
 
-from chroma_server import chroma_client, embedding_function
+import chromadb.errors
+from chroma_server import (
+    ModelMismatchError,
+    TeiEmbeddingFunction,
+    build_lock,
+    check_collection_model,
+    chroma_client,
+    collection_metadata,
+    embedding_function,
+    publish_collection,
+    repo_database,
+    staging_collection,
+)
 from chromadb.api.models.Collection import Collection
 from extract_rust import CARGO_MANIFEST, EXCLUDE_DIRS_RUST, RUST_AVAILABLE, RUST_INSTALL_HINT, extract_rust
 
@@ -32,9 +48,37 @@ TEXT_SUFFIXES = frozenset(
 )
 TEXT_ENTITY_TYPES = frozenset({"section", "file"})
 MAX_TEXT_BYTES = 200_000
-# Keeps each chunk within what the embedding model reads before truncating
-MAX_CHUNK_LINES = 60
+# Splits only very long sections; the embedding server truncates by tokens (EMBED_MAX_TOKENS), not this
+MAX_CHUNK_LINES = 400
 MARKDOWN_HEADING = re.compile(r"#{1,6}\s+(.+)")
+# Prefixes commit lines in the first-commit log so they cannot be mistaken for name-status lines
+COMMIT_LINE_MARKER = "commit\x1f"
+# Larger Chroma add() calls amortize HTTP round trips; capped at the server's own limit at runtime
+EMBED_BATCH_SIZE = 1000
+# Files per pool task: per-file parsing is milliseconds, so batching keeps IPC overhead from dominating
+EXTRACTION_CHUNKSIZE = 16
+FUNCTION_TYPES = frozenset({"function", "method"})
+# Split layout (.harness/research/2026-12-17/embedding-decision.md): a function's docstring and body are embedded
+# apart and it ranks by the nearer one; classes and text chunks keep one combined document
+DOCSTRING_FACET = "docstring"
+# Kept apart from author text so evaluation and queries can tell model-written descriptions from the author's
+GENERATED_DOCSTRING_FACET = "docstring:generated"
+DOCSTRING_FACETS = frozenset({DOCSTRING_FACET, GENERATED_DOCSTRING_FACET})
+BODY_FACET = "body"
+COMBINED_FACET = "combined"
+# No entity has more entries than this, so fetching this many times N leaves N distinct entities after dedupe
+ENTRIES_PER_ENTITY = 2
+# Code nesting from outermost to innermost; text chunks sit outside it
+LEVELS = ("package", "module", "class", "function", "method")
+# Their code is indexed per definition already, so their own entry is the docstring alone
+CONTAINER_TYPES = frozenset({"package", "module"})
+PACKAGE_INIT = "__init__.py"
+CONFIG_PATH = Path(__file__).parent / "index_config.json"
+# Tests stay in the SQLite graph so `callers` and `impact` still reach them, but get no vectors or terms
+DEFAULT_EMBED_EXCLUDE = ("**/tests/**", "**/test/**", "**/test_*.py", "**/*_test.py", "**/conftest.py")
+IDENTIFIER = re.compile(r"\w+")
+# Acronym runs stop before a capitalised word (`HTTPResponse` -> `HTTP`, `Response`); digits stand alone
+CAMEL_CASE_PART = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+")
 
 
 class TextChunk(NamedTuple):
@@ -62,6 +106,8 @@ class CodeEntity:
     is_async: bool = False
     is_property: bool = False
     source_code: str = ""
+    # From the generated_docstrings side table; only set when the author wrote none
+    generated_docstring: str | None = None
 
     # Bi-temporal (populated from git)
     valid_from: str = ""
@@ -79,11 +125,19 @@ class CodeEntity:
         key = f"{self.file_path}:{self.qualified_name}:{self.line_start}"
         return hashlib.md5(key.encode(), usedforsecurity=False).hexdigest()
 
-    def to_searchable_text(self) -> str:
-        """Combine the entity's fields into one document, truncating source so embeddings stay focused.
+    def get_source_hash(self) -> str:  # style:allow - one definition so docgen and the build compare the same hash
+        """Fingerprint the source a generated docstring describes, so a changed entity is asked for again.
 
         Returns:
-            Newline-separated `label: value` lines; source capped at 500 characters for code, whole chunk for text.
+            SHA-256 hex digest of source_code; for a package, of its `__init__.py`.
+        """
+        return hashlib.sha256(self.source_code.encode()).hexdigest()
+
+    def to_searchable_text(self) -> str:
+        """Combine the entity's fields into one document; the embedding server truncates it by tokens.
+
+        Returns:
+            Newline-separated `label: value` lines with the whole source, or the whole chunk for text.
         """
         if self.entity_type in TEXT_ENTITY_TYPES:
             # Chunks are already bounded by MAX_CHUNK_LINES, and prose loses meaning when cut mid-section
@@ -96,8 +150,121 @@ class CodeEntity:
         if self.decorators:
             parts.append(f"decorators: {', '.join(self.decorators)}")
         if self.source_code:
-            parts.append(f"code: {self.source_code[:500]}")
+            parts.append(f"code: {self.source_code}")
         return "\n".join(parts)
+
+    def search_documents(self) -> dict[str, str]:
+        """Choose the entity's documents under the split layout.
+
+        Returns:
+            Facet mapped to the text embedded for it; one entry per Chroma row. Packages and modules get only a
+            docstring entry, and none when undescribed.
+        """
+        description = self.docstring or self.generated_docstring
+        description_facet = DOCSTRING_FACET if self.docstring else GENERATED_DOCSTRING_FACET
+        if self.entity_type in FUNCTION_TYPES:
+            return split_documents(
+                self.entity_type, self.name, self.signature, description, self.source_code, description_facet
+            )
+        if self.entity_type in CONTAINER_TYPES:
+            return (
+                {description_facet: f"{self.entity_type}: {self.qualified_name}\ndescription: {description}"}
+                if description
+                else {}
+            )
+        documents = {COMBINED_FACET: self.to_searchable_text()}
+        # An author class docstring is already part of the combined text; a generated one is not
+        if description and description_facet == GENERATED_DOCSTRING_FACET:
+            documents[description_facet] = (
+                f"{self.entity_type}: {self.name}\nsignature: {self.signature}\ndescription: {description}"
+            )
+        return documents
+
+
+def strip_docstring(code: str) -> str:
+    """Remove a definition's docstring so a docstring query cannot match its own text.
+
+    Args:
+        code: One function definition, starting at its `def` line.
+
+    Returns:
+        The definition without its docstring literal, dedented; unchanged when there is no docstring.
+    """
+    code_lines = code.splitlines()
+    # Dedent fails when a multi-line string sits left of the body; an `if` wrapper parses any indentation
+    is_indented = code_lines[0][:1].isspace()
+    module = ast.parse("\n".join(["if True:", *code_lines] if is_indented else code_lines))
+    outer = module.body[0]
+    function = outer.body[0] if isinstance(outer, ast.If) else outer
+    if (
+        not isinstance(function, ast.FunctionDef | ast.AsyncFunctionDef)
+        or ast.get_docstring(function, clean=False) is None
+    ):
+        return textwrap.dedent(code)
+    line_offset = 1 if is_indented else 0
+    docstring_node = function.body[0]
+    first_index = docstring_node.lineno - 1 - line_offset
+    # ast.parse always sets end_lineno; the fallback only satisfies its Optional type
+    last_index = (docstring_node.end_lineno or docstring_node.lineno) - 1 - line_offset
+    # ast column offsets count UTF-8 bytes, not characters
+    before = code_lines[first_index].encode()[: docstring_node.col_offset].decode().rstrip()
+    after = code_lines[last_index].encode()[docstring_node.end_col_offset :].decode()
+    kept = [
+        *code_lines[:first_index],
+        *(part for part in (before, after) if part.strip()),
+        *code_lines[last_index + 1 :],
+    ]
+    return textwrap.dedent("\n".join(kept))
+
+
+def split_documents(
+    entity_type: str,
+    name: str,
+    signature: str | None,
+    docstring: str | None,
+    source_code: str,
+    docstring_facet: str = DOCSTRING_FACET,
+) -> dict[str, str]:
+    """Build a function's docstring and body documents, the layout eval_embeddings measured as `split`.
+
+    Args:
+        entity_type: `function` or `method`.
+        name: Bare function name.
+        signature: Definition line.
+        docstring: Cleaned docstring; None or empty yields no docstring document.
+        source_code: Whole definition text.
+        docstring_facet: GENERATED_DOCSTRING_FACET when the docstring came from the side table, not the source.
+
+    Returns:
+        docstring_facet (when documented) and BODY_FACET mapped to their texts.
+    """
+    header = f"{entity_type}: {name}\nsignature: {signature}"
+    body = source_code
+    documents: dict[str, str] = {}
+    if docstring:
+        documents[docstring_facet] = f"{header}\ndescription: {docstring}"
+    if docstring and docstring_facet == DOCSTRING_FACET:
+        # The docstring has its own vector; the body vector was measured without it
+        with contextlib.suppress(SyntaxError):  # Rust bodies are not Python and keep their doc comments outside
+            body = strip_docstring(source_code)
+    documents[BODY_FACET] = f"{header}\ncode: {body}"
+    return documents
+
+
+def best_per_entity(rows: list[dict], limit: int) -> list[dict]:
+    """Collapse search hits so an entity matched through several facets ranks once, by its nearest entry.
+
+    Args:
+        rows: Hits with `entity_id` and `distance` (None sorts last).
+        limit: Maximum entities kept.
+
+    Returns:
+        One row per entity, nearest first.
+    """
+    kept: dict[str, dict] = {}
+    for row in sorted(rows, key=lambda row: float("inf") if row["distance"] is None else row["distance"]):
+        kept.setdefault(row["entity_id"], row)
+    return list(kept.values())[:limit]
 
 
 @dataclass
@@ -308,6 +475,49 @@ class CodeExtractor(ast.NodeVisitor):
         self.relations: list[CodeRelation] = []
         self.current_class: str | None = None
         self.class_stack: list[str] = []
+        # IDs of the definitions enclosing the node being visited, module (or package) first
+        self.enclosing_ids: list[str] = []
+
+    def visit_enclosed(self, entity: CodeEntity, node: ast.AST) -> None:
+        """Visit a definition's body with the definition as the parent of whatever it holds.
+
+        Args:
+            entity: Entity just recorded for node.
+            node: Its AST node.
+        """
+        self.enclosing_ids.append(entity.get_id())
+        self.generic_visit(node)
+        self.enclosing_ids.pop()
+
+    def visit_Module(self, node: ast.Module) -> None:
+        """Record the file as a module, or as its package when it is `__init__.py`, then visit its definitions.
+
+        Args:
+            node: Parsed file.
+        """
+        file_path = Path(self.file_path)
+        is_package = file_path.name == PACKAGE_INIT
+        qualified = (
+            self.module_name.removesuffix(f".{PACKAGE_INIT.removesuffix('.py')}") if is_package else self.module_name
+        )
+        if qualified == PACKAGE_INIT.removesuffix(".py"):
+            # An `__init__.py` at the repo root has no dotted prefix to name the package by
+            qualified = file_path.parent.name
+        entity = CodeEntity(
+            name=qualified.rsplit(".", 1)[-1],
+            entity_type="package" if is_package else "module",
+            qualified_name=qualified,
+            file_path=self.file_path,
+            line_start=1,
+            line_end=max(1, len(self.source_lines)),
+            signature=None,
+            docstring=ast.get_docstring(node),
+            parent_id=None,  # The enclosing package is linked in link_parents once every package is known
+            decorators=[],
+            source_code="\n".join(self.source_lines),
+        )
+        self.entities.append(entity)
+        self.visit_enclosed(entity, node)
 
     def get_qualified_name(self, name: str) -> str:
         """Prefix a name with the module and, inside a class body, the class.
@@ -402,7 +612,8 @@ class CodeExtractor(ast.NodeVisitor):
             line_end=node.end_lineno,
             signature=f"class {node.name}({', '.join(bases)})" if bases else f"class {node.name}",
             docstring=ast.get_docstring(node),
-            parent_id=None,
+            # Empty only when a caller visits a node below the module directly
+            parent_id=self.enclosing_ids[-1] if self.enclosing_ids else None,
             decorators=self.get_decorators(node),
             source_code=self.get_source(node),
         )
@@ -424,7 +635,7 @@ class CodeExtractor(ast.NodeVisitor):
 
         old_class = self.current_class
         self.current_class = node.name
-        self.generic_visit(node)
+        self.visit_enclosed(entity, node)
         self.current_class = old_class
 
     def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
@@ -462,7 +673,8 @@ class CodeExtractor(ast.NodeVisitor):
             line_end=node.end_lineno,
             signature=self.get_signature(node),
             docstring=ast.get_docstring(node),
-            parent_id=None,  # Resolved in build_index once every class is known
+            # Empty only when a caller visits a node below the module directly
+            parent_id=self.enclosing_ids[-1] if self.enclosing_ids else None,
             decorators=decorators,
             is_async=is_async,
             is_property="property" in decorators,
@@ -474,7 +686,7 @@ class CodeExtractor(ast.NodeVisitor):
         extractor.visit(node)
         self.relations.extend(extractor.relations)
 
-        self.generic_visit(node)
+        self.visit_enclosed(entity, node)
 
 
 def get_git_info(repo_path: Path) -> tuple[str, str]:
@@ -505,47 +717,93 @@ def get_git_info(repo_path: Path) -> tuple[str, str]:
         return "unknown", now
 
 
-def get_file_first_commit(file_path: Path, repo_path: Path) -> tuple[str, str]:
-    """Get the first commit that introduced a file.
+def load_first_commits(repo_path: Path) -> dict[str, tuple[str, str]]:
+    """Map every file to the commit that first added it, following renames, from one oldest-first log pass.
+
+    One `git log` replaces a `git log --follow` per file, which dominated build time on large repos.
 
     Args:
-        file_path: File inside the repository.
-        repo_path: Repository root.
+        repo_path: Directory inside the repository; keys are relative to it.
 
     Returns:
-        SHA and commit time of the adding commit; HEAD info when the file is untracked or git fails.
+        repo_path-relative POSIX path mapped to (SHA, ISO commit time); empty outside a git repo or when git fails.
     """
-    # Untracked files and missing git both fall back to HEAD below
-    with contextlib.suppress(Exception):
-        rel_path = file_path.relative_to(repo_path)
-        result = subprocess.check_output(  # noqa: S603 argv is fixed apart from a repo-relative path
+    try:
+        log_output = subprocess.check_output(  # noqa: S603 argv is fixed
             [  # noqa: S607 git is resolved from PATH like any developer tool
                 "git",
+                "-c",
+                "core.quotePath=false",  # Keep non-ASCII paths verbatim so they match Path.as_posix()
                 "log",
-                "--follow",
-                "--format=%H %cI",
-                "--diff-filter=A",
-                "--",
-                str(rel_path),
+                "--reverse",
+                "--topo-order",  # Parents before children even when commit dates are skewed
+                # Merges otherwise show no diff, leaving paths that a merge added, removed, or renamed out of sync
+                "--diff-merges=first-parent",
+                "-M",
+                "--relative",
+                "--name-status",
+                # Deletes too, so a path reused after deletion is not stamped with its dead namesake's birth
+                "--diff-filter=ADR",
+                f"--format={COMMIT_LINE_MARKER}%H %cI",
             ],
             cwd=repo_path,
             text=True,
             stderr=subprocess.DEVNULL,
-        ).strip()
-        if result:
-            lines = result.strip().split("\n")
-            if lines:
-                parts = lines[-1].split(" ", 1)
-                return parts[0], parts[1] if len(parts) > 1 else ""
-    return get_git_info(repo_path)
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return {}
+
+    first_commits: dict[str, tuple[str, str]] = {}
+    current_commit = ("", "")
+    for line in log_output.splitlines():
+        if line.startswith(COMMIT_LINE_MARKER):
+            commit_sha, _, commit_time = line.removeprefix(COMMIT_LINE_MARKER).partition(" ")
+            current_commit = (commit_sha, commit_time)
+            continue
+        status, *paths = line.split("\t")
+        if status.startswith("R") and len(paths) == 2:
+            old_path, new_path = paths
+            # A renamed file inherits its old path's birth; a merge repeating a branch's rename keeps it too
+            first_commits[new_path] = first_commits.pop(old_path, first_commits.get(new_path, current_commit))
+        elif status == "A" and paths:
+            # Parallel branches can each add the path; the first one in topological order wins
+            first_commits.setdefault(paths[0], current_commit)
+        elif status == "D" and paths:
+            first_commits.pop(paths[0], None)
+    return first_commits
 
 
-def extract_from_file(file_path: Path, repo_path: Path) -> tuple[list[CodeEntity], list[CodeRelation]]:
+def get_file_first_commit(
+    file_path: Path,
+    repo_path: Path,
+    first_commits: dict[str, tuple[str, str]],
+    fallback_commit: tuple[str, str],
+) -> tuple[str, str]:
+    """Look up the commit that introduced a file.
+
+    Args:
+        file_path: File to look up.
+        repo_path: Directory the first_commits keys are relative to.
+        first_commits: Output of load_first_commits.
+        fallback_commit: Stamp for untracked files, usually HEAD from get_git_info.
+
+    Returns:
+        SHA and commit time of the adding commit; fallback_commit when the file is untracked or outside repo_path.
+    """
+    if not file_path.is_relative_to(repo_path):
+        return fallback_commit
+    return first_commits.get(file_path.relative_to(repo_path).as_posix(), fallback_commit)
+
+
+def extract_from_file(
+    file_path: Path, repo_path: Path, first_commit: tuple[str, str]
+) -> tuple[list[CodeEntity], list[CodeRelation]]:
     """Extract entities and relations from a Python file, stamped with the file's first commit.
 
     Args:
         file_path: The `.py` file.
-        repo_path: Repository root; module names and git history are relative to it.
+        repo_path: Repository root; module names are relative to it.
+        first_commit: (SHA, commit time) from get_file_first_commit, resolved by the caller so workers need no git.
 
     Returns:
         Entities and their relations; both empty when the file cannot be read or parsed.
@@ -565,7 +823,7 @@ def extract_from_file(file_path: Path, repo_path: Path) -> tuple[list[CodeEntity
         extractor = CodeExtractor(str(file_path), source_lines, module_name)
         extractor.visit(tree)
 
-        commit_sha, commit_time = get_file_first_commit(file_path, repo_path)
+        commit_sha, commit_time = first_commit
         indexed_at = datetime.now().isoformat()
 
         for entity in extractor.entities:
@@ -586,12 +844,15 @@ def extract_from_file(file_path: Path, repo_path: Path) -> tuple[list[CodeEntity
         return [], []
 
 
-def extract_from_rust_file(file_path: Path, repo_path: Path) -> tuple[list[CodeEntity], list[CodeRelation]]:
+def extract_from_rust_file(
+    file_path: Path, repo_path: Path, first_commit: tuple[str, str]
+) -> tuple[list[CodeEntity], list[CodeRelation]]:
     """Extract entities and relations from a Rust file (tree-sitter), stamped with git temporal info.
 
     Args:
         file_path: The `.rs` file.
-        repo_path: Repository root; git history and crate-root search are relative to it.
+        repo_path: Repository root; crate-root search is relative to it.
+        first_commit: (SHA, commit time) from get_file_first_commit.
 
     Returns:
         Entities and their relations; both empty when parsing fails.
@@ -600,10 +861,9 @@ def extract_from_rust_file(file_path: Path, repo_path: Path) -> tuple[list[CodeE
         items = extract_rust(file_path, repo_path)
     except Exception as error:  # Aggregator boundary: one unparseable file must not sink the index
         print(f"  Error processing {file_path}: {error}")
-        # Early exit skips the git subprocess in get_file_first_commit
         return [], []
 
-    commit_sha, commit_time = get_file_first_commit(file_path, repo_path)
+    commit_sha, commit_time = first_commit
     indexed_at = datetime.now().isoformat()
     entities: list[CodeEntity] = []
     relations: list[CodeRelation] = []
@@ -666,12 +926,132 @@ def load_collections(project_root: Path) -> dict[str, Path]:
     return {collection_name: project_root / folder for collection_name, folder in table.items()}
 
 
-def find_files(folder: Path, suffixes: frozenset[str]) -> list[Path]:
+def resolve_collections(project_root: Path, source_dir: str | None) -> dict[str, Path]:
+    """Choose the folders to index; build and docgen share it because entity IDs embed the file paths it yields.
+
+    Args:
+        project_root: Repository root.
+        source_dir: Folder given on the command line, which wins over configuration.
+
+    Returns:
+        Collection name mapped to its folder: the CLI folder, else `[tool.code-index.collections]`, else one
+        collection from the cargo root, the first `src/` package, or the project root.
+    """
+    if source_dir:
+        return {DEFAULT_COLLECTION: Path(source_dir).resolve()}
+    configured = load_collections(project_root)
+    if configured:
+        return configured
+    if (project_root / CARGO_MANIFEST).exists():
+        # Rust src/ holds modules (and src/bin), not a single package dir — index the whole crate/workspace
+        return {DEFAULT_COLLECTION: project_root}
+    if (project_root / "src").exists():
+        src_dirs = [
+            src_dir
+            for src_dir in sorted((project_root / "src").iterdir())
+            if src_dir.is_dir() and not src_dir.name.startswith("_")
+        ]
+        return {DEFAULT_COLLECTION: src_dirs[0] if src_dirs else project_root / "src"}
+    return {DEFAULT_COLLECTION: project_root}
+
+
+def link_parents(entities: list[CodeEntity]) -> None:
+    """Fill the parent links a single file cannot know: module to package, package to package, and Rust methods.
+
+    Args:
+        entities: Every entity of the build; updated in place.
+    """
+    packages_by_directory = {
+        Path(entity.file_path).parent: entity.get_id() for entity in entities if entity.entity_type == "package"
+    }
+    ids_by_qualified_name = {entity.qualified_name: entity.get_id() for entity in entities}
+    for entity in entities:
+        if entity.entity_type == "module":
+            entity.parent_id = packages_by_directory.get(Path(entity.file_path).parent)
+        elif entity.entity_type == "package":
+            entity.parent_id = packages_by_directory.get(Path(entity.file_path).parent.parent)
+        elif entity.entity_type == "method" and entity.parent_id is None and "." in entity.qualified_name:
+            # A method's qualified name minus its last segment is its class's qualified name
+            entity.parent_id = ids_by_qualified_name.get(entity.qualified_name.rsplit(".", 1)[0])
+
+
+def attach_generated_docstrings(conn: sqlite3.Connection, entities: list[CodeEntity]) -> None:
+    """Give undocumented entities the docstring docgen generated for their current source.
+
+    Args:
+        conn: Index database holding the generated_docstrings table.
+        entities: Entities to fill in place; author docstrings are never replaced.
+    """
+    generated = {
+        entity_id: (source_hash, docstring)
+        for entity_id, source_hash, docstring in conn.execute(
+            "SELECT entity_id, source_hash, docstring FROM generated_docstrings"
+        )
+    }
+    for entity in entities:
+        source_hash, docstring = generated.get(entity.get_id(), (None, None))
+        # A docstring written for older source would describe code that no longer exists
+        if not entity.docstring and source_hash == entity.get_source_hash():
+            entity.generated_docstring = docstring
+
+
+def load_config(fallback: dict | None = None) -> dict:
+    """Load index_config.json, shared by the builders and docgen.
+
+    Args:
+        fallback: Returned when the file is absent; None gives an empty config.
+
+    Returns:
+        The parsed config file, or fallback.
+    """
+    if CONFIG_PATH.exists():
+        return json.loads(CONFIG_PATH.read_text())
+    return fallback or {}
+
+
+def matches_pattern(path: Path, patterns: Sequence[str], root: Path) -> bool:
+    """Check if path matches any of the glob patterns.
+
+    Args:
+        path: File to test.
+        patterns: Glob patterns, matched against the root-relative path.
+        root: Directory the patterns are relative to; a path outside it is matched by its absolute form.
+
+    Returns:
+        True when any pattern matches.
+    """
+    relative_path = (path.relative_to(root) if path.is_relative_to(root) else path).as_posix()
+    # Path.match anchors at the right and reads `**` as one segment, so `tests/**` would miss tests/unit/x.py yet
+    # catch pkg/tests/x.py; Path.full_match fixes that but needs Python 3.13
+    return any(whole_path_glob(pattern).fullmatch(relative_path) for pattern in patterns)
+
+
+def whole_path_glob(pattern: str) -> re.Pattern[str]:
+    """Translate a glob into a regex over a whole `/`-separated path, with `**` spanning any number of folders.
+
+    Args:
+        pattern: Glob using `*`, `?`, and `**`; character classes are not supported.
+
+    Returns:
+        Regex to fullmatch against a POSIX relative path.
+    """
+    translations = {"**/": "(?:.*/)?", "/**": "/.*", "**": ".*", "*": "[^/]*", "?": "[^/]"}
+    tokens = re.split(r"(\*\*/|/\*\*|\*\*|\*|\?)", pattern)
+    return re.compile("".join(translations.get(token, re.escape(token)) for token in tokens))
+
+
+def find_files(
+    folder: Path, suffixes: frozenset[str], exclude_patterns: Sequence[str] = (), pattern_root: Path | None = None
+) -> list[Path]:
     """List files under folder with one of the suffixes, skipping `.`/`_` paths and Rust build dirs.
+
+    `__init__.py` is kept, since it holds its package's docstring.
 
     Args:
         folder: Directory to scan recursively.
         suffixes: File suffixes to keep, such as `.py`.
+        exclude_patterns: Globs (`exclude_patterns` in index_config.json) whose matches are skipped.
+        pattern_root: Directory exclude_patterns are relative to, the repo root in a build; defaults to folder.
 
     Returns:
         Matching files in sorted order.
@@ -682,12 +1062,39 @@ def find_files(folder: Path, suffixes: frozenset[str]) -> list[Path]:
         relative_parts = candidate.relative_to(folder).parts
         if candidate.suffix not in suffixes or not candidate.is_file():
             continue
-        if any(part.startswith((".", "_")) for part in relative_parts):
+        if any(part.startswith((".", "_")) and part != PACKAGE_INIT for part in relative_parts):
             continue
         if candidate.suffix == ".rs" and EXCLUDE_DIRS_RUST.intersection(relative_parts):
             continue
+        if matches_pattern(candidate, exclude_patterns, pattern_root or folder):
+            continue
         found.append(candidate)
     return found
+
+
+def identifier_terms(text: str) -> str:
+    """Spell out each identifier in text with its parts, so BM25 matches `sum` and `compute_sum` alike.
+
+    Args:
+        text: Qualified name, signature, docstring, or query.
+
+    Returns:
+        Space-separated lowercased terms: each identifier, then its `_`- and camelCase-split parts when they differ
+        (`compute_sum` gives `compute_sum compute sum`); `.` and other punctuation separate identifiers.
+    """
+    terms: list[str] = []
+    for identifier in IDENTIFIER.findall(text):
+        parts = [
+            camel_part.lower()
+            for underscore_part in identifier.split("_")
+            # A piece with no ASCII letter or digit (such as `é`) is kept whole rather than lost
+            for camel_part in (CAMEL_CASE_PART.findall(underscore_part) or [underscore_part])
+            if camel_part
+        ]
+        terms.append(identifier.lower())
+        if parts != [identifier.lower()]:
+            terms.extend(parts)
+    return " ".join(terms)
 
 
 def split_markdown(lines: list[str], preamble_name: str) -> list[TextChunk]:
@@ -737,12 +1144,13 @@ def split_long_chunk(chunk: TextChunk, max_lines: int = MAX_CHUNK_LINES) -> list
     ]
 
 
-def extract_text_chunks(file_path: Path, repo_path: Path) -> list[CodeEntity]:
+def extract_text_chunks(file_path: Path, repo_path: Path, first_commit: tuple[str, str]) -> list[CodeEntity]:
     """Turn a text file into searchable chunks: heading sections for markdown, the whole file otherwise.
 
     Args:
         file_path: Text file with one of TEXT_SUFFIXES.
-        repo_path: Repository root; qualified names and git history are relative to it.
+        repo_path: Repository root; qualified names are relative to it.
+        first_commit: (SHA, commit time) from get_file_first_commit.
 
     Returns:
         One entity per chunk; empty for oversized, non-UTF-8, or blank files.
@@ -765,7 +1173,7 @@ def extract_text_chunks(file_path: Path, repo_path: Path) -> list[CodeEntity]:
 
     # A CLI source_dir may sit outside the repo; keep its absolute path rather than crash
     relative_path = (file_path.relative_to(repo_path) if file_path.is_relative_to(repo_path) else file_path).as_posix()
-    commit_sha, commit_time = get_file_first_commit(file_path, repo_path)
+    commit_sha, commit_time = first_commit
     indexed_at = datetime.now().isoformat()
     return [
         CodeEntity(
@@ -789,11 +1197,13 @@ def extract_text_chunks(file_path: Path, repo_path: Path) -> list[CodeEntity]:
     ]
 
 
-def init_database(db_path: Path) -> sqlite3.Connection:
+def init_database(db_path: Path, rebuild_entities: bool = False) -> sqlite3.Connection:
     """Open the SQLite database and apply schema.sql from the same directory.
 
     Args:
         db_path: Database file; schema.sql must sit next to it.
+        rebuild_entities: Drop an entities table from before package levels so the schema recreates it; only a
+            build, which re-extracts every entity, may ask for this.
 
     Returns:
         Open connection with the schema applied; exits the process when schema.sql is missing.
@@ -804,6 +1214,13 @@ def init_database(db_path: Path) -> sqlite3.Connection:
         sys.exit(1)
 
     conn = sqlite3.connect(db_path)
+    if rebuild_entities:
+        # CREATE TABLE IF NOT EXISTS keeps an old CHECK that rejects packages, so the old table must go first
+        entities_table = conn.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'entities'"
+        ).fetchone()
+        if entities_table and "generated_docstring" not in entities_table[0]:
+            conn.execute("DROP TABLE entities")
     conn.executescript(schema_path.read_text())
     conn.commit()
     return conn
@@ -821,9 +1238,9 @@ def store_entities(conn: sqlite3.Connection, entities: list[CodeEntity]) -> None
             """
             INSERT OR REPLACE INTO entities
             (id, name, entity_type, qualified_name, file_path, line_start, line_end,
-             signature, docstring, parent_id, valid_from, valid_until, commit_sha_from,
+             signature, docstring, generated_docstring, parent_id, valid_from, valid_until, commit_sha_from,
              commit_sha_until, indexed_at, decorators, is_async, is_property)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
             (
                 entity.get_id(),
@@ -835,6 +1252,7 @@ def store_entities(conn: sqlite3.Connection, entities: list[CodeEntity]) -> None
                 entity.line_end,
                 entity.signature,
                 entity.docstring,
+                entity.generated_docstring,
                 entity.parent_id,
                 entity.valid_from,
                 entity.valid_until,
@@ -879,80 +1297,190 @@ def store_relations(conn: sqlite3.Connection, relations: list[CodeRelation]) -> 
     conn.commit()
 
 
-def store_in_chromadb(db_dir: Path, entities_by_collection: dict[str, list[CodeEntity]]) -> None:
-    """Replace every collection in db_dir/chroma_db with one collection per name.
+def store_entity_terms(conn: sqlite3.Connection, entities: list[CodeEntity]) -> None:
+    """Replace the identifier index that lexical search ranks with BM25.
 
     Args:
-        db_dir: Index directory holding chroma_db.
+        conn: Open index database holding the entity_terms FTS5 table.
+        entities: Entities with Chroma entries; rows from earlier builds are dropped.
+    """
+    rows = []
+    for entity in entities:
+        fields = (entity.qualified_name, entity.signature, entity.docstring or entity.generated_docstring)
+        rows.append((entity.get_id(), identifier_terms(" ".join(field for field in fields if field))))
+    conn.execute("DELETE FROM entity_terms")
+    conn.executemany("INSERT INTO entity_terms (entity_id, terms) VALUES (?, ?)", rows)
+    conn.commit()
+
+
+def store_in_chromadb(
+    database: str,
+    entities_by_collection: dict[str, list[CodeEntity]],
+    embedder: TeiEmbeddingFunction,
+    resume: bool = False,
+) -> None:
+    """Replace every collection in the repo's database with one collection per name.
+
+    Each collection is embedded under a staging name and swapped in only when complete, so concurrent queries keep
+    answering from the previous build.
+
+    Args:
+        database: The repo's Chroma database.
         entities_by_collection: Collection name mapped to the entities to embed into it.
+        embedder: Checked TEI embedding function; its settings go into the collection metadata.
+        resume: Continue an interrupted build's staging collections when they were embedded with the same model.
     """
-    with chroma_client(db_dir / "chroma_db") as client:
-        # Dropping all, not just the configured names, keeps a renamed or removed collection from lingering
-        for stale_collection in client.list_collections():
-            client.delete_collection(stale_collection.name)
-
+    metadata = collection_metadata(embedder.settings) | {"description": "Bi-temporal code knowledge graph"}
+    with chroma_client(database, embedder.settings) as client:
+        batch_size = min(EMBED_BATCH_SIZE, client.get_max_batch_size())
+        staged = {}
         for collection_name, entities in entities_by_collection.items():
-            collection = client.create_collection(
-                name=collection_name,
-                metadata={"description": "Bi-temporal code knowledge graph"},
-                # chromadb types EmbeddingFunction as invariant, so its own Documents-only function is rejected
-                embedding_function=embedding_function(),  # pyrefly: ignore[bad-argument-type]
-            )
-            add_in_batches(collection, entities)
+            staged[collection_name] = staging_collection(client, collection_name, metadata, embedder, resume=resume)
+            live = None
+            # Another model's vectors would not compare with this one's, so a mismatched live collection is not reused
+            with contextlib.suppress(ValueError, chromadb.errors.NotFoundError, ModelMismatchError):
+                published = client.get_collection(
+                    name=collection_name,
+                    embedding_function=embedder,  # pyrefly: ignore[bad-argument-type]
+                )
+                check_collection_model(published, embedder.settings)
+                live = published
+            add_in_batches(staged[collection_name], entities, batch_size, live=live)
+        for collection_name, staging in staged.items():
+            publish_collection(client, staging, collection_name)
+        # Dropping all others, not just stale configured names, keeps a renamed or removed collection from lingering
+        for listed in client.list_collections():
+            if listed.name not in staged:
+                client.delete_collection(listed.name)
 
 
-def add_in_batches(collection: Collection, entities: list[CodeEntity]) -> None:
-    """Embed entities into a collection 100 at a time to bound request size.
+def add_in_batches(
+    collection: Collection, entities: list[CodeEntity], batch_size: int, live: Collection | None = None
+) -> None:
+    """Embed each entity's facet documents into a collection batch_size entries at a time to bound request size.
 
     Args:
-        collection: Freshly created Chroma collection.
+        collection: Staging collection, empty or partly filled by an interrupted build.
         entities: Entities to embed and store.
+        batch_size: Entries per add() call; must not exceed the server's max batch size.
+        live: Published collection from the same model; documents whose hash it holds take its vector unembedded.
     """
-    batch_size = 100
-    for batch_start in range(0, len(entities), batch_size):
-        batch = entities[batch_start : batch_start + batch_size]
-        collection.add(
-            ids=[entity.get_id() for entity in batch],
-            documents=[entity.to_searchable_text() for entity in batch],
-            metadatas=[
-                {
-                    "name": entity.name,
-                    "type": entity.entity_type,
-                    "qualified_name": entity.qualified_name,
-                    "file": entity.file_path,
-                    "line": entity.line_start,
-                    "signature": entity.signature or "",
-                    "valid_from": entity.valid_from,
-                    "decorators": ",".join(entity.decorators),
-                }
-                for entity in batch
-            ],
-        )
+    # Batched by entry, not entity, since one function contributes up to ENTRIES_PER_ENTITY rows
+    entries = [
+        (f"{entity.get_id()}:{facet}", entity, facet, document)
+        for entity in entities
+        for facet, document in entity.search_documents().items()
+    ]
+    reused_count = embedded_count = 0
+    for batch_start in range(0, len(entries), batch_size):
+        batch = entries[batch_start : batch_start + batch_size]
+        # Entries an interrupted build already embedded are skipped; embedding is the slow part a resume avoids
+        stored_ids = set(collection.get(ids=[entry_id for entry_id, *_ in batch], include=[])["ids"])
+        batch = [entry for entry in batch if entry[0] not in stored_ids]
+        if not batch:
+            continue
+        metadatas = [
+            {
+                "entity_id": entity.get_id(),
+                "facet": facet,
+                "name": entity.name,
+                "type": entity.entity_type,
+                "qualified_name": entity.qualified_name,
+                "file": entity.file_path,
+                "line": entity.line_start,
+                "signature": entity.signature or "",
+                "valid_from": entity.valid_from,
+                "decorators": ",".join(entity.decorators),
+                # Chroma metadata cannot hold None
+                "parent_id": entity.parent_id or "",
+                # Keyed on the embedded text, not the entity, so a moved or renamed-file entry still matches
+                "content_hash": hashlib.sha256(document.encode()).hexdigest(),
+                **({"level": entity.entity_type} if entity.entity_type in LEVELS else {}),
+            }
+            for _, entity, facet, document in batch
+        ]
+        live_vectors: dict[object, list[float]] = {}
+        if live is not None:
+            found = live.get(
+                where={"content_hash": {"$in": sorted({metadata["content_hash"] for metadata in metadatas})}},
+                include=["embeddings", "metadatas"],
+            )
+            # Chroma returns embeddings as a numpy array, whose truth value is ambiguous, so test for None
+            found_embeddings = found["embeddings"] if found["embeddings"] is not None else []
+            live_vectors = {
+                metadata["content_hash"]: [float(component) for component in embedding]
+                for metadata, embedding in zip(found["metadatas"] or [], found_embeddings, strict=True)
+            }
+        # Chroma embeds a whole add() call or none of it, so reused and new entries go in separate calls
+        for is_reused in (True, False):
+            positions = [
+                position
+                for position, metadata in enumerate(metadatas)
+                if (metadata["content_hash"] in live_vectors) == is_reused
+            ]
+            if not positions:
+                continue
+            collection.add(
+                ids=[batch[position][0] for position in positions],
+                documents=[batch[position][3] for position in positions],
+                metadatas=[metadatas[position] for position in positions],
+                embeddings=(
+                    [live_vectors[metadatas[position]["content_hash"]] for position in positions] if is_reused else None
+                ),
+            )
+            if is_reused:
+                reused_count += len(positions)
+            else:
+                embedded_count += len(positions)
+    print(f"  {collection.name}: {reused_count} reused, {embedded_count} embedded")
 
 
-def extract_folder_code(folder: Path, repo_path: Path) -> tuple[list[CodeEntity], list[CodeRelation]]:
-    """Extract entities and relations from every `.py` and `.rs` file under folder.
+def extract_folder_code(
+    folder: Path,
+    repo_path: Path,
+    first_commits: dict[str, tuple[str, str]],
+    fallback_commit: tuple[str, str],
+    executor: Executor,
+    exclude_patterns: Sequence[str] = (),
+) -> tuple[list[CodeEntity], list[CodeRelation]]:
+    """Extract entities and relations from every `.py` and `.rs` file under folder, one file per pool task.
 
     Args:
         folder: Directory to scan.
-        repo_path: Repository root for git history and module names.
+        repo_path: Repository root for git history, module names, and exclude_patterns.
+        first_commits: Output of load_first_commits for repo_path.
+        fallback_commit: Stamp for untracked files.
+        executor: Pool running the per-file parsers; a ProcessPoolExecutor sidesteps the GIL for AST work.
+        exclude_patterns: Repo-relative globs of files left out of the graph entirely.
 
     Returns:
-        Code entities and their unresolved relations.
+        Code entities and their unresolved relations, in file order.
     """
-    py_files = find_files(folder, frozenset({".py"}))
-    rs_files = find_files(folder, frozenset({".rs"}))
+    py_files = find_files(folder, frozenset({".py"}), exclude_patterns, repo_path)
+    rs_files = find_files(folder, frozenset({".rs"}), exclude_patterns, repo_path)
     if rs_files and not RUST_AVAILABLE:
         print(f"  tree-sitter-rust missing; skipping {len(rs_files)} .rs files ({RUST_INSTALL_HINT})")
         rs_files = []
 
+    # Stamps are looked up here so workers receive one tuple each, not the whole history map
+    py_results = executor.map(
+        extract_from_file,
+        py_files,
+        repeat(repo_path),
+        [get_file_first_commit(py_file, repo_path, first_commits, fallback_commit) for py_file in py_files],
+        chunksize=EXTRACTION_CHUNKSIZE,
+    )
+    rs_results = executor.map(
+        extract_from_rust_file,
+        rs_files,
+        repeat(repo_path),
+        [get_file_first_commit(rs_file, repo_path, first_commits, fallback_commit) for rs_file in rs_files],
+        chunksize=EXTRACTION_CHUNKSIZE,
+    )
+
     folder_entities: list[CodeEntity] = []
     folder_relations: list[CodeRelation] = []
-    for source_file in [*py_files, *rs_files]:
-        if source_file.suffix == ".rs":
-            entities, relations = extract_from_rust_file(source_file, repo_path)
-        else:
-            entities, relations = extract_from_file(source_file, repo_path)
+    for source_file, (entities, relations) in zip([*py_files, *rs_files], [*py_results, *rs_results], strict=True):
         folder_entities.extend(entities)
         folder_relations.extend(relations)
         if entities:
@@ -960,52 +1488,80 @@ def extract_folder_code(folder: Path, repo_path: Path) -> tuple[list[CodeEntity]
     return folder_entities, folder_relations
 
 
-def build_index(collections: dict[str, Path], db_dir: Path, repo_path: Path) -> None:
+def build_index(
+    collections: dict[str, Path],
+    db_dir: Path,
+    repo_path: Path,
+    resume: bool = False,
+    exclude_patterns: Sequence[str] = (),
+    embed_exclude: Sequence[str] = DEFAULT_EMBED_EXCLUDE,
+) -> None:
     """Rebuild the SQLite code graph and one Chroma collection per folder, then write stats.json.
 
     Args:
         collections: Collection name mapped to the folder whose code and text it holds.
-        db_dir: Directory holding code_graph.db, schema.sql, and chroma_db.
-        repo_path: Repository root for git history, module names, and chunk paths.
+        db_dir: Directory holding code_graph.db, schema.sql, and stats.json.
+        repo_path: Repository root for git history, module names, chunk paths, the Chroma database name, and the
+            pattern globs.
+        resume: Reuse an interrupted build's staged vectors from the same model instead of re-embedding them.
+        exclude_patterns: Repo-relative globs of files left out of the build entirely.
+        embed_exclude: Repo-relative globs of files kept in the SQLite graph but given no Chroma entries or terms.
     """
     start_time = datetime.now()
+    # Checked before extraction so a stopped or mismatched embedding server fails in seconds, not after the scan
+    embedder = embedding_function()
     db_path = db_dir / "code_graph.db"
-    conn = init_database(db_path)
+    conn = init_database(db_path, rebuild_entities=True)
 
     current_sha, current_time = get_git_info(repo_path)
     print(f"Current commit: {current_sha[:8]} ({current_time})")
 
     conn.execute("INSERT OR REPLACE INTO commits (sha, timestamp) VALUES (?, ?)", (current_sha, current_time))
 
+    first_commits = load_first_commits(repo_path)
+    fallback_commit = (current_sha, current_time)
+
     all_entities: list[CodeEntity] = []
     all_relations: list[CodeRelation] = []
     entities_by_collection: dict[str, list[CodeEntity]] = {}
-    for collection_name, folder in collections.items():
-        print(f"Building collection {collection_name} from {folder}...")
-        entities, relations = extract_folder_code(folder, repo_path)
-        text_chunks = [
-            chunk
-            for text_file in find_files(folder, TEXT_SUFFIXES)
-            for chunk in extract_text_chunks(text_file, repo_path)
-        ]
-        print(f"  {len(text_chunks)} text chunks")
-        all_entities.extend(entities)
-        all_relations.extend(relations)
-        entities_by_collection[collection_name] = [*entities, *text_chunks]
+    with ProcessPoolExecutor() as executor:
+        for collection_name, folder in collections.items():
+            print(f"Building collection {collection_name} from {folder}...")
+            entities, relations = extract_folder_code(
+                folder, repo_path, first_commits, fallback_commit, executor, exclude_patterns
+            )
+            text_files = find_files(folder, TEXT_SUFFIXES, exclude_patterns, repo_path)
+            text_chunks = [
+                chunk
+                for file_chunks in executor.map(
+                    extract_text_chunks,
+                    text_files,
+                    repeat(repo_path),
+                    [
+                        get_file_first_commit(text_file, repo_path, first_commits, fallback_commit)
+                        for text_file in text_files
+                    ],
+                    chunksize=EXTRACTION_CHUNKSIZE,
+                )
+                for chunk in file_chunks
+            ]
+            print(f"  {len(text_chunks)} text chunks")
+            all_entities.extend(entities)
+            all_relations.extend(relations)
+            entities_by_collection[collection_name] = [
+                entity
+                for entity in [*entities, *text_chunks]
+                if not matches_pattern(Path(entity.file_path), embed_exclude, repo_path)
+            ]
 
     searchable_entities = [entity for entities in entities_by_collection.values() for entity in entities]
-    if not searchable_entities:
+    if not all_entities and not searchable_entities:
         print("No entities found!")
         return
 
+    link_parents(all_entities)
+    attach_generated_docstrings(conn, all_entities)
     entity_map = {entity.qualified_name: entity.get_id() for entity in all_entities}
-    for entity in all_entities:
-        if entity.entity_type == "method":
-            # A method's qualified name minus its last segment is its class's qualified name
-            parts = entity.qualified_name.rsplit(".", 2)
-            if len(parts) >= 2:
-                parent_qualified = ".".join(parts[:-1])
-                entity.parent_id = entity_map.get(parent_qualified)
 
     # Relations are recorded by name; link the first indexed entity whose qualified name ends with it
     for relation in all_relations:
@@ -1020,8 +1576,15 @@ def build_index(collections: dict[str, Path], db_dir: Path, repo_path: Path) -> 
     print(f"Storing {len(all_relations)} relations in SQLite...")
     store_relations(conn, all_relations)
 
+    # Text chunks have no SQLite row to join a level against, and an undescribed container has no Chroma entry
+    termed_entities = [
+        entity for entity in searchable_entities if entity.entity_type in LEVELS and entity.search_documents()
+    ]
+    print(f"Storing identifier terms for {len(termed_entities)} entities in SQLite...")
+    store_entity_terms(conn, termed_entities)
+
     print("Storing in ChromaDB for semantic search...")
-    store_in_chromadb(db_dir, entities_by_collection)
+    store_in_chromadb(repo_database(repo_path), entities_by_collection, embedder, resume=resume)
 
     duration = (datetime.now() - start_time).total_seconds()
     conn.execute(
@@ -1034,10 +1597,15 @@ def build_index(collections: dict[str, Path], db_dir: Path, repo_path: Path) -> 
     conn.commit()
 
     stats = {
+        "packages": sum(1 for entity in all_entities if entity.entity_type == "package"),
+        "modules": sum(1 for entity in all_entities if entity.entity_type == "module"),
+        "generated_docstrings": sum(1 for entity in all_entities if entity.generated_docstring),
         "classes": sum(1 for entity in all_entities if entity.entity_type == "class"),
         "methods": sum(1 for entity in all_entities if entity.entity_type == "method"),
         "functions": sum(1 for entity in all_entities if entity.entity_type == "function"),
         "total_entities": len(all_entities),
+        "unembedded_entities": len(all_entities)
+        - sum(1 for entity in searchable_entities if entity.entity_type not in TEXT_ENTITY_TYPES),
         "relations": {
             rel_type: sum(1 for relation in all_relations if relation.rel_type == rel_type)
             for rel_type in ("calls", "inherits", "imports", "uses_type", "returns", "raises")
@@ -1057,9 +1625,13 @@ def build_index(collections: dict[str, Path], db_dir: Path, repo_path: Path) -> 
     print("Bi-temporal code index built successfully!")
     print(f"{'=' * 50}")
     print(f"  Entities: {stats['total_entities']}")
+    print(f"    - Packages: {stats['packages']}")
+    print(f"    - Modules: {stats['modules']}")
     print(f"    - Classes: {stats['classes']}")
     print(f"    - Methods: {stats['methods']}")
     print(f"    - Functions: {stats['functions']}")
+    print(f"    - With generated docstrings: {stats['generated_docstrings']}")
+    print(f"    - Graph only (embed_exclude): {stats['unembedded_entities']}")
     print(f"  Relations: {stats['total_relations']}")
     print(f"    - Calls: {stats['relations']['calls']}")
     print(f"    - Inherits: {stats['relations']['inherits']}")
@@ -1076,34 +1648,30 @@ def build_index(collections: dict[str, Path], db_dir: Path, repo_path: Path) -> 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Build bi-temporal code index")
     parser.add_argument("source_dir", nargs="?", help="Source directory to index")
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Continue an interrupted build: keep its staging collections if the embedding model is unchanged",
+    )
     args = parser.parse_args()
 
     script_dir = Path(__file__).parent.resolve()
     project_root = script_dir.parent.parent.resolve()
     db_dir = script_dir
 
-    # Single-collection source directory: CLI arg > cargo project root > src/ package > project root
-    if args.source_dir:
-        source_dir = Path(args.source_dir).resolve()
-    elif (project_root / CARGO_MANIFEST).exists():
-        # Rust src/ holds modules (and src/bin), not a single package dir — index the whole crate/workspace
-        source_dir = project_root
-    elif (project_root / "src").exists():
-        src_dirs = [
-            src_dir
-            for src_dir in (project_root / "src").iterdir()
-            if src_dir.is_dir() and not src_dir.name.startswith("_")
-        ]
-        source_dir = src_dirs[0] if src_dirs else project_root / "src"
-    else:
-        source_dir = project_root
-
-    # Configured collections win unless a CLI source_dir asks for the single-collection layout
-    configured = {} if args.source_dir else load_collections(project_root)
-    collections = configured or {DEFAULT_COLLECTION: source_dir}
+    collections = resolve_collections(project_root, args.source_dir)
     for collection_name, folder in collections.items():
         if not folder.exists():
             print(f"Source directory for {collection_name} not found: {folder}")
             sys.exit(1)
 
-    build_index(collections, db_dir, project_root)
+    config = load_config()
+    with build_lock(db_dir):
+        build_index(
+            collections,
+            db_dir,
+            project_root,
+            resume=args.resume,
+            exclude_patterns=config.get("exclude_patterns", []),
+            embed_exclude=config.get("embed_exclude", DEFAULT_EMBED_EXCLUDE),
+        )

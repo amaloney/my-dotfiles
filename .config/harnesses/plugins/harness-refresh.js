@@ -3,7 +3,7 @@
 // Debounced: refresh script skips if built < 10 min ago.
 // Auto-loaded from ~/.config/kilo/plugins/ (global, all projects).
 
-const REFRESH = `${process.env.HOME}/.config/harnesses/skills/code-index/scripts/harness-refresh.sh`;
+const REFRESH = `${process.env.HOME}/.config/harnesses/scripts/code-index-refresh.sh`;
 const SKILLS_NETWORK = `${process.env.HOME}/.config/harnesses/scripts/llm-skills-network`;
 
 let lastRun = 0;

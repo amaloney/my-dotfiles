@@ -8,8 +8,9 @@ Deprecated entry point — use the unified CLI:
     llm-skills-network edges --feedback <skill-a> <skill-b> accept|reject
 
 This module still hosts the implementation (imported by the CLI). Module
-import is stdlib-only; chromadb and chroma_server are imported lazily inside load_vectors().
+import is stdlib-only; chromadb and code_index are imported lazily inside load_vectors().
 
+Vectors come from the `harness-skills` database on the shared code-index Chroma server.
 State (both gitignored, under ~/.config/harnesses/vectors/):
     edge_scores.json    timestamped snapshots of pairwise scores (drift history)
     edge_feedback.json  human accept/reject decisions per skill pair
@@ -19,142 +20,185 @@ from __future__ import annotations
 
 import json
 import sys
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from itertools import combinations
 from pathlib import Path
 from typing import Any
 
-from llm_skills_network.common import LINK_RE, NEXT_RE, SKILLS_DIR, VECTORS_DIR, skill_files
-
-# chroma_server lives with the code-index skill; import it from there rather than copying it
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "skills" / "code-index" / "scripts"))
-
-UTC = UTC
+from llm_skills_network.common import LINK_RE, NEXT_RE, SKILLS_DATABASE, SKILLS_DIR, VECTORS_DIR, skill_files
 
 SCORES_FILE = VECTORS_DIR / "edge_scores.json"
 FEEDBACK_FILE = VECTORS_DIR / "edge_feedback.json"
 MAX_SNAPSHOTS = 10
+REBUILD_HINT = "run: llm-skills-network build --skill-vectors --rebuild"
 
 SkillPair = tuple[str, str]
 Vector = list[float]
 
 
-def get_known_skills() -> set[str]:
-    """All skill names from SKILL.md files."""
-    return {
-        str(p.parent.relative_to(SKILLS_DIR))
-        for p in skill_files()
-    }
+def edit_distance(first: str, second: str) -> int:
+    """Levenshtein distance between two strings.
 
+    Args:
+        first: One string.
+        second: The other string.
 
-def edit_distance(a: str, b: str) -> int:
-    """Levenshtein distance between two strings."""
-    if len(a) < len(b):
-        a, b = b, a
-    if not b:
-        return len(a)
-    prev = list(range(len(b) + 1))
-    for ca in a:
-        curr = [prev[0] + 1]
-        for j, cb in enumerate(b):
-            curr.append(min(prev[j + 1] + 1, curr[j] + 1, prev[j] + (ca != cb)))
-        prev = curr
-    return prev[-1]
+    Returns:
+        Minimum number of single-character insertions, deletions, and substitutions.
+    """
+    longer, shorter = (first, second) if len(first) >= len(second) else (second, first)
+    if not shorter:
+        return len(longer)
+    previous_row = list(range(len(shorter) + 1))
+    for longer_char in longer:
+        current_row = [previous_row[0] + 1]
+        for column, shorter_char in enumerate(shorter):
+            current_row.append(
+                min(
+                    previous_row[column + 1] + 1,
+                    current_row[column] + 1,
+                    previous_row[column] + (longer_char != shorter_char),
+                )
+            )
+        previous_row = current_row
+    return previous_row[-1]
 
 
 def suggest_similar(name: str, known: set[str], max_suggestions: int = 3) -> list[str]:
-    """Find similar skill names using edit distance."""
-    scored = [(edit_distance(name, k), k) for k in known]
-    scored.sort()
+    """Find similar skill names using edit distance.
+
+    Args:
+        name: Unknown skill name.
+        known: Existing skill names.
+        max_suggestions: Most names to return.
+
+    Returns:
+        Closest names, within half the name's length (at least 3 edits).
+    """
+    scored = sorted((edit_distance(name, candidate), candidate) for candidate in known)
     threshold = max(3, len(name) // 2)
-    return [k for d, k in scored[:max_suggestions] if d <= threshold]
+    return [candidate for distance, candidate in scored[:max_suggestions] if distance <= threshold]
 
 
 def validate_skill(name: str, known: set[str]) -> None:
-    """Exit with error if skill doesn't exist, suggesting alternatives."""
+    """Exit with an error if the skill doesn't exist, suggesting alternatives.
+
+    Args:
+        name: Skill name to check.
+        known: Existing skill names.
+    """
     if name in known:
         return
     similar = suggest_similar(name, known)
-    msg = f"error: unknown skill '{name}'"
+    message = f"error: unknown skill '{name}'"
     if similar:
-        msg += f"\n  did you mean: {', '.join(similar)}?"
+        message += f"\n  did you mean: {', '.join(similar)}?"
     else:
-        msg += "\n  run with no args to see all skills, or check spelling"
-    sys.exit(msg)
-
-
-def skill_name_from_path(path: str) -> str:
-    """Dir name relative to skills/, e.g. python/recon."""
-    return str(Path(path).parent.relative_to(SKILLS_DIR))
+        message += "\n  run with no args to see all skills, or check spelling"
+    sys.exit(message)
 
 
 def load_edges() -> set[SkillPair]:
-    """Existing edges as unordered pairs (a, b) with a < b."""
+    """Collect the edges SKILL.md files declare.
+
+    Returns:
+        Unordered pairs stored as (first, second) with first < second.
+    """
     edges: set[SkillPair] = set()
     for skill_path in skill_files():
-        src = str(skill_path.parent.relative_to(SKILLS_DIR))
+        source = str(skill_path.parent.relative_to(SKILLS_DIR))
         text = skill_path.read_text()
         targets = set(LINK_RE.findall(text)) | set(NEXT_RE.findall(text))
-        for tgt in targets:
-            if tgt != "done" and tgt != src:
-                pair: SkillPair = tuple(sorted((src, tgt)))  # type: ignore[assignment]
+        for target in targets:
+            if target != "done" and target != source:
+                pair: SkillPair = tuple(sorted((source, target)))  # type: ignore[assignment]
                 edges.add(pair)
     return edges
 
 
 def load_vectors() -> dict[str, Vector]:
-    """Skill-level embedding = mean of its chunk embeddings, L2-normalized."""
-    import chromadb.errors  # noqa: PLC0415 - lazy so module import stays stdlib-only (see module docstring)
-    from chroma_server import chroma_client  # noqa: PLC0415 - lazy so module import stays stdlib-only
+    """Load one vector per skill from the shared skills database.
 
-    if not VECTORS_DIR.exists():
-        sys.exit("error: vector index not found\n  run: llm-skills-network build --skill-vectors --rebuild")
-    with chroma_client(VECTORS_DIR) as client:
+    Returns:
+        Skill name mapped to the mean of its chunk embeddings, L2-normalized.
+    """
+    import chromadb.errors  # noqa: PLC0415 - lazy so module import stays stdlib-only (see module docstring)
+    from code_index.embedding import (  # noqa: PLC0415 - lazy so module import stays stdlib-only
+        check_collection_model,
+        chroma_client,
+        load_settings,
+    )
+
+    settings = load_settings()
+    with chroma_client(SKILLS_DATABASE, settings) as client:
         try:
             collection = client.get_collection("skills")
         except (ValueError, chromadb.errors.NotFoundError):
-            sys.exit("error: collection 'skills' not found\n  run: llm-skills-network build --skill-vectors --rebuild")
-        data = collection.get(include=["embeddings", "metadatas"])
+            sys.exit(f"error: collection 'skills' not found\n  {REBUILD_HINT}")
+        check_collection_model(collection, settings)
+        # include= guarantees these fields, so read the payload untyped instead of narrowing each Optional
+        data: Mapping[str, Any] = collection.get(include=["embeddings", "metadatas"])
     if not data["ids"]:
-        sys.exit("error: collection is empty\n  run: llm-skills-network build --skill-vectors --rebuild")
+        sys.exit(f"error: collection is empty\n  {REBUILD_HINT}")
 
     chunks: dict[str, list[Vector]] = {}
-    for meta, emb in zip(data["metadatas"], data["embeddings"], strict=True):
-        name = skill_name_from_path(meta.get("path", ""))
-        chunks.setdefault(name, []).append(list(emb))
+    for metadata, embedding in zip(data["metadatas"], data["embeddings"], strict=True):
+        name = str(Path(str(metadata.get("path", ""))).parent.relative_to(SKILLS_DIR))
+        chunks.setdefault(name, []).append(list(embedding))
 
     vectors: dict[str, Vector] = {}
-    for name, embs in chunks.items():
-        dims = len(embs[0])
-        mean = [sum(e[i] for e in embs) / len(embs) for i in range(dims)]
-        norm = sum(x * x for x in mean) ** 0.5
-        vectors[name] = [x / norm for x in mean] if norm else mean
+    for name, embeddings in chunks.items():
+        mean = [sum(dimension) / len(embeddings) for dimension in zip(*embeddings, strict=True)]
+        norm = sum(component * component for component in mean) ** 0.5
+        vectors[name] = [component / norm for component in mean] if norm else mean
     return vectors
 
 
 def pairwise_scores(vectors: dict[str, Vector]) -> dict[str, float]:
-    """All unordered pairs as 'a|b' -> cosine similarity."""
+    """Score every unordered skill pair.
+
+    Args:
+        vectors: Normalized vector per skill.
+
+    Returns:
+        `first|second` mapped to cosine similarity (a dot product, since vectors are normalized).
+    """
     scores: dict[str, float] = {}
-    for a, b in combinations(sorted(vectors), 2):
-        scores[f"{a}|{b}"] = sum(x * y for x, y in zip(vectors[a], vectors[b], strict=True))
+    for first, second in combinations(sorted(vectors), 2):
+        scores[f"{first}|{second}"] = sum(
+            first_component * second_component
+            for first_component, second_component in zip(vectors[first], vectors[second], strict=True)
+        )
     return scores
 
 
-def load_json(path: Path, default: Any) -> Any:
-    """Load JSON file or return default if missing."""
+def load_json(path: Path, default: dict[str, Any]) -> dict[str, Any]:
+    """Load a JSON state file.
+
+    Args:
+        path: State file.
+        default: Value when the file does not exist yet.
+
+    Returns:
+        The parsed file, or default.
+    """
     if path.exists():
         return json.loads(path.read_text())
     return default
 
 
 def cmd_snapshot(vectors: dict[str, Vector]) -> None:
-    """Record current pairwise scores for drift detection."""
+    """Record current pairwise scores for drift detection.
+
+    Args:
+        vectors: Normalized vector per skill.
+    """
     scores = pairwise_scores(vectors)
     history = load_json(SCORES_FILE, {"snapshots": []})
-    history["snapshots"].append(
-        {"ts": datetime.now(UTC).isoformat(), "scores": scores}
-    )
+    history["snapshots"].append({"ts": datetime.now(UTC).isoformat(), "scores": scores})
     history["snapshots"] = history["snapshots"][-MAX_SNAPSHOTS:]
+    SCORES_FILE.parent.mkdir(parents=True, exist_ok=True)
     SCORES_FILE.write_text(json.dumps(history, indent=1))
     print(f"snapshot: {len(scores)} pairs recorded ({len(history['snapshots'])} kept)")
 
@@ -166,25 +210,31 @@ def cmd_suggest(
     k: int,
     threshold: float,
 ) -> None:
-    """Suggest missing edges based on embedding similarity."""
+    """Suggest missing edges based on embedding similarity.
+
+    Args:
+        vectors: Normalized vector per skill.
+        edges: Existing edges.
+        skill: Only pairs involving this skill; all pairs when None.
+        k: Most suggestions to print.
+        threshold: Lowest similarity worth suggesting.
+    """
     if skill:
         validate_skill(skill, set(vectors.keys()))
 
     scores = pairwise_scores(vectors)
     feedback = load_json(FEEDBACK_FILE, {})
-    rejected = {tuple(key.split("|")) for key, v in feedback.items() if v == "reject"}
+    rejected = {tuple(key.split("|")) for key, decision in feedback.items() if decision == "reject"}
 
     candidates: list[tuple[float, str, str]] = []
     for pair, score in scores.items():
-        a, b = pair.split("|")
-        if skill and skill not in (a, b):
+        first, second = pair.split("|")
+        if skill and skill not in (first, second):
             continue
-        if (a, b) in edges:
-            continue
-        if (a, b) in rejected:
+        if (first, second) in edges or (first, second) in rejected:
             continue
         if score >= threshold:
-            candidates.append((score, a, b))
+            candidates.append((score, first, second))
 
     candidates.sort(reverse=True)
     if not candidates:
@@ -192,10 +242,10 @@ def cmd_suggest(
         return
 
     print(f"# missing-edge candidates (threshold {threshold})")
-    for score, a, b in candidates[:k]:
-        line = f"llm-skills-network edges --feedback {a} {b} accept  # {score:.3f}"
-        if feedback.get(f"{a}|{b}") == "accept":
-            line += f"  →  accepted: llm-skills-network edges --apply {a} {b}"
+    for score, first, second in candidates[:k]:
+        line = f"llm-skills-network edges --feedback {first} {second} accept  # {score:.3f}"
+        if feedback.get(f"{first}|{second}") == "accept":
+            line += f"  →  accepted: llm-skills-network edges --apply {first} {second}"
         print(line)
 
 
@@ -205,7 +255,14 @@ def cmd_drift(
     drop: float,
     floor: float,
 ) -> None:
-    """Detect score drift on existing edges between snapshots."""
+    """Detect score drift on existing edges between the last two snapshots.
+
+    Args:
+        vectors: Unused; kept so the CLI passes the same arguments to every command.
+        edges: Existing edges.
+        drop: Score decrease that counts as drift.
+        floor: Score below which an edge counts as weak.
+    """
     history = load_json(SCORES_FILE, {"snapshots": []})
     if len(history["snapshots"]) < 2:
         sys.exit("error: need 2 snapshots to measure drift\n  rebuild the index after editing skills")
@@ -216,43 +273,52 @@ def cmd_drift(
     print(f"edge drift (drop >= {drop} or score < {floor})")
     print(f"  {history['snapshots'][-2]['ts']} -> {history['snapshots'][-1]['ts']}\n")
 
-    for a, b in sorted(edges):
-        pair = f"{a}|{b}"
+    for first, second in sorted(edges):
+        pair = f"{first}|{second}"
         if pair not in previous or pair not in current:
             continue
         delta = current[pair] - previous[pair]
         if delta <= -drop:
-            print(f"  DRIFT {previous[pair]:.3f} -> {current[pair]:.3f}  ({delta:+.3f})  {a} -> {b}")
-            flagged.append((a, b, current[pair], "drift"))
+            print(f"  DRIFT {previous[pair]:.3f} -> {current[pair]:.3f}  ({delta:+.3f})  {first} -> {second}")
+            flagged.append((first, second, current[pair], "drift"))
         elif current[pair] < floor:
-            print(f"  WEAK  {current[pair]:.3f}  (below floor)  {a} -> {b}")
-            flagged.append((a, b, current[pair], "weak"))
+            print(f"  WEAK  {current[pair]:.3f}  (below floor)  {first} -> {second}")
+            flagged.append((first, second, current[pair], "weak"))
 
     if not flagged:
         print("  no drift on existing edges")
     else:
         print("\n# consider removing weak/drifted edges:")
-        for a, b, score, reason in flagged:
-            print(f"llm-skills-network edges --feedback {a} {b} reject  # {score:.3f} ({reason})")
+        for first, second, score, reason in flagged:
+            print(f"llm-skills-network edges --feedback {first} {second} reject  # {score:.3f} ({reason})")
 
 
-def cmd_feedback(a: str, b: str, decision: str) -> None:
-    """Record human accept/reject decision for a skill pair."""
-    known = get_known_skills()
-    validate_skill(a, known)
-    validate_skill(b, known)
-    if a == b:
-        sys.exit(f"error: cannot create self-edge: {a}")
-    pair = "|".join(sorted((a, b)))
+def cmd_feedback(first: str, second: str, decision: str) -> None:
+    """Record a human accept/reject decision for a skill pair.
+
+    Args:
+        first: One skill.
+        second: The other skill.
+        decision: `accept` or `reject`.
+    """
+    known = {str(skill_path.parent.relative_to(SKILLS_DIR)) for skill_path in skill_files()}
+    validate_skill(first, known)
+    validate_skill(second, known)
+    if first == second:
+        sys.exit(f"error: cannot create self-edge: {first}")
+    pair = "|".join(sorted((first, second)))
     feedback = load_json(FEEDBACK_FILE, {})
     feedback[pair] = decision
+    FEEDBACK_FILE.parent.mkdir(parents=True, exist_ok=True)
     FEEDBACK_FILE.write_text(json.dumps(feedback, indent=1, sort_keys=True))
     print(f"recorded: {pair} -> {decision}")
 
 
 def main() -> None:
     """Deprecated shim: delegate to the unified CLI."""
-    from llm_skills_network.cli import main as cli_main
+    from llm_skills_network.cli import (
+        main as cli_main,  # noqa: PLC0415 - cli imports this module; lazy breaks the cycle
+    )
 
     print("deprecated: use llm-skills-network edges ...", file=sys.stderr)
     argv = sys.argv[1:]

@@ -11,7 +11,7 @@ Handoff: `next: done`.
 
 **Concept.** An environment is reproducible when its spec and lockfile are committed and the project-local prefix can be
 rebuilt from them at any time. This node narrows [[conda]] to creating, changing, and activating environments, and every
-[[conda]] axiom (CO1–CO7) still binds.
+[[conda]] axiom (CO1–CO8) still binds.
 
 ## Rules
 
@@ -63,29 +63,31 @@ project.
 
 For named environments outside a project (EN2).
 
-| Task                    | Command                                                                                             |
-| ----------------------- | --------------------------------------------------------------------------------------------------- |
-| Create                  | `conda create -n proj python=3.11`                                                                  |
-| Install                 | `conda install pkg` (defaults) or `-c conda-forge`                                                  |
-| PyPI install            | `conda pypi install pkg`                                                                            |
-| Editable                | `conda pypi install --editable .`                                                                   |
-| Export                  | `conda env export --from-history > environment.yaml`                                                |
-| Lock                    | `conda-lock -f environment.yaml -p linux-64 -p osx-64`                                              |
-| Update                  | `conda env update -f environment.yaml --prune`                                                      |
-| Show system constraints | `conda info`: virtual packages (`__glibc`, `__cuda`, `__osx`, `__archspec`) the solver detects      |
-| Activate in PowerShell  | `. (Join-Path $env:CONDA_PREFIX "shell\condabin\conda-hook.ps1"); conda activate $env:CONDA_PREFIX` |
+| Task                     | Command                                                                                             |
+| ------------------------ | --------------------------------------------------------------------------------------------------- |
+| Create                   | `conda create -n proj python=3.11`                                                                  |
+| Install                  | `conda install pkg` (from `defaults`)                                                               |
+| Install, not in defaults | `conda install conda-forge::pkg`, never `-c conda-forge pkg` (CO8)                                  |
+| PyPI install             | `conda install conda-pypi::pkg`, only when conda-forge lacks it too (CO2)                           |
+| Editable                 | `conda pypi install --editable .`                                                                   |
+| Export                   | `conda env export --from-history > environment.yaml`                                                |
+| Lock                     | `conda-lock -f environment.yaml -p linux-64 -p osx-64`                                              |
+| Update                   | `conda env update -f environment.yaml --prune`                                                      |
+| Show system constraints  | `conda info`: virtual packages (`__glibc`, `__cuda`, `__osx`, `__archspec`) the solver detects      |
+| Activate in PowerShell   | `. (Join-Path $env:CONDA_PREFIX "shell\condabin\conda-hook.ps1"); conda activate $env:CONDA_PREFIX` |
 
 The PowerShell line is for a person at the prompt. An agent runs commands through `crun` (CO4).
 
 ```yaml
 name: proj
 channels:
-  - defaults
-  - conda-forge
+  - defaults # the only channel listed (CO8)
 dependencies:
   - python=3.11
   - numpy=1.26.*
   - pandas>=2.0
+  - conda-forge::<pkg> # missing from defaults; only <pkg> comes from conda-forge
+  - conda-pypi::<pkg> # missing from defaults and conda-forge
 ```
 
 ## Troubleshooting
@@ -95,6 +97,6 @@ dependencies:
 | Command not found | Use full path: `$(which cmd)` (CO5)                                         |
 | Slow solver       | libmamba is the default solver (conda 23.10+); try `mamba`, a faster solver |
 | Dep conflicts     | Fresh env, install one-by-one                                               |
-| Package missing   | Use `conda pypi install pkg` for PyPI-only packages (CO2)                   |
+| Package missing   | Try `conda-forge::pkg`, then `conda-pypi::pkg` (CO2, CO8)                   |
 
 [[conda]]

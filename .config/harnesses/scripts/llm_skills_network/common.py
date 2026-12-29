@@ -1,7 +1,7 @@
 """Stdlib-only shared constants and parsers for llm-skills-network.
 
 Everything here must run under the system python3 (3.9+): heavy deps
-(chromadb, sentence-transformers) are imported lazily by callers.
+(chromadb, the code-index service clients) are imported lazily by callers.
 LLM_SKILLS_HOME overrides the harness root (used by tests).
 """
 
@@ -15,7 +15,9 @@ HARNESS_DIR = (
     Path(os.environ["LLM_SKILLS_HOME"]) if os.environ.get("LLM_SKILLS_HOME") else Path.home() / ".config" / "harnesses"
 )
 SKILLS_DIR = HARNESS_DIR / "skills"
+# Local state only (edge scores, feedback, build stamp and lock); the vectors live on the shared Chroma server
 VECTORS_DIR = HARNESS_DIR / "vectors"
+SKILLS_DATABASE = "harness-skills"
 AGENTS_MD = HARNESS_DIR / "AGENTS.md"
 CONTRACT_MD = HARNESS_DIR / "handoff-contract.md"
 # Claude's skill sync writes vendor-provided skills here; not part of the harness graph

@@ -13,7 +13,7 @@ Subcommands:
   brief <node> [<node> ...]
 
 Stdlib-only paths (graph check, concept map, feedback, apply, prime, brief) run under any python3;
-chromadb/sentence-transformers are imported lazily only where needed.
+chromadb and the code-index service clients are imported lazily only where needed.
 """
 
 from __future__ import annotations
@@ -78,12 +78,11 @@ def build_vectors_if_stale() -> int:
             return 0
     try:
         import chromadb  # noqa: F401
-        import sentence_transformers  # noqa: F401
     except ImportError:
-        print("chromadb/sentence_transformers missing — skill vectors skipped", file=sys.stderr)
+        print("chromadb-client missing — skill vectors skipped", file=sys.stderr)
         return 0
     VECTORS_DIR.mkdir(parents=True, exist_ok=True)
-    # Sessions in several repos share one index; a second rebuild would race the first on the same chroma files.
+    # Sessions in several repos share one index; a second rebuild would race the first on the staging collection.
     with (VECTORS_DIR / ".build.lock").open("w", encoding="utf-8") as lock_file:
         try:
             fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)

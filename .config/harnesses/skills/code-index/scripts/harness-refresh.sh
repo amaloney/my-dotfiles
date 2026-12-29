@@ -15,7 +15,7 @@ STAMP="$IDX/.last_build"
 DEBOUNCE=600
 
 # Pre-rename layout: fresh scripts, but keep the graph (fix-attempt history) and the user's patterns. The old
-# chroma_db was written by an in-process chromadb and is rebuilt rather than trusted to open in the Rust server.
+# chroma_db is dropped; vectors now live on the shared Chroma server and are rebuilt there.
 if [[ -d "$LEGACY_IDX" && ! -e "$IDX" ]]; then
     echo "harness: migrating .harness/code_index -> .harness/code-index"
     "$SCRIPTS/install.sh" "$ROOT" >/dev/null
@@ -48,9 +48,22 @@ else
     exit 0
 fi
 
-# The Rust server holds the vectors; without it a build would fail on every hook
-if ! command -v chroma &>/dev/null; then
-    echo "harness: chroma CLI not on PATH — index skipped (make chroma-install in the dotfiles repo)"
+# The shared Chroma and embedding services hold the vectors and the model; without both a build would fail on every
+# hook. Ports come from the same env file docker compose reads; a same-named environment variable wins, as in Python.
+SERVICES_ENV="$HOME/.config/harnesses/services/code-index/embedding.env"
+service_port() {
+    local key=$1
+    if [[ -n "${!key:-}" ]]; then
+        echo "${!key}"
+    else
+        sed -n "s/^${key}=//p" "$SERVICES_ENV" 2>/dev/null | tail -n 1
+    fi
+}
+CHROMA_PORT=$(service_port CHROMA_PORT)
+EMBED_PORT=$(service_port EMBED_PORT)
+if ! curl -fsS --max-time 2 "http://127.0.0.1:${CHROMA_PORT}/api/v2/heartbeat" &>/dev/null \
+    || ! curl -fsS --max-time 2 "http://127.0.0.1:${EMBED_PORT}/health" &>/dev/null; then
+    echo "harness: code-index services not answering — index skipped (make code-index-up; make code-index-status)"
     exit 0
 fi
 
@@ -58,7 +71,7 @@ fi
 # then fall back to system python3.
 PYTHON=""
 for candidate in "$ROOT/.conda/dev/bin/python" python3; do
-    if "$candidate" -c "import chromadb, sentence_transformers" &>/dev/null; then
+    if "$candidate" -c "import chromadb, httpx" &>/dev/null; then
         PYTHON="$candidate"
         break
     fi
@@ -68,5 +81,5 @@ if [[ -n "$PYTHON" ]]; then
     (cd "$IDX" && "$PYTHON" build_index_temporal.py >/dev/null 2>&1) || echo "harness: index build failed"
     date +%s > "$STAMP"
 else
-    echo "harness: chromadb-client or sentence-transformers missing — index skipped (add both to environment.yaml)"
+    echo "harness: chromadb-client missing — index skipped (add conda-pypi::chromadb-client to environment.yaml)"
 fi

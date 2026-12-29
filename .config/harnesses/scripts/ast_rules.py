@@ -24,7 +24,7 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
-from docblocks import PLACEHOLDER  # pyrefly: ignore[missing-import]
+from docblocks import PLACEHOLDER, module_identity  # pyrefly: ignore[missing-import]
 from naming_check import findings as naming_findings  # pyrefly: ignore[missing-import]
 from naming_check import is_cryptic  # pyrefly: ignore[missing-import]
 
@@ -38,6 +38,8 @@ REUSE_MAX_CANDIDATES = 3
 
 @dataclass(frozen=True)
 class Finding:
+    """One rule violation at a source line, printed as `path:line: [rule] message`."""
+
     path: Path
     line: int
     rule: str
@@ -48,13 +50,28 @@ class Finding:
 
 
 def stem(word: str) -> str:
+    """Strip one trailing plural "s" from words longer than three letters.
+
+    Args:
+        word (str): Lowercase word to stem.
+
+    Returns:
+        str: The word without its plural "s", or the word unchanged.
+    """
     if len(word) > 3 and word.endswith("s") and not word.endswith("ss"):
         return word[:-1]
     return word
 
 
 def words(text: str) -> set[str]:  # style:allow names a concept used 7x
-    """Lowercased, crudely stemmed words from prose or snake/camel identifiers."""
+    """Lowercased, crudely stemmed words from prose or snake/camel identifiers.
+
+    Args:
+        text (str): Prose or identifier text to split into words.
+
+    Returns:
+        set[str]: Stemmed lowercase words found in `text`.
+    """
     return {stem(match.lower()) for match in WORD.findall(text)}
 
 
@@ -67,6 +84,15 @@ FILLER_WORDS = words(
 
 
 def naming_rule(path: Path, tree: ast.AST) -> list[Finding]:
+    """Report cryptic names at binding sites.
+
+    Args:
+        path (Path): File being checked, used in each finding.
+        tree (ast.AST): Parsed module for the file.
+
+    Returns:
+        list[Finding]: One finding per cryptic name, deduplicated by position.
+    """
     results, seen = [], set()
     for lineno, column, site, name, hint in sorted(naming_findings(tree)):
         if is_cryptic(name) and (lineno, column) not in seen:
@@ -77,14 +103,39 @@ def naming_rule(path: Path, tree: ast.AST) -> list[Finding]:
 
 
 def functions(tree: ast.AST) -> list[ast.FunctionDef | ast.AsyncFunctionDef]:  # style:allow
+    """Return every sync and async function definition in the tree.
+
+    Args:
+        tree (ast.AST): Parsed module to walk.
+
+    Returns:
+        list[ast.FunctionDef | ast.AsyncFunctionDef]: All function nodes, including nested ones.
+    """
     return [node for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))]
 
 
 def is_dunder(name: str) -> bool:  # style:allow
+    """Check whether a name is a double-underscore dunder name.
+
+    Args:
+        name (str): Identifier to test.
+
+    Returns:
+        bool: True when the name starts and ends with `__`.
+    """
     return name.startswith("__") and name.endswith("__")
 
 
 def private_rule(path: Path, tree: ast.AST) -> list[Finding]:  # style:allow
+    """Report underscore-prefixed functions that should have public names.
+
+    Args:
+        path (Path): File being checked, used in each finding.
+        tree (ast.AST): Parsed module for the file.
+
+    Returns:
+        list[Finding]: One finding per private function. Dunder names and bare `_` are skipped.
+    """
     return [
         Finding(path, function.lineno, "private", f"`{function.name}` is underscore-prefixed; give it a public name")
         for function in functions(tree)
@@ -93,6 +144,14 @@ def private_rule(path: Path, tree: ast.AST) -> list[Finding]:  # style:allow
 
 
 def call_name(node: ast.Call) -> str | None:
+    """Return the bare name of the function a call invokes.
+
+    Args:
+        node (ast.Call): Call expression to inspect.
+
+    Returns:
+        str | None: The identifier for `f(...)`, the attribute for `obj.f(...)`, or None for other callees.
+    """
     if isinstance(node.func, ast.Name):
         return node.func.id
     if isinstance(node.func, ast.Attribute):
@@ -101,6 +160,15 @@ def call_name(node: ast.Call) -> str | None:
 
 
 def wrapper_rule(path: Path, tree: ast.AST) -> list[Finding]:
+    """Report one-line `return` functions that are called elsewhere in the file.
+
+    Args:
+        path (Path): File being checked, used in each finding.
+        tree (ast.AST): Parsed module for the file.
+
+    Returns:
+        list[Finding]: One finding per wrapper, skipping decorated and dunder functions.
+    """
     call_counts = Counter(call_name(node) for node in ast.walk(tree) if isinstance(node, ast.Call))
     results = []
     for function in functions(tree):
@@ -125,6 +193,15 @@ def wrapper_rule(path: Path, tree: ast.AST) -> list[Finding]:
 
 
 def next_code_line(lines: list[str], row: int) -> str:
+    """Return the first code line at or after a row, skipping blank and comment lines.
+
+    Args:
+        lines (list[str]): Source lines of the file.
+        row (int): 0-indexed position to start scanning from.
+
+    Returns:
+        str: The first non-blank, non-comment line, or "" if none follows.
+    """
     for line in lines[row:]:
         stripped = line.strip()
         if stripped and not stripped.startswith("#"):
@@ -137,6 +214,12 @@ def header_block_end(lines: list[str]) -> int:
 
     A header block is a contiguous run of comment/blank lines at the top of the file,
     optionally preceded by a shebang or encoding declaration. Returns 0 if no header.
+
+    Args:
+        lines (list[str]): Source lines of the file.
+
+    Returns:
+        int: 1-indexed line number of the last header line, or 0 if there is no header.
     """
     if not lines:
         return 0
@@ -155,6 +238,16 @@ def header_block_end(lines: list[str]) -> int:
 
 
 def comment_rule(path: Path, source: str, lines: list[str]) -> list[Finding]:
+    """Report comments that restate the code they sit on.
+
+    Args:
+        path (Path): File being checked, used in each finding.
+        source (str): Full text of the file, tokenized for comments.
+        lines (list[str]): Source split into lines, indexed by row.
+
+    Returns:
+        list[Finding]: One finding per redundant comment. Empty if the source does not tokenize.
+    """
     results = []
     try:
         tokens = list(tokenize.generate_tokens(io.StringIO(source).readline))
@@ -183,19 +276,32 @@ def comment_rule(path: Path, source: str, lines: list[str]) -> list[Finding]:
 
 
 def docstring_rule(path: Path, tree: ast.AST) -> list[Finding]:
+    """Report unfinished placeholder docstrings and docstrings that only restate a name.
+
+    Args:
+        path (Path): File being checked, used in each finding.
+        tree (ast.AST): Parsed module for the file.
+
+    Returns:
+        list[Finding]: Findings for placeholder docstrings and one-line docstrings that repeat the name.
+    """
     results = []
     for node in ast.walk(tree):
         if not isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             continue
         docstring = ast.get_docstring(node)
         if docstring and PLACEHOLDER in docstring:
-            name = getattr(node, "name", "module")
+            if isinstance(node, ast.Module):
+                kind, name = module_identity(path)
+                subject = f"{kind} `{name}`"
+            else:
+                subject = f"`{node.name}`"
             results.append(
                 Finding(
                     path,
                     getattr(node, "lineno", 1),
                     "todo",
-                    f"docstring of `{name}` still has `{PLACEHOLDER}...]` placeholders; "
+                    f"docstring of {subject} still has `{PLACEHOLDER}...]` placeholders; "
                     "replace each with a real description",
                 )
             )
@@ -219,6 +325,15 @@ def load_index(index_path: Path) -> list[tuple[str, str]]:
     """Return (function name, location) pairs.
 
     Accepts JSON (`[{"name", "path", "line"}]` or `{"name": "path"}`) or a ctags file.
+
+    Args:
+        index_path (Path): Code index file to read.
+
+    Returns:
+        list[tuple[str, str]]: Pairs of bare function name and `path:line` location.
+
+    Raises:
+        OSError: If the index file cannot be read.
     """
     text = index_path.read_text()
     try:
@@ -243,14 +358,29 @@ def load_index(index_path: Path) -> list[tuple[str, str]]:
 
 
 def defined_names(tree: ast.AST) -> set[str]:  # style:allow
+    """Return the names of all functions defined in the tree.
+
+    Args:
+        tree (ast.AST): Parsed module to walk.
+
+    Returns:
+        set[str]: Function names, without module or class qualifiers.
+    """
     return {function.name for function in functions(tree)}
 
 
 def baseline_names(path: Path) -> set[str]:
-    """Function names in the last committed version of the file (empty if new or no git)."""
+    """Function names in the last committed version of the file (empty if new or no git).
+
+    Args:
+        path (Path): File whose committed version is read from git HEAD.
+
+    Returns:
+        set[str]: Function names at HEAD. Empty when git fails, times out, or HEAD does not parse.
+    """
     try:
-        result = subprocess.run(
-            ["git", "-C", str(path.parent), "show", f"HEAD:./{path.name}"],
+        result = subprocess.run(  # noqa: S603 fixed argv, no shell
+            ["git", "-C", str(path.parent), "show", f"HEAD:./{path.name}"],  # noqa: S607 git comes from PATH by design
             capture_output=True,
             text=True,
             timeout=5,
@@ -266,6 +396,15 @@ def baseline_names(path: Path) -> set[str]:
 
 
 def similarity(new_name: str, existing_name: str) -> float:
+    """Score how alike two function names are.
+
+    Args:
+        new_name (str): Name of the newly added function.
+        existing_name (str): Name of a function already in the code index.
+
+    Returns:
+        float: Score from 0.0 to 1.0. 0.0 when the names share fewer than two words and are not close in spelling.
+    """
     new_words, existing_words = words(new_name), words(existing_name)
     shared = new_words & existing_words
     jaccard = len(shared) / len(new_words | existing_words) if new_words | existing_words else 0.0
@@ -276,11 +415,30 @@ def similarity(new_name: str, existing_name: str) -> float:
 
 
 def same_file(path: Path, location: str) -> bool:
+    """Check whether an index location points at the file being checked.
+
+    Args:
+        path (Path): File being checked.
+        location (str): Index location in `file:line` form.
+
+    Returns:
+        bool: True when the location's file is the same file as `path`.
+    """
     location_file = location.split(":", 1)[0].removeprefix("./")
     return path.resolve().as_posix().endswith(location_file)
 
 
 def reuse_rule(path: Path, tree: ast.AST, index: list[tuple[str, str]]) -> list[Finding]:
+    """Report new functions whose names closely match functions already in the index.
+
+    Args:
+        path (Path): File being checked, used in each finding.
+        tree (ast.AST): Parsed module for the file.
+        index (list[tuple[str, str]]): Pairs of function name and `file:line` location.
+
+    Returns:
+        list[Finding]: One finding per new function with at least one close match.
+    """
     new_names = defined_names(tree) - baseline_names(path)
     line_of = {function.name: function.lineno for function in functions(tree)}
     results = []
@@ -314,11 +472,28 @@ def reuse_rule(path: Path, tree: ast.AST, index: list[tuple[str, str]]) -> list[
 
 
 def suppressed(lines: list[str], line: int) -> bool:  # style:allow
+    """Check whether a line carries a style or naming suppression marker.
+
+    Args:
+        lines (list[str]): Source lines of the file.
+        line (int): 1-indexed line number to check.
+
+    Returns:
+        bool: True when the line contains a marker from SUPPRESS_MARKERS. False for out-of-range lines.
+    """
     return 0 < line <= len(lines) and any(marker in lines[line - 1] for marker in SUPPRESS_MARKERS)
 
 
 def check_file(path: Path, index: list[tuple[str, str]] | None = None) -> list[Finding]:
-    """Parse once, run every rule. Pass `index` to include the reuse rule."""
+    """Parse once, run every rule. Pass `index` to include the reuse rule.
+
+    Args:
+        path (Path): Python file to check.
+        index (list[tuple[str, str]] | None): Code index pairs enabling the reuse rule. None skips it.
+
+    Returns:
+        list[Finding]: Unsuppressed findings sorted by line and rule. Empty if the file cannot be read or parsed.
+    """
     try:
         source = path.read_text()
         tree = ast.parse(source, filename=str(path))

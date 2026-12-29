@@ -25,11 +25,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from tree_sitter import Node
+    from tree_sitter import Node  # pyrefly: ignore[missing-import] optional dependency
 
 try:
-    import tree_sitter_rust
-    from tree_sitter import Language, Parser
+    import tree_sitter_rust  # pyrefly: ignore[missing-import] optional dependency
+    from tree_sitter import Language, Parser  # pyrefly: ignore[missing-import] optional dependency
 
     RUST_PARSER: Parser | None = Parser(Language(tree_sitter_rust.language()))
 except (ImportError, TypeError, ValueError):  # missing or API/ABI-incompatible tree-sitter
@@ -81,7 +81,7 @@ class RustItem:
     relations: list[RustRelation] = field(default_factory=list)
 
 
-def node_text(node: Node) -> str:
+def node_text(node: Node) -> str:  # style:allow one None-guard + decode policy shared by 11 call sites
     """Decode a node's source bytes.
 
     Args:
@@ -91,18 +91,6 @@ def node_text(node: Node) -> str:
         The node's source text; empty when the node carries no text.
     """
     return node.text.decode("utf-8", errors="replace") if node.text else ""
-
-
-def line_of(node: Node) -> int:
-    """1-based start line of a node (tree-sitter rows are 0-based).
-
-    Args:
-        node: Any tree-sitter node.
-
-    Returns:
-        The 1-based line number.
-    """
-    return node.start_point[0] + 1
 
 
 def doc_and_attributes(node: Node) -> tuple[str | None, list[str]]:
@@ -207,12 +195,16 @@ def collect_body_relations(node: Node) -> list[RustRelation]:
         if current.type == "call_expression":
             target = call_target(current)
             if target:
-                relations.append(RustRelation(target_name=target, rel_type="calls", line_number=line_of(current)))
+                relations.append(
+                    RustRelation(target_name=target, rel_type="calls", line_number=current.start_point[0] + 1)
+                )
         elif current.type == "use_declaration":
             argument = current.child_by_field_name("argument")
             if argument is not None:
                 use_path = " ".join(node_text(argument).split())
-                relations.append(RustRelation(target_name=use_path, rel_type="imports", line_number=line_of(current)))
+                relations.append(
+                    RustRelation(target_name=use_path, rel_type="imports", line_number=current.start_point[0] + 1)
+                )
         stack.extend(current.named_children)
     return relations
 
@@ -221,6 +213,11 @@ class RustExtractor:
     """Walk a parsed Rust file and collect items."""
 
     def __init__(self, module_name: str) -> None:
+        """Initialize the extractor for one Rust module.
+
+        Args:
+            module_name (str): Dotted name of the module being extracted.
+        """
         self.module_name = module_name
         self.items: list[RustItem] = []
         # (self type, trait, line) from `impl Trait for Type`, attached to Type after the walk
@@ -277,7 +274,7 @@ class RustExtractor:
                     name=node_text(name_node),
                     entity_type="method" if parent_class else "function",
                     qualified_name=self.qualify(scope, node_text(name_node)),
-                    line_start=line_of(node),
+                    line_start=node.start_point[0] + 1,
                     line_end=node.end_point[0] + 1,
                     signature=signature,
                     docstring=docstring,
@@ -307,7 +304,7 @@ class RustExtractor:
                     RustRelation(
                         target_name=type_name(bound) or node_text(bound),
                         rel_type="inherits",
-                        line_number=line_of(node),
+                        line_number=node.start_point[0] + 1,
                     )
                     for bound in bounds.named_children
                     if bound.type in KINDS_TYPE_BOUND
@@ -320,7 +317,7 @@ class RustExtractor:
                     name=name,
                     entity_type="class",
                     qualified_name=self.qualify(scope, name),
-                    line_start=line_of(node),
+                    line_start=node.start_point[0] + 1,
                     line_end=node.end_point[0] + 1,
                     signature=signature_of(node),
                     docstring=docstring,
@@ -346,7 +343,7 @@ class RustExtractor:
         body = node.child_by_field_name("body")
         if self_type is not None and body is not None:
             if trait:
-                self.trait_impls.append((self_type, trait, line_of(node)))
+                self.trait_impls.append((self_type, trait, node.start_point[0] + 1))
             self.walk(body, scope=[*scope, self_type], parent_class=self_type)
 
 

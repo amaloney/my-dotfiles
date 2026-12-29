@@ -1,3 +1,5 @@
+"""Tests for concept_map: extracting a concept's nodes, rules and examples, and rendering its HTML map."""
+
 # ruff: noqa: S101  # pytest asserts are the test idiom
 from __future__ import annotations
 

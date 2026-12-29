@@ -21,7 +21,7 @@ Use it when the user asks to set up, onboard or initialize a Rust project, or wh
 | RR1 | **Repo instructions go in `<repo>/AGENTS.md`**, from the template below. An existing file is merged, never silently overwritten | `git diff AGENTS.md` keeps every line that was there before |
 | RR2 | **Build the profile with [[code/rust/recon]]** as part of setup (RC1–RC3) | `.harness/code-index/profile.json` exists after setup |
 | RR3 | **`.harness/` is gitignored**: it holds generated state and is never committed | `git check-ignore .harness` prints the path |
-| RR4 | **Offer the code index**, don't install it unasked: `~/.config/harnesses/skills/code-index/scripts/install.sh <repo>`; it indexes `.rs` through tree-sitter when that is available ([[code-index]]) | The result asks the user before the installer runs |
+| RR4 | **Offer the code index**, don't install it unasked: `~/.config/harnesses/scripts/crun code-index init --repo <repo>` then `code-index build --repo <repo>`; it indexes `.rs` through tree-sitter when the `code-index[rust]` extra is installed ([[code-index]]) | The result asks the user before `init` runs |
 <!-- prettier-ignore-end -->
 
 | Rule | In                                                                     | Out                                                                   | Source |

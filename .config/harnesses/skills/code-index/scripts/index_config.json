@@ -1,16 +1,14 @@
 {
   "source_patterns": ["**/*.py", "**/*.rs"],
   "exclude_patterns": [
-    "**/test_*.py",
-    "**/*_test.py",
-    "**/conftest.py",
     "**/__pycache__/**",
-    "**/.*/**",
     "**/build/**",
     "**/dist/**",
     "**/.pixi/**",
     "**/.venv/**"
   ],
+  "embed_exclude": ["**/tests/**", "**/test/**", "**/test_*.py", "**/*_test.py", "**/conftest.py"],
   "exclude_dirs": ["target"],
+  "docgen_exclude": ["tests/**"],
   "collection_name": "code_entities"
 }
