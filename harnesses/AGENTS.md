@@ -110,13 +110,13 @@ matching skill if not loaded. No match → proceed. New domains → author skill
 
 | Type    | Source                   | Target                                                |
 | ------- | ------------------------ | ----------------------------------------------------- |
-| Canon   | `.config/harnesses/`     | AGENTS.md, skills/, agents/, scripts/, plugins/       |
+| Canon   | `harnesses/` (dotfiles)  | AGENTS.md, skills/, agents/, scripts/, plugins/       |
 | Symlink | (same)                   | ~/.config/harnesses/, ~/.claude/*, ~/.config/kilo/_   |
 | Copy    | harnesses/kilo/\*        | ~/.config/kilo/                                       |
 | Repo    | `<repo>/.harness/`       | gitignored, regenerable                               |
 | Plans   | `<repo>/.harness/plans/` | `<YYYY-MM-DD>/<name>.md`; Claude stages in `.claude/` |
 
-Architecture: `.config/harnesses/README.md`. OpenCode prefs not linked — Kilo warns on `~/.config/opencode`.
+Architecture: `~/.config/harnesses/README.md`. OpenCode prefs not linked — Kilo warns on `~/.config/opencode`.
 
 ## Harness Specifics
 
@@ -126,5 +126,5 @@ Architecture: `.config/harnesses/README.md`. OpenCode prefs not linked — Kilo 
 | Kilo        | `~/.config/kilo/AGENTS.md`          | `AGENTS.md`           | `kilo.json` / `kilo.jsonc`                       |
 | OpenCode    | `opencode.jsonc` instructions field | `AGENTS.md`           | `harnesses/opencode/opencode.jsonc` (not linked) |
 
-Global files symlink to `.config/harnesses/AGENTS.md`; OpenCode uses `instructions` field. All harnesses read repo-level
+Global files symlink to `harnesses/AGENTS.md`; OpenCode uses `instructions` field. All harnesses read repo-level
 `AGENTS.md` → `.harness/AGENTS.md`.

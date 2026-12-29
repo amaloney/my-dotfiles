@@ -2,7 +2,7 @@
 audience:
   role: the dotfiles owner, or an agent working for them, about to change the search, a model or a threshold
   situation: a change that should make search better, and a need to show that it does
-  knows: the search stages (packages/code-index/README.md, "Search ranking"), Python, basic statistics
+  knows: the search stages (README.md in the code-index repo, "Search ranking"), Python, basic statistics
   needs: rules that keep a measurement honest, the procedure for the gold set, and the current numbers
   task: measure a change and decide whether to keep it
   conditions: unhurried; a full evaluation run takes 10 minutes to an hour on CPU

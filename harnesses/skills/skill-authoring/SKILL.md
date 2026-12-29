@@ -100,7 +100,7 @@ to the parts.
 | A16 | Parts meet through narrow, explicit interfaces (`[[name]]` links, a `Handoff:` line, a function signature, a numbered step's input and output) | Removing one part breaks only the links to it |
 | A17 | When a part becomes complex, split it into simple parts before building on it. Never add a layer to manage complexity underneath | No wrapper, flag, or "meta" rule exists only to tame another part |
 | A18 | The whole can be explained by tracing its simple parts. If an explanation needs a part's internals, that part is too complex | Explain the result in terms of part names only |
-| A19 | Keep the wiring diagram as a map, and update it with every change: the ownership table in `.config/harnesses/README.md`, the routing table in `AGENTS.md`, and the dependency graph a split produces | Every `[[name]]` edge added or removed in the diff shows up in a map |
+| A19 | Keep the wiring diagram as a map, and update it with every change: the ownership table in `~/.config/harnesses/README.md`, the routing table in `AGENTS.md`, and the dependency graph a split produces | Every `[[name]]` edge added or removed in the diff shows up in a map |
 | A20 | A part's failure stays local. Skills form a **network, not necessarily a tree or a DAG**: cycles are allowed. Locality comes from links that target a stable node name or rule ID, never another part's internals, so a rename shows up as a broken link the checker reports | Every link names a node or a rule ID; deleting a part needs edits only in its direct linkers |
 <!-- prettier-ignore-end -->
 
@@ -185,6 +185,6 @@ skills do the work; orchestrators only route.
    split takes content from.
 2. Grep every rule ID that was moved: one definition, and links everywhere else.
 3. Check that every `[[name]]` resolves to `skills/<name>/SKILL.md`, and that every relative link to a file resolves.
-4. Update the ownership table in `.config/harnesses/README.md`, and the routing table in `AGENTS.md` if a skill was
+4. Update the ownership table in `~/.config/harnesses/README.md`, and the routing table in `AGENTS.md` if a skill was
    added.
 5. Prose review with [[writing]].

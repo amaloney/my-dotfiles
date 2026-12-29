@@ -23,13 +23,14 @@ without fooling yourself: [evaluation.md](evaluation.md).
 
 ## Machine setup, once
 
-1. **Build the conda environment.** In the dotfiles repo, run `make sync`, then `make code-index-package`. The first
-   installs the Chroma client, the Hugging Face hub client used for model downloads, and the test tools. The second
-   builds and installs the `code-index` package from `packages/code-index`; run it again after `make env` or a change to
-   the package.
+1. **Build the conda environment.** Clone the `code-index` repo beside the dotfiles repo. In the dotfiles repo, run
+   `make sync`, then `make code-index-package`. The first installs the Chroma client, the Hugging Face hub client used
+   for model downloads, and the test tools. The second builds and installs the `code-index` package from
+   `../code-index`; run it again after `make env` or a change to the package. If the clone is somewhere else, add
+   `CODE_INDEX_REPO=<path>` to every `make code-index-*` command.
 
    Check: `~/.config/harnesses/scripts/crun code-index --help` lists the subcommands, and
-   `~/.config/harnesses/scripts/crun pytest packages/code-index/tests -q` passes.
+   `~/.config/harnesses/scripts/crun pytest ../code-index/tests -q` passes.
 
    Don't rebuild the environment while a build or an evaluation is running. `make env` moves the old environment aside
    before building the new one, so files vanish under the running process. An evaluation crashed this way on 2026-12-20,
@@ -42,10 +43,10 @@ without fooling yourself: [evaluation.md](evaluation.md).
 
    An agent's sandbox cannot start Podman containers, so steps 3 and 4 are run by the person, not the agent.
 
-3. **Check the settings** in `packages/code-index/src/code_index/resources/embedding.env`: the embedding model and
-   reranker, each pinned to a commit, the three ports, and the gate thresholds. A model id without a pinned revision is
-   refused, because a branch can move under it. A threshold holds for one model only; change a model and re-measure its
-   threshold ([evaluation.md](evaluation.md), rule CI3).
+3. **Check the settings** in `../code-index/src/code_index/resources/embedding.env`: the embedding model and reranker,
+   each pinned to a commit, the three ports, and the gate thresholds. A model id without a pinned revision is refused,
+   because a branch can move under it. A threshold holds for one model only; change a model and re-measure its threshold
+   ([evaluation.md](evaluation.md), rule CI3).
 
 4. **Download the models and start the services.**
 
@@ -78,7 +79,7 @@ without fooling yourself: [evaluation.md](evaluation.md).
 
    ```toml
    [tool.code-index.collections]
-   harnesses = ".config/harnesses"
+   harnesses = "harnesses"
    ```
 
    Without the table, the whole source folder becomes one collection. For a third-party clone, nothing outside

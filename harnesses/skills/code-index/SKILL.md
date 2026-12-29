@@ -61,5 +61,5 @@ The `duplicates` command returns same-name entities in different files. High-sim
 To answer a person's question about the code, use [[code-chat]].
 
 Build or refresh only in a separate main-agent action, following `docs/build-an-index.md`. The package and its commands
-are described in `packages/code-index/README.md` in the dotfiles repo. Measuring a change to the search follows
-[[models/holdout]] and `docs/evaluation.md`.
+are described in `README.md` in the `code-index` repo, cloned beside the dotfiles repo. Measuring a change to the search
+follows [[models/holdout]] and `docs/evaluation.md`.
