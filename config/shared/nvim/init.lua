@@ -102,6 +102,31 @@ vim.opt.textwidth = 120
 vim.opt.swapfile = false
 vim.opt.whichwrap:append("<,>,h,l,[,]")
 
+-- Files that hold secrets leave no copy behind: no undo file, and no shada (registers, history) for the whole session,
+-- because yanked text ends up there. Temp folders are included: `pass edit` and `sudoedit` open decrypted files there.
+vim.api.nvim_create_autocmd({ "BufReadPre", "BufNewFile", "BufFilePost", "BufWritePre" }, {
+   group = vim.api.nvim_create_augroup("secret_files", { clear = true }),
+   pattern = {
+      ".env",
+      ".env.*",
+      "*.pem",
+      "*.key",
+      ".netrc",
+      ".pgpass",
+      "*/.ssh/*",
+      "/dev/shm/*",
+      "/tmp/*",
+      "/var/tmp/*",
+      "/var/folders/*",
+      "/private/*",
+   },
+   callback = function()
+      -- BufWritePre repeats this because undotree turns undofile on when it loads
+      vim.opt_local.undofile = false
+      vim.o.shadafile = "NONE"
+   end,
+})
+
 -- Keymaps
 vim.keymap.set("x", "p", '"_dP', { desc = "Paste without yanking replaced text" })
 vim.keymap.set("n", "<C-h>", "<CMD>bprev<CR>", { desc = "Previous buffer" })

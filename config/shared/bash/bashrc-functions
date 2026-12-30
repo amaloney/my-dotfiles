@@ -1,7 +1,4 @@
 # vim: set filetype=bash:
-# ======================================================================================================================
-# ~/.bashrc-functions
-# ======================================================================================================================
 
 # Add a folder to PATH unless it is already there. An empty entry is refused: it would mean the current folder.
 append_path() {
@@ -23,6 +20,30 @@ prepend_path() {
         PATH="$1${PATH:+:$PATH}"
         ;;
     esac
+}
+
+# `sudo nvim FILE` as root has no config, and giving root ours would let any plugin run as root. Use sudoedit instead:
+# nvim runs as you, with every feature, on a temporary copy that sudo puts back when you quit. Other sudo commands, and
+# nvim with options or folders, run unchanged.
+sudo() {
+    local arg
+    case ${1:-} in
+    nvim | vim | vi)
+        if [[ $# -gt 1 ]] && type -P nvim >/dev/null; then
+            for arg in "${@:2}"; do
+                if [[ $arg == [-+]* || -d $arg ]]; then
+                    echo "sudo: options and folders open $1 as root, without your config" >&2
+                    command sudo "$@"
+                    return
+                fi
+            done
+            shift
+            SUDO_EDITOR=nvim command sudo -e -- "$@"
+            return
+        fi
+        ;;
+    esac
+    command sudo "$@"
 }
 
 # Open yazi, then change to the folder it was in on exit.

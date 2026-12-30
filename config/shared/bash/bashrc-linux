@@ -1,8 +1,4 @@
 # vim: set filetype=bash:
-# ======================================================================================================================
-# .bashrc-linux
-# ======================================================================================================================
-# Settings that only work on Linux, sourced by ~/.bashrc. The macOS counterpart is .bashrc-darwin.
 
 [[ -x /usr/bin/bash ]] &&
     export SHELL=/usr/bin/bash
@@ -18,7 +14,7 @@
 [[ -r /usr/share/git/completion/git-prompt.sh ]] &&
     source /usr/share/git/completion/git-prompt.sh
 
-# fallback for GNU ls; ~/.bash-aliases switches to eza if it is installed
+# fallback for GNU ls; ~/.bash_aliases switches to eza if it is installed
 alias ls='ls --color=auto'
 
 # macOS has no ip command

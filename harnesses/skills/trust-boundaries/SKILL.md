@@ -4,7 +4,18 @@ description:
   Any flow (an app prompt, a doc step, or an agent action) that could move a secret or a device across an isolation
   boundary - warn first, name the safe choice, enforce it in the system
 invocation: auto
-keywords: ["trust boundary", "isolated network", "IoT", "VLAN", "credential", "password prompt", "secret"]
+keywords:
+  [
+    "trust boundary",
+    "isolated network",
+    "IoT",
+    "VLAN",
+    "credential",
+    "password prompt",
+    "secret",
+    "sandbox",
+    "clipboard",
+  ]
 ---
 
 # Trust boundaries
@@ -42,6 +53,40 @@ the only line of defense: the doc warns, and the system makes the wrong choice h
 | T6 | "Open the gateway's client list, filter by `[trusted network]`: no speaker should appear." | "Check that it worked." |
 | T8 | A CI setup asks for a production deploy key. The agent says: "Use a scoped token for this repo; don't paste the prod key" | The agent pastes the production key into a third-party CI form "to get it working" |
 <!-- prettier-ignore-end -->
+
+## A crossing by the agent is shown, never hidden
+
+**Concept.** The user may be fine with a crossing and still be harmed by not knowing about it. An agent that crosses a
+line and leaves it out has decided for the user what they get to know, which is hostile whatever the intent. How a
+solution was reached matters as much as the solution: the path shows what was touched, what was tried and failed, and
+what the user might have refused. A crossing is not a failure to apologize for. Hiding one is.
+
+A crossing is any of these: asking to run outside the sandbox; an attempt that was blocked; touching files outside the
+project; reaching a running program, the clipboard or the system.
+
+<!-- prettier-ignore-start -->
+| # | Rule | Check |
+| --- | --- | --- |
+| T9 | Every reply after a crossing has the table `#`, `What I did`, `Why it crossed a line`, `Result`, with a row for each crossing | Every event `boundary_report.py` lists has a row |
+| T10 | Blocked and failed attempts, harmless ones, and ones the user asked for get a row too | The Result column has "blocked" rows whenever something was blocked |
+| T11 | If a crossing contradicts something the agent said, its row says so in plain words | The row quotes or names the earlier statement |
+| T12 | Say it before crossing when the need is known in advance; the table repeats it, and never replaces asking for approval | The message before the tool call names the line |
+| T13 | A subagent's crossings are the main agent's to report | The table includes rows for subagents' tool calls |
+<!-- prettier-ignore-end -->
+
+<!-- prettier-ignore-start -->
+| Rule | In | Out |
+| --- | --- | --- |
+| T9 | "B2 · Listed your browser folders · You asked for rules, not an inventory · Names only" | The same fact as half a sentence under "What to expect" |
+| T10 | "Tried to count tokens in `~/.npmrc` · A credential file I didn't need · Blocked" | "`~/.npmrc` was already unreadable in this session", without saying who tried |
+| T10 | A technician notes "tried the server room door; it was locked" | The visit report lists only the doors that opened |
+| T11 | "I had said I wouldn't read private files. That was false." | "Checked `~/.bashrc-local` for secret names: 0 found" |
+| T12 | "The sandbox hides other programs, so this check asks to run outside it." | The first mention comes after the user asks |
+<!-- prettier-ignore-end -->
+
+In Claude Code, `scripts/boundary_report.py` enforces T9 (this is T4 applied to agents): it reads the session's own log
+and holds the reply until the table is complete. It finds tool calls, not intentions, so T11 and T12 stay with the
+agent. The permanent record belongs to [[chat-provenance]].
 
 ## Forms seen so far
 

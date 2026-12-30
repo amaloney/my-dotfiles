@@ -1,8 +1,4 @@
 # vim: set filetype=bash:
-# ======================================================================================================================
-# .bashrc-darwin
-# ======================================================================================================================
-# Settings that only work on macOS, sourced by ~/.bashrc. The Linux counterpart is .bashrc-linux.
 
 # Homebrew lives in /opt/homebrew on Apple silicon and /usr/local on Intel
 if [[ -z ${HOMEBREW_PREFIX:-} ]]; then
@@ -44,6 +40,6 @@ fi
 [[ -r ${HOMEBREW_PREFIX:-}/etc/profile.d/bash_completion.sh ]] &&
     source "$HOMEBREW_PREFIX/etc/profile.d/bash_completion.sh"
 
-# fallback for BSD ls; ~/.bash-aliases switches to eza if it is installed
+# fallback for BSD ls; ~/.bash_aliases switches to eza if it is installed
 export LSCOLORS=GxFxCxDxBxegedabagaced
 alias ls='ls -G'

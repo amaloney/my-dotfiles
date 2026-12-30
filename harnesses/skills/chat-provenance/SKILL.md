@@ -14,6 +14,10 @@ Verbatim append-only daily log: `.harness/chat-provenance/YYYY-MM-DD.md`. Web ca
 `.harness/research/YYYY-MM-DD/<slug>.md`. ISO 15489: records fixed at creation, corrections are new entries.
 Descriptions (manifests, index) regenerable from log.
 
+**Why**: how a solution was reached matters as much as the solution. The log keeps the path, including failed attempts
+and crossed boundaries, so the user can check it later. A log the user has to go looking for doesn't count as telling
+them: what must be shown in the reply itself is [[trust-boundaries]] T9–T13.
+
 **Design**: repo-local state (matches `.harness/` architecture). Multi-repo sessions linked by `--session` id.
 
 ## Entry kinds
@@ -53,7 +57,8 @@ chain. `event: <iso>` is added when event time differs from log time.
   finals (`message.updated` with `time.completed`), tool actions (`tool.execute.after`), and session
   markers (`session.created`).
 - **Claude Code**: `claude-hook.py` registered in `~/.claude/settings.json` for `UserPromptSubmit`,
-  `Stop`, `SubagentStop`; dedupes repeated Stop fires via message id.
+  `Stop`, `SubagentStop`; dedupes repeated Stop fires via message id. `boundary_report.py` (`Stop`) adds
+  one `action` entry per turn listing that turn's boundary crossings.
 
 When acting manually (hooks absent), follow the trigger rules below.
 

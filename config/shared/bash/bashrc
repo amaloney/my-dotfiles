@@ -1,12 +1,12 @@
 # ======================================================================================================================
 # ~/.bashrc
 # ======================================================================================================================
-# Shared by macOS and Linux. A setting that only works on one of them goes in .bashrc-darwin or .bashrc-linux.
+# Shared by macOS and Linux. A setting that only works on one of them goes in bashrc-darwin or bashrc-linux.
 # Environment and PATH come first so non-interactive shells (`bash -lc`, IDEs) get them too.
 
 # defines append_path and prepend_path, used below and in the OS files
-[[ -r ~/.bashrc-functions ]] &&
-    source ~/.bashrc-functions
+[[ -r "$HOME/.bashrc-functions" ]] &&
+    source "$HOME/.bashrc-functions"
 
 # Set on macOS too, because install.sh links configs into ~/.config there. Values already set (e.g. by direnv) win.
 # XDG_DATA_DIRS and XDG_CONFIG_DIRS are left to the system so flatpak/snap entries survive. User folders such as
@@ -26,15 +26,14 @@ if [[ $BASH_CONFIG_DIR == /* ]]; then
         source "$BASH_CONFIG_DIR/claude-code-privacy.sh"
 
     case $OSTYPE in
-    darwin*) BASH_OS_CONFIG=$BASH_CONFIG_DIR/.bashrc-darwin ;;
-    linux*) BASH_OS_CONFIG=$BASH_CONFIG_DIR/.bashrc-linux ;;
+    darwin*) BASH_OS_CONFIG=$BASH_CONFIG_DIR/bashrc-darwin ;;
+    linux*) BASH_OS_CONFIG=$BASH_CONFIG_DIR/bashrc-linux ;;
     esac
     [[ -r $BASH_OS_CONFIG ]] &&
         source "$BASH_OS_CONFIG"
 fi
 unset BASH_CONFIG_DIR BASH_OS_CONFIG
 
-# after the OS file, so a Homebrew ruby is found
 append_path "$HOME/.cargo/bin"
 append_path "$HOME/.local/bin"
 if command -v ruby &>/dev/null; then
@@ -45,9 +44,16 @@ if command -v ruby &>/dev/null; then
 fi
 export PATH
 
+# A crashing program can dump its memory, keys and tokens included, to disk. Soft limit: `ulimit -S -c unlimited` turns
+# dumps back on in one shell, for debugging.
+ulimit -S -c 0
+
+# explicit, in case a version of the Hugging Face tools ignores DO_NOT_TRACK
+export HF_HUB_DISABLE_TELEMETRY=1
+
 # pointing INPUTRC at a missing file would hide the system-wide /etc/inputrc
-[[ -r ~/.inputrc ]] &&
-    export INPUTRC=$HOME/.inputrc
+[[ -r "$HOME/.inputrc" ]] &&
+    export INPUTRC="$HOME/.inputrc"
 
 if command -v nvim &>/dev/null; then
     export EDITOR=nvim
@@ -64,41 +70,38 @@ export EZA_CONFIG_DIR=$XDG_CONFIG_HOME/eza
 # stop here for non-interactive shells (scp, rsync, `ssh host cmd`): no output, no slow init
 [[ $- != *i* ]] && return
 
-# settings for this machine only, not in the repo
-[[ -r ~/.bashrc-local ]] &&
-    source ~/.bashrc-local
+# Source local functions
+[[ -r "$HOME/.bashrc-local" ]] &&
+    source "$HOME/.bashrc-local"
 
-[[ -r ~/useful-conda-functions ]] &&
-    source ~/useful-conda-functions
+[[ -r "$HOME/useful-conda-functions" ]] &&
+    source "$HOME/useful-conda-functions"
 
-[[ -r ~/.bash-aliases ]] &&
-    source ~/.bash-aliases
+[[ -r "$HOME/.bash_aliases" ]] &&
+    source "$HOME/.bash_aliases"
 
 # exported so a nested `bash --norc` does not cut the history file down to its default 500 lines
 export HISTCONTROL=ignoreboth:erasedups
-export HISTFILE=~/.bash_history
-if ((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] >= 403)); then
-    export HISTFILESIZE=-1
-    export HISTSIZE=-1
-else
-    # -1 means unlimited only from bash 4.3; macOS ships 3.2
-    export HISTFILESIZE=1000000
-    export HISTSIZE=1000000
-fi
+export HISTFILE="$HOME/.bash_history"
+export HISTFILESIZE=-1
+export HISTSIZE=-1
 export HISTTIMEFORMAT="%F %T "
-# History is unlimited, so keep commands that inline credentials out of it. The PowerShell profile has the same filter.
-# Patterns are separated by `:`, so none can contain one: `*://*` would turn into `*` and drop every command.
+# Keep commands that inline credentials out of the bash history.
 HISTIGNORE='*[Pp][Aa][Ss][Ss]*=*:*[Tt][Oo][Kk][Ee][Nn]*=*:*[Ss][Ee][Cc][Rr][Ee][Tt]*=*:*_[Kk][Ee][Yy]=*'
 HISTIGNORE+=':*--*password *:*--*token *:*--*secret *:*[Bb]earer *:*[Aa]uthorization*'
 # user:password@host in a URL, and curl's login option
 HISTIGNORE+=':*//*@*:*curl* -u*:*curl* --user *'
+# names such as GITHUB_PAT and OPENAI_APIKEY, and --api-key
+HISTIGNORE+=':*[Pp][Aa][Tt]=*:*[Aa][Pp][Ii][Kk][Ee][Yy]*=*:*--api-key*'
+# passwords given to -p; this also drops harmless lines such as `mysql -p`
+HISTIGNORE+=':*sshpass*-p*:*mysql* -p*:*mariadb* -p*:*login* -p*'
 export HISTIGNORE
 shopt -s histappend
 
 # update LINES and COLUMNS after each command, in case the window was resized
 shopt -s checkwinsize
 
-MINICONDA=$HOME/miniconda3
+MINICONDA="$HOME/miniconda3"
 if __conda_setup="$("$MINICONDA/bin/conda" shell.bash hook 2>/dev/null)"; then
     eval "$__conda_setup"
 elif [[ -r $MINICONDA/etc/profile.d/conda.sh ]]; then
@@ -113,6 +116,6 @@ if command -v direnv &>/dev/null; then
 fi
 
 if command -v starship &>/dev/null; then
-    export STARSHIP_CONFIG=$HOME/.config/starship.toml
+    export STARSHIP_CONFIG="$HOME/.config/starship.toml"
     eval "$(starship init bash)"
 fi

@@ -292,19 +292,27 @@ install_user_configs() {
     symlink "$SHARED/git/ignore" "$HOME/.config/git/ignore"
 
     echo "${CYAN}:: ~/.bash_profile${NORMAL}";
-    symlink "$SHARED/bash/.bash_profile" "$HOME/.bash_profile"
+    symlink "$SHARED/bash/bash_profile" "$HOME/.bash_profile"
 
     echo "${CYAN}:: ~/.bashrc${NORMAL}";
-    symlink "$SHARED/bash/.bashrc" "$HOME/.bashrc"
+    symlink "$SHARED/bash/bashrc" "$HOME/.bashrc"
 
     echo "${CYAN}:: ~/.bash_logout${NORMAL}";
-    symlink "$SHARED/bash/.bash_logout" "$HOME/.bash_logout"
+    symlink "$SHARED/bash/bash_logout" "$HOME/.bash_logout"
 
-    echo "${CYAN}:: ~/.bash-aliases${NORMAL}";
-    symlink "$SHARED/bash/.bash-aliases" "$HOME/.bash-aliases"
+    echo "${CYAN}:: ~/.bash_aliases${NORMAL}";
+    symlink "$SHARED/bash/bash_aliases" "$HOME/.bash_aliases"
+    # Older installs linked it as ~/.bash-aliases, which now points at nothing
+    if [[ -L "$HOME/.bash-aliases" && "$(readlink "$HOME/.bash-aliases")" == "$DOTFILES/"* ]]; then
+        if $DRY_RUN; then
+            echo "   Would remove old link: $HOME/.bash-aliases";
+        else
+            rm -f "$HOME/.bash-aliases"
+        fi
+    fi
 
     echo "${CYAN}:: ~/.bashrc-functions${NORMAL}";
-    symlink "$SHARED/bash/.bashrc-functions" "$HOME/.bashrc-functions"
+    symlink "$SHARED/bash/bashrc-functions" "$HOME/.bashrc-functions"
 
     echo "${CYAN}:: ~/.inputrc${NORMAL}";
     symlink "$SHARED/input/.inputrc" "$HOME/.inputrc"
@@ -448,6 +456,35 @@ install_tool() {
     echo "   ${GREEN}OK: core.hooksPath = .githooks${NORMAL}";
 }
 
+# macOS ships bash 3.2 and the bash configs expect 5.x. install_tool can't do this: Apple's /bin/bash always passes
+# its "is the command there" check, so look for Homebrew's own copy, in the same places as bashrc-darwin.
+install_homebrew_bash() {
+    local brew_cmd prefix
+
+    echo "${CYAN}:: Homebrew bash${NORMAL}";
+    brew_cmd="$(command -v brew || true)"
+    for prefix in /opt/homebrew /usr/local; do
+        [[ -z "$brew_cmd" && -x "$prefix/bin/brew" ]] && brew_cmd="$prefix/bin/brew"
+    done
+    if [[ -z "$brew_cmd" ]]; then
+        echo "   ${YELLOW}MANUAL: Homebrew not found. Install from https://brew.sh${NORMAL}";
+        return 0
+    fi
+
+    prefix="$("$brew_cmd" --prefix)"
+    if [[ -x "$prefix/bin/bash" ]]; then
+        echo "   ${YELLOW}SKIP: $prefix/bin/bash already installed${NORMAL}";
+        return 0
+    fi
+    if $DRY_RUN; then
+        echo "   Would install: brew install bash";
+        return 0
+    fi
+    echo "   Installing bash..."
+    "$brew_cmd" install bash
+    echo "   ${GREEN}OK: $prefix/bin/bash installed${NORMAL}";
+}
+
 install_yazi() {
     local brew_pkgs=(yazi ffmpeg sevenzip jq poppler fd ripgrep fzf zoxide imagemagick)
 
@@ -582,6 +619,9 @@ install_tools() {
     echo "${MAGENTA}$heading${NORMAL}"
     echo "${MAGENTA}${heading//?/=}${NORMAL}"
     echo ""
+    if is_macos; then
+        install_homebrew_bash
+    fi
     install_tool "Neovim" "nvim" "neovim" "neovim"
     install_tool "Git" "git" "git" "git"
     install_tool "Python" "python3" "python" "python3"

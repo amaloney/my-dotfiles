@@ -3,7 +3,21 @@
 -- ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 return {
 
-   { "Pocco81/auto-save.nvim", opts = {} },
+   {
+      "Pocco81/auto-save.nvim",
+      opts = {
+         -- Never auto-save temporary copies: sudoedit installs whatever was saved, so `:q!` would not undo an edit
+         condition = function(buf)
+            local path = vim.api.nvim_buf_get_name(buf):gsub("^/private", "")
+            for _, dir in ipairs({ "/tmp/", "/var/tmp/", "/var/folders/", "/dev/shm/" }) do
+               if vim.startswith(path, dir) then
+                  return false
+               end
+            end
+            return vim.bo[buf].modifiable
+         end,
+      },
+   },
 
    {
       "mbbill/undotree",

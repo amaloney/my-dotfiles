@@ -27,7 +27,7 @@ Files you already have are kept. Links into this repo are updated when a file mo
 | `third-party/`, `.harness/` | Other people's code and agent working files; git ignores them              |
 
 **Adding a tool:** used on one system, it goes in that system's folder. Used on two or more, it goes in `shared/`, with
-any per-system files beside it, as `shared/bash/.bashrc-linux` is. Then add it to `install.sh` or `install.ps1`.
+any per-system files beside it, as `shared/bash/bashrc-linux` is. Then add it to `install.sh` or `install.ps1`.
 
 ## Related
 

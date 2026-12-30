@@ -1,9 +1,4 @@
 # vim: set filetype=bash:
-# ======================================================================================================================
-# ~/.bash-aliases
-# ======================================================================================================================
-# Aliases for macOS and Linux. The PowerShell profile (config/windows/powershell) repeats most of them: change both together.
-# An alias that only works on one OS goes in .bashrc-darwin or .bashrc-linux.
 
 # single quotes: $PAGER is read when the alias runs, not when this file is sourced
 alias more='$PAGER'

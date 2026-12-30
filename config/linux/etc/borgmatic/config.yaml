@@ -22,6 +22,10 @@ exclude_patterns:
   - /swapfile
   - /home/*/.cache
   - /home/*/.local/share/Trash
+  # Private activity logs: a secret deleted from them must not live on in old backups. A restore comes back without them.
+  - /home/*/.bash_history
+  - /root/.bash_history
+  - /home/*/.local/share/recently-used.xbel
   - "**/.pixi"
   - "**/target"
   - "**/node_modules"

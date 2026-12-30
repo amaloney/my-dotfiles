@@ -10,6 +10,7 @@ Hooks and tools shared by Claude Code, Kilo and OpenCode. This folder is reached
 | `check-conda-python.sh`                      | Block Bash commands if Python resolves to system Python (not conda-managed)         | Claude `PreToolUse(Bash)`                                      | (hook only)                                                     |
 | `skill_tool_guard.py`                        | Enforce `allowed-tools` from skill frontmatter; blocks unauthorized tool calls      | Claude `PreToolUse`                                            | (hook only — requires stdin JSON)                               |
 | `style_gates.py`                             | Two-tier Python style enforcement (edit: ruff + AST rules; stop: + reuse + pyrefly) | Claude `PostToolUse`, `SubagentStop`, `Stop`                   | `python3 style_gates.py <file-or-dir>...`                       |
+| `boundary_report.py`                         | Holds a reply until it shows a table of every boundary crossed in that turn         | Claude `Stop`                                                  | `boundary_report.py --transcript FILE [--all]`                  |
 | `ast_rules.py`                               | AST-based rules: naming, private, wrapper, comment, docstring, reuse                | imported by `style_gates.py`                                   | (library, not standalone)                                       |
 | `naming_check.py`                            | Cryptic/single-letter name detection at binding sites                               | imported by `ast_rules.py`                                     | `python3 naming_check.py <file-or-dir>...`                      |
 | `docblocks.py`                               | Insert docstring skeletons via vim-doge-helper                                      | imported by `style_gates.py`                                   | (library, not standalone)                                       |
@@ -33,6 +34,9 @@ can differ locally, so after changing hooks in the repo, merge the change into t
   - **edit tier** (PostToolUse): fast per-file checks — ruff format/check, naming, private, wrapper, comment, docstring
   - **stop tier** (SubagentStop/Stop): full session check — adds reuse rule against code_index + pyrefly
   - Exit 2 feeds findings back to the agent; max 3 rounds at stop tier before letting the agent stop
+- **Boundary report** (`boundary_report.py`): finds sandbox exits, blocked attempts, files outside the project and running
+  programs reached, then blocks (at most twice) until the reply's table names each one. After that, it shows the raw list
+  itself. Rules: `trust-boundaries` T9–T13
 - **Plans** (`plan-archive.sh`): plan mode writes to `<repo>/.harness/plans/.claude/` (`plansDirectory`). When a session
   ends, each plan moves to a dated folder. A plan that was filed before replaces its earlier copy.
 - **Pronouns** (`check-pronouns.sh`): flags lines with "I", "my", "Let me" and similar.
@@ -44,8 +48,8 @@ can differ locally, so after changing hooks in the repo, merge the change into t
   starts `code-index refresh` (from the separate `code-index` repo); skill vectors use
   `llm-skills-network build --skill-vectors --if-stale`. Kilo runs the same two through `../plugins/harness-refresh.js`.
 
-All hooks exit 0 when something unexpected happens, so a broken hook never blocks a session. The one exception is a
-deliberate block (exit 2) from `style_gates.py`.
+All hooks exit 0 when something unexpected happens, so a broken hook never blocks a session. The exceptions are
+deliberate blocks from `style_gates.py` (exit 2) and `boundary_report.py` (a `block` decision).
 
 ## Skill graph and vectors
 

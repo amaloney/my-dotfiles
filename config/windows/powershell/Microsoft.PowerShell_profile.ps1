@@ -1,7 +1,7 @@
 # ============================================================================
 # PowerShell Profile
 # ============================================================================
-# Mirrors the bash setup in config/shared/bash (.bashrc and .bash-aliases), so change both together.
+# Mirrors the bash setup in config/shared/bash (bashrc and bash_aliases), so change both together.
 
 # Claude Code privacy settings, copied from config/shared/bash/claude-code-privacy.sh, which explains each one
 $env:DISABLE_TELEMETRY = "1"
@@ -11,6 +11,9 @@ $env:CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY = "1"
 $env:DISABLE_FEEDBACK_COMMAND = "1"
 $env:CLAUDE_CODE_SEND_FEEDBACK = "0"
 $env:CLAUDE_CODE_SUBPROCESS_ENV_SCRUB = "1"
+
+# Explicit, in case a version of the Hugging Face tools ignores DO_NOT_TRACK
+$env:HF_HUB_DISABLE_TELEMETRY = "1"
 
 # PSReadLine - history search with arrow keys (like bash .inputrc)
 Set-PSReadLineOption -EditMode Emacs
@@ -28,9 +31,11 @@ $hasDefaultHistoryFilter = $null -ne [Microsoft.PowerShell.PSConsoleReadLine].Ge
 Set-PSReadLineOption -AddToHistoryHandler {
     param([string]$line)
     # assignments, except from a prompt or a command such as Get-Secret
-    if ($line -match '(pass(wd|word|phrase)?|_key|apikey)\s*=(?!\s*(Read-Host|Get-))') { return $false }
+    if ($line -match '(pass(wd|word|phrase)?|_key|apikey|\bpat|_pat)\s*=(?!\s*(Read-Host|Get-))') { return $false }
     # login headers, user:password@host in a URL, and curl's login option
     if ($line -match 'bearer |authorization|//[^/\s]*@|curl.*\s(-u|--user\s)') { return $false }
+    # passwords given to -p, and --api-key; -cmatch because mysql's -P is the port
+    if ($line -cmatch 'sshpass.*-p|(mysql|mariadb|login).*\s-p|--api-key') { return $false }
     if ($hasDefaultHistoryFilter) {
         return [Microsoft.PowerShell.PSConsoleReadLine]::GetDefaultAddToHistoryOption($line)
     }
@@ -51,7 +56,7 @@ if (Get-Command less -ErrorAction SilentlyContinue) {
 # Prevent conda from modifying prompt (let starship handle it)
 $env:CONDA_CHANGEPS1 = "false"
 
-# Same flags as .bash-aliases
+# Same flags as bash_aliases
 if (Get-Command eza -ErrorAction SilentlyContinue) {
     $env:EZA_CONFIG_DIR = "$env:APPDATA\eza"
     Remove-Item Alias:ls -ErrorAction SilentlyContinue

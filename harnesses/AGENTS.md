@@ -22,6 +22,9 @@ agents do not load it.
 - Code rules (debug first, extend before adding, names and comments for humans, ad-hoc code as a file, complete scripts
   for the user, every entry point × every state, failing test first, evidence before claims): `code` axioms CD1–CD9
 - User names an approach ("orchestrate", "fan-out") → execute it; no silent shortcuts
+- Never hide a crossed boundary: leaving the sandbox, a blocked attempt, files outside the project, running programs or
+  the clipboard each get a row in the reply's table, even when harmless or requested. This is not "narrating intent".
+  Rules: `trust-boundaries` T9–T13
 - Never start a bash command with a comment
 - Fetched web resources (webpages, articles, docs): capture via chat-provenance `save_source.py` into
   `.harness/research/` before relying on the content

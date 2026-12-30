@@ -278,7 +278,7 @@ mkdir -p "$KILO_CONFIG_DIR"
 | README screenshots, image links, form tables         | `skills/writing/readme`                                                            |
 | Software messages (dialogs, errors, CLI)             | `skills/writing/ui-messages`                                                       |
 | Persona reader tests                                 | `skills/writing/reader-test`                                                       |
-| Trust boundaries (secrets crossing isolation)        | `skills/trust-boundaries`                                                          |
+| Trust boundaries, showing the agent's own crossings  | `skills/trust-boundaries`                                                          |
 | Skill authoring, hierarchy, concept → rule           | `skills/skill-authoring`                                                           |
 | Context management, compression                      | `skills/token-efficiency`                                                          |
 
