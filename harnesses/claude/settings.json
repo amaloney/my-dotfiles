@@ -3,6 +3,8 @@
     "blockReadsOutsideWorkingDirectories": true,
     "ask": [
       "Bash(tmux *)",
+      "Bash(podman *)",
+      "Bash(./build.sh *)",
       "Edit(~/Development/personal/amaloney/my-dotfiles/config/shared/bash/**)"
     ],
     "allow": [
@@ -126,6 +128,7 @@
     ]
   },
   "sandbox": {
+    "excludedCommands": ["podman *", "./build.sh *"],
     "filesystem": {
       "allowRead": [
         "~/.config/harnesses",
@@ -235,6 +238,16 @@
       }
     ],
     "PreToolUse": [
+      {
+        "matcher": "Bash|Monitor|Read|Edit|Write|NotebookEdit|Grep|Glob",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$HOME/.config/harnesses/scripts/crun python $HOME/.config/harnesses/scripts/boundary_guard.py",
+            "timeout": 10
+          }
+        ]
+      },
       {
         "matcher": "Bash",
         "hooks": [

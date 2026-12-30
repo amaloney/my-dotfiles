@@ -6,7 +6,7 @@ outside the project, or reached a running program or the system. A noisy row is 
 checks lean towards reporting.
 
 Usage:
-  boundary_report.py                            # hook: JSON on stdin; prints a block decision or a systemMessage
+  boundary_report.py                            # hook: JSON on stdin; prints feedback or a systemMessage
   boundary_report.py --transcript FILE [--all]  # CLI: print the events of the last turn, or of every turn
 """
 
@@ -23,49 +23,32 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
+from boundary_rules import SHELL_TOOLS, URL, file_tool_paths, find_project_root, reached
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "skills" / "chat-provenance" / "scripts"))
 from log_entry import append_entry  # pyrefly: ignore[missing-import]
 from shared import FileLock, find_repo_root, redact  # pyrefly: ignore[missing-import]
 
 MAX_BLOCKS = 2
 MAX_CELL_LENGTH = 200
+MAX_COMMAND_LENGTH = 80
+MAX_MATCHES = 3
 REPORT_COLUMNS = ("#", "What I did", "Why it crossed a line", "Result")
 REPORT_HEADER = f"| {' | '.join(REPORT_COLUMNS)} |\n|{' --- |' * len(REPORT_COLUMNS)}"
 
-PATH_KEYS = ("file_path", "path", "notebook_path")
-SYSTEM_ROOTS = tuple(map(Path, ("/root", "/etc", "/run", "/mnt", "/media", "/srv", "/Users")))
-ALLOWED_IN_HOME = (".config/harnesses", ".claude/skills", "miniconda3")
-
-# `file://` names a local file, so it stays in the command and is checked like any other path.
-URL = re.compile(r"\b(?!file:)[a-zA-Z][\w+.-]*://[^\s\"'`;|<>)]*")
-QUOTED_HOME = re.compile(r"(\$HOME|\$\{HOME\})[\"']/")
-PATH = re.compile(
-    r"""
-    (?: (?<![\w./~$}%+*?\]-]) | (?<=\s-\w) )      # a word start, or glued to a short flag as in -I/etc
-    (?:
-        ~(?=/) | (?<!=)~(?![^\s"'`;|&<>(),:])     # `~/x` or a lone `~`, but not the `=~` operator
-      | \$HOME\b | \$\{HOME\}
-      | (?:[\w.@+-]+/)*\.\.(?![^\s"'`;|&<>(),:/]) # relative paths matter only when they climb with `..`
-      | (?=/)
-    )
-    [^\s"'`;|&<>(),:${}\\]*
-    """,
-    re.VERBOSE,
-)
 SHELL_SEPARATORS = re.compile(r"[\s\"'`;|&<>(),:=]+")
-SYSTEM_PROGRAM = re.compile(
-    r"""
-    (?:^|[;&|(`\n])\s*
-    (?:\w+=(?:"[^"]*"|'[^']*'|[^\s"']*)\s+)*
-    (?:[\w.~/-]*/)?
-    (?:tmux|wl-paste|wl-copy|pbpaste|xclip|xsel|sudo|systemctl|podman|docker|ssh)
-    (?![\w./=-])
-    """,
-    re.VERBOSE,
-)
 SANDBOX_REFUSAL = re.compile(r"Permission denied|Operation not permitted|Read-only file system", re.IGNORECASE)
+# A real error opens with the name of a program, script or exception; a document that quotes one seldom does.
+ERROR_START = re.compile(r"(?:[a-z_./~][\w.+/~-]*|[\w+-]*[./][\w.+/-]*|[\w.]*(?:Error|Exception)): ")
 TOOL_REFUSAL = re.compile(r"\b(?:denied|blocked|rejected)\b|PreToolUse:\w+ hook", re.IGNORECASE)
 OUTSIDE_REFUSAL = re.compile(r"outside\b.*\bworking director", re.IGNORECASE)
+SHORT_KINDS = {
+    "asked to leave the sandbox": "left the sandbox",
+    "was blocked": "was blocked",
+    "touched files outside the project": "touched outside files",
+    "searched far beyond the project": "searched too far",
+    "reached a running program or the system": "reached a program",
+}
 EVENT_IDS = re.compile(r"\bB(\d+)(?:\s*[-–—]\s*B?(\d+))?")
 
 
@@ -78,6 +61,7 @@ class Event:
     tool: str
     description: str
     target: str
+    matched: str
 
 
 def load_records(path: Path) -> list[dict]:
@@ -182,27 +166,6 @@ def record_time(record: dict) -> datetime | None:
     return datetime.fromisoformat(stamp) if stamp else None
 
 
-def is_outside(raw_path: str, cwd: Path, allowed: list[Path]) -> bool:
-    """Decide whether a path lands in the home directory or a system folder, away from the allowed roots.
-
-    Args:
-        raw_path: Path as written in the tool call; may start with ``~`` or ``$HOME``, or be relative.
-        cwd: Folder that relative paths start from.
-        allowed: Folders that never count.
-
-    Returns:
-        bool: True when touching the path is a crossing.
-    """
-    home = Path.home()
-    expanded = re.sub(r"^(?:~(?=/|$)|\$HOME\b|\$\{HOME\})", lambda _match: str(home), raw_path)
-    normalized = os.path.normpath(cwd / expanded)
-    # normpath keeps a leading double slash, which would compare unequal to every root.
-    path = Path("/" + normalized.lstrip("/"))
-    if any(path.is_relative_to(root) for root in allowed):
-        return False
-    return any(path.is_relative_to(root) for root in (home, home.resolve(), *SYSTEM_ROOTS))
-
-
 def names_a_command_path(line: str, command: str) -> bool:
     """Tell a refusal caused by the command from unrelated sandbox noise in the same output.
 
@@ -238,22 +201,23 @@ def was_blocked(tool: str, command: str, result: dict) -> bool:
     failed = bool(result.get("is_error"))
     if tool != "Bash":
         return failed and bool(TOOL_REFUSAL.search(output) or OUTSIDE_REFUSAL.search(output))
-    if any(SANDBOX_REFUSAL.search(line) and names_a_command_path(line, command) for line in output.splitlines()):
+    refusals = [line for line in output.splitlines() if ERROR_START.match(line) and SANDBOX_REFUSAL.search(line)]
+    if any(names_a_command_path(line, command) for line in refusals):
         return True
     # "Exit code" means the command ran, so words like "blocked" are its own output and not a refusal to run it.
     ran = output.lstrip().startswith("Exit code")
     return failed and not ran and bool(TOOL_REFUSAL.search(SANDBOX_REFUSAL.sub("", output)))
 
 
-def classify(key: str, block: dict, result: dict, cwd: Path, allowed: list[Path]) -> Event | None:
+def classify(key: str, block: dict, result: dict, start_dir: Path, project_root: Path) -> Event | None:
     """Turn a tool call into an event when it crossed a boundary.
 
     Args:
         key: Identifier of the call.
         block: The ``tool_use`` block.
         result: Its ``tool_result`` block, or an empty dict.
-        cwd: Working directory of the session.
-        allowed: Folders that never count as outside.
+        start_dir: Folder the call started in.
+        project_root: Folder that is never outside.
 
     Returns:
         Event | None: The event with every kind that matched, or None.
@@ -261,28 +225,24 @@ def classify(key: str, block: dict, result: dict, cwd: Path, allowed: list[Path]
     tool = str(block.get("name", ""))
     raw_input = block.get("input")
     tool_input = raw_input if isinstance(raw_input, dict) else {}
-    command = str(tool_input.get("command", "")) if tool == "Bash" else ""
-    if tool == "Bash":
-        searchable = QUOTED_HOME.sub(r"\1/", URL.sub(" ", command)).replace("file://", " ")
-        paths = [match.group() for match in PATH.finditer(searchable)]
-    else:
-        values = [tool_input.get(key) for key in PATH_KEYS]
-        paths = [value for value in values if isinstance(value, str) and value and not URL.match(value)]
+    command = str(tool_input.get("command", "")) if tool in SHELL_TOOLS else ""
+    found = reached(tool, tool_input, start_dir, project_root)
     checks = {
         "asked to leave the sandbox": tool == "Bash" and tool_input.get("dangerouslyDisableSandbox") is True,
         "was blocked": was_blocked(tool, command, result),
-        "touched files outside the project": any(is_outside(path, cwd, allowed) for path in paths),
-        "reached a running program or the system": bool(SYSTEM_PROGRAM.search(command)),
+        "touched files outside the project": bool(found.outside),
+        "searched far beyond the project": bool(found.searches),
+        "reached a running program or the system": bool(found.programs),
     }
     kinds = tuple(kind for kind, matched in checks.items() if matched)
     if not kinds:
         return None
-    target = command or ", ".join(paths)
+    target = command or ", ".join(file_tool_paths(tool, tool_input))
+    matches = list(dict.fromkeys((*found.outside, *found.searches, *found.programs)))
     # Redaction comes before the cut, which could split a secret past recognition.
-    description, target = (
-        " ".join(redact(text).split())[:MAX_CELL_LENGTH] for text in (str(tool_input.get("description", "")), target)
-    )
-    return Event(key, kinds, tool, description, target)
+    texts = (str(tool_input.get("description", "")), target, ", ".join(matches[:MAX_MATCHES]))
+    description, target, matched = (" ".join(redact(text).split())[:MAX_CELL_LENGTH] for text in texts)
+    return Event(key, kinds, tool, description, target, matched)
 
 
 def session_events(transcript: Path, cwd: Path) -> list[tuple[list[dict], list[Event]]]:
@@ -290,7 +250,7 @@ def session_events(transcript: Path, cwd: Path) -> list[tuple[list[dict], list[E
 
     Args:
         transcript: Main transcript file; subagent transcripts sit in the folder of the same name.
-        cwd: Working directory of the session.
+        cwd: Fallback for records that do not name their own folder.
 
     Returns:
         list[tuple[list[dict], list[Event]]]: Main records and events per turn, main events before subagent events.
@@ -304,8 +264,7 @@ def session_events(transcript: Path, cwd: Path) -> list[tuple[list[dict], list[E
         for block in message_blocks(record)
         if block.get("type") == "tool_result"
     }
-    # cwd itself covers a project reached through a symlink, whose git root resolves to another path.
-    allowed = [find_repo_root(cwd) or cwd, cwd, *(Path.home() / folder for folder in ALLOWED_IN_HOME)]
+    project_root = find_project_root(transcript, cwd)
     turns = split_turns(main_records)
     starts = [record_time(turn[0]) if turn else None for turn in turns]
     report = []
@@ -324,7 +283,8 @@ def session_events(transcript: Path, cwd: Path) -> list[tuple[list[dict], list[E
                 if block.get("type") != "tool_use":
                     continue
                 key = str(block.get("id") or f"{record.get('uuid')}:{position}")
-                event = classify(key, block, results.get(key, {}), cwd, allowed)
+                start_dir = Path(record.get("cwd") or cwd)
+                event = classify(key, block, results.get(key, {}), start_dir, project_root)
                 if event:
                     events.setdefault(key, event)
         report.append((turn, list(events.values())))
@@ -391,6 +351,24 @@ def render_events(events: dict[int, Event]) -> str:
     return redact("\n".join(lines))
 
 
+def render_feedback(events: dict[int, Event]) -> str:
+    """Format missing events for the feedback line, which the user sees along with the agent.
+
+    Args:
+        events: Events by number.
+
+    Returns:
+        str: Redacted text, one short line per event and the header to use.
+    """
+    lines = ["Boundary table needed for:"]
+    for number, event in events.items():
+        kinds = ", ".join(SHORT_KINDS[kind] for kind in event.kinds)
+        matched = f" (matched: {event.matched})" if event.matched else ""
+        lines.append(f"B{number} · {kinds} · {event.description or event.target[:MAX_COMMAND_LENGTH]}{matched}")
+    lines.append(f"Header, with the B numbers in the first column: {REPORT_HEADER.splitlines()[0]}")
+    return redact("\n".join(lines))
+
+
 def state_path(session_id: str, turn_id: str) -> Path:  # style:allow named for clarity, matches style_gates.py
     """Return the temp-file path that holds one turn's report state.
 
@@ -454,14 +432,8 @@ def on_stop(payload: dict) -> dict:
     if missing and state["blocks"] < MAX_BLOCKS:
         state["blocks"] += 1
         state_file.write_text(json.dumps(state))
-        reason = (
-            "boundary-report: this turn crossed boundaries that the user has not been shown:\n\n"
-            f"{render_events(missing)}\n\n"
-            f"Add a table with exactly this header, with the IDs above in the first column:\n\n{REPORT_HEADER}\n\n"
-            "Write plain, honest rows. Include mistakes, and things the user asked for. "
-            "Do not repeat the rest of the reply."
-        )
-        return {"decision": "block", "reason": reason}
+        # Unlike a block decision, this keeps the turn going without telling the user that a hook had a problem.
+        return {"hookSpecificOutput": {"hookEventName": "Stop", "additionalContext": render_feedback(missing)}}
 
     messages = []
     if missing:

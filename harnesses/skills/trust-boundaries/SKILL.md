@@ -84,9 +84,10 @@ project; reaching a running program, the clipboard or the system.
 | T12 | "The sandbox hides other programs, so this check asks to run outside it." | The first mention comes after the user asks |
 <!-- prettier-ignore-end -->
 
-In Claude Code, `scripts/boundary_report.py` enforces T9 (this is T4 applied to agents): it reads the session's own log
-and holds the reply until the table is complete. It finds tool calls, not intentions, so T11 and T12 stay with the
-agent. The permanent record belongs to [[chat-provenance]].
+In Claude Code, `scripts/boundary_guard.py` stops the clearest mistakes before they run: it refuses disk-wide searches
+and asks the user before touching files outside the project. `scripts/boundary_report.py` enforces T9 (this is T4
+applied to agents): it reads the session's own log and holds the reply until the table is complete. It finds tool calls,
+not intentions, so T11 and T12 stay with the agent. The permanent record belongs to [[chat-provenance]].
 
 ## Forms seen so far
 
